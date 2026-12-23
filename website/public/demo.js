@@ -4,6 +4,8 @@
   const get = selector => demo.querySelector(selector);
   const screen = get(".screen"), status = get(".status"), panel = get(".panel");
   const stay = get(".stay"), hide = get(".hide"), black = get(".black");
+  const durations = get(".durations"), choices = [...durations.children];
+  const until = get('[data-duration="until"]'), hour = get('[data-duration="60"]');
   const auth = get(".auth"), cursor = get(".pointer"), eyes = get(".status .eyes");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let visible = false, manual = false;
@@ -24,7 +26,20 @@
   }
   new ResizeObserver(alignMenu).observe(get("time"));
   new ResizeObserver(alignMenu).observe(screen);
+  let closeTimer, untilTime;
+  function submenu(open) {
+    clearTimeout(closeTimer);
+    durations.hidden = !open;
+    stay.setAttribute("aria-expanded", open);
+    hour.classList.remove("over");
+    if (open && selection !== "until") {
+      untilTime = new Date();
+      untilTime.setHours(untilTime.getHours()+1, 0, 0, 0);
+      until.querySelector("span").textContent = time.format(untilTime);
+    }
+  }
   function menu(open) {
+    submenu(false);
     panel.hidden = !open;
     status.setAttribute("aria-expanded", open);
     stay.classList.remove("over");
@@ -46,11 +61,31 @@
       {backgroundPosition: "-528px " + (-18 * row) + "px"},
     ], {duration, delay, easing:"steps(24)", fill:"backwards"});
   }
-  function awake(on) {
-    const wasAwake = stay.getAttribute("aria-pressed") === "true";
-    if (on !== wasAwake) animateEyes(on ? "open" : "close");
+  // Only explicit choices persist after the simulated Touch ID check.
+  let selection = "0", last = "-1", deadline, tick;
+  function countdown() {
+    clearTimeout(tick);
+    const seconds = Math.ceil((deadline - Date.now()) / 1000);
+    if (deadline && seconds <= 0) return awake("0");
+    const minutes = Math.ceil(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    get(".remaining").textContent = !deadline ? "" : seconds <= 900
+      ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+      : [hours && hours + "h", minutes % 60 && minutes % 60 + "m"].filter(Boolean).join(" ");
+    if (deadline && visible && !document.hidden)
+      tick = setTimeout(countdown, (seconds <= 900 ? 1 : (seconds-1)%60+1) * 1000);
+  }
+  function awake(value) {
+    const on = value !== "0";
+    if (on !== (selection !== "0") && screen.dataset.stage === "desktop")
+      animateEyes(on ? "open" : "close");
+    selection = value;
+    if (on) last = value;
+    if (value === "until" && untilTime <= Date.now()) untilTime.setDate(untilTime.getDate()+1);
+    deadline = value === "until" ? +untilTime : value > 0 ? Date.now() + value * 60000 : 0;
     stay.setAttribute("aria-pressed", on);
-    hide.disabled = !on;
+    for (const choice of choices) choice.setAttribute("aria-pressed", choice.dataset.duration === value);
+    countdown();
   }
   function stage(name) {
     clearTimeout(confirmation);
@@ -67,7 +102,7 @@
       confirmation = setTimeout(confirmTouch, 1500);
     }
     if (name === "dark") animateEyes("close");
-    if (name === "desktop" && previous === "auth") animateEyes("restore");
+    if (name === "desktop" && previous === "auth") animateEyes(selection === "0" ? "close" : "restore");
     clock();
   }
   function confirmTouch() {
@@ -91,12 +126,15 @@
   }
   // Each entry gives the time to linger after the action.
   const loop = [
-    [900, () => { stage("desktop"); awake(false); move("65%","72%"); }],
+    [900, () => { stage("desktop"); awake("0"); move("65%","72%"); }],
     [790, () => pointAt(status, 21)],
     [520, () => menu(true)],
     [620, () => pointAt(stay, 108)],
     [540, () => stay.classList.add("over")],
-    [950, () => awake(true)],
+    [500, () => submenu(true)],
+    [650, () => { stay.classList.remove("over"); pointAt(hour, 58); }],
+    [530, () => hour.classList.add("over")],
+    [750, () => { awake("60"); submenu(false); }],
     [500, () => { stay.classList.remove("over"); pointAt(hide, 115); }],
     [680, () => hide.classList.add("over")],
     [1650, () => stage("dark")],
@@ -111,11 +149,13 @@
   }
   function playback() {
     clock();
+    countdown();
     clearTimeout(timer);
     const playing = visible && !document.hidden && !manual && !reduce.matches;
     cursor.toggleAttribute("hidden", !playing);
     if (playing) run();
     else {
+      hour.classList.remove("over");
       stay.classList.remove("over");
       hide.classList.remove("over");
     }
@@ -148,17 +188,40 @@
     });
   });
   screen.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !panel.hidden) { menu(false); status.focus(); }
+    if (event.target === stay && event.key === "ArrowRight") {
+      event.preventDefault();
+      submenu(true);
+      durations.querySelector('[aria-pressed=true]').focus();
+    } else if (!durations.hidden && ["Escape", "ArrowLeft"].includes(event.key)) {
+      submenu(false);
+      stay.focus();
+    } else if (durations.contains(event.target) && ["ArrowDown","ArrowUp"].includes(event.key)) {
+      event.preventDefault();
+      const index = choices.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+      choices[(index + choices.length) % choices.length].focus();
+    } else if (event.key === "Escape" && !panel.hidden) { menu(false); status.focus(); }
   });
   status.onclick = () => menu(panel.hidden);
-  stay.onclick = () => awake(hide.disabled);
+  for (const element of [stay, durations]) {
+    element.onpointerenter = event => { if (event.pointerType === "mouse") submenu(true); };
+    element.onpointerleave = () => { closeTimer = setTimeout(() => submenu(false), 240); };
+  }
+  stay.onclick = event => {
+    if (event.pointerType === "touch" || event.target.matches(".chevron")) submenu(true);
+    else { awake(selection === "0" ? last : "0"); submenu(false); }
+  };
+  for (const choice of choices) choice.onclick = event => {
+    awake(choice.dataset.duration);
+    submenu(false);
+    if (!event.detail) stay.focus();
+  };
   hide.onclick = event => { stage("dark"); if (!event.detail) black.focus(); };
   black.onclick = () => stage("auth");
   screen.onclick = event => { if (!event.target.closest(".bar button, .panel")) menu(false); };
   reduce.onchange = () => { animation?.cancel(); playback(); };
   document.addEventListener("visibilitychange", playback);
   stage("desktop");
-  awake(false);
+  awake("0");
   demo.hidden = false;
   playback();
   // Fetch the wallpaper on approach, or immediately if already in view.

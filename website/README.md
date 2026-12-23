@@ -8,7 +8,7 @@ The icon is a 512px export of the app artwork. To regenerate the halo, the stand
 
 Wrangler runs `node build.mjs` before serving or publishing. It hashes each asset and rewrites references in CSS and HTML. Only the hashed files get a year of immutable caching. The homepage revalidates and uses [no-transform](https://developers.cloudflare.com/web-analytics/get-started/) to prevent automatic beacon injection. Download counters run separately in the Worker.
 
-The menu preview runs when at least half of it is visible. Move the pointer into it or tap the eyes to take over. Toggle Stay Awake, choose Hide Screen, then move the pointer or tap the dark screen. The illustrated Touch ID check finishes on its own. It never requests credentials or changes the Mac. Check both manual and automatic playback, including with reduced motion enabled.
+The menu preview runs when at least half of it is visible. Move the pointer into it or tap the eyes to take over. Hover over Stay Awake, tap it or use the right arrow to open the duration choices. Try Hide Screen from Off and with a timer running. Move the pointer or tap the dark screen to wake it. The illustrated Touch ID check finishes on its own. It never requests credentials or changes the Mac. Check both manual and automatic playback, including with reduced motion enabled.
 
 Keep the [privacy policy](public/privacy.html) in sync with app data handling and redirect counts. It is a static page with no scripts.
 

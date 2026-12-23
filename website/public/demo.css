@@ -18,6 +18,7 @@
 }
 .demo :focus-visible {outline:2px solid currentColor;outline-offset:-3px}
 .screen {
+  --menu-left:clamp(7px, var(--anchor), 100% - 374px);
   position:relative;
   isolation:isolate;
   overflow:hidden;
@@ -61,7 +62,7 @@
 .panel {
   position:absolute;
   top:31px;
-  left:clamp(7px, var(--anchor), 100% - 235px);
+  left:var(--menu-left);
   width:228px;
   letter-spacing:-.013em;
   font-weight:450;
@@ -72,6 +73,22 @@
   backdrop-filter:blur(22px) saturate(1.4);
   box-shadow:0 0 0 1px #2c152b33,0 6px 24px #2f0a3144,inset 0 1px #fff9;
 }
+.panel.durations {
+  width:145px;
+  left:min(calc(var(--menu-left) + 222px), 100% - 152px);
+}
+/* Keep both menus inside the cropped desktop on phones. */
+@media(max-width:413px) {
+  .panel {zoom:.9;top:35px}
+}
+@media(max-width:375px) {
+  .panel {zoom:.82;top:38px}
+}
+@media(max-width:345px) {
+  .panel {zoom:.75;top:42px}
+}
+.panel .remaining {margin-left:auto;margin-right:10px;font-variant-numeric:tabular-nums}
+.panel .stay[aria-expanded=true] {background:#28102d18}
 .panel button {
   position:relative;
   width:100%;

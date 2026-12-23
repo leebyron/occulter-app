@@ -36,3 +36,11 @@ test("published URLs follow content changes through CSS and the halo preload", t
   assert.notEqual(next.css, first.css);
   assert.match(read("_headers"), /\/assets\/\*\s+Cache-Control: public, max-age=31536000, immutable/);
 });
+
+test("the demo starts with Hide Screen available and the Stay Awake choices in menu order", () => {
+  const html = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
+  assert.match(html, /<button class="hide">Hide Screen/);
+  assert.match(html, /aria-controls="durations"/);
+  assert.deepEqual([...html.matchAll(/data-duration="([^"]+)"/g)].map(match => match[1]),
+    ["0", "1", "5", "10", "30", "60", "360", "until", "-1"]);
+});
