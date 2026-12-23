@@ -11,7 +11,6 @@
 @interface ShortcutRow : NSView
 @property(copy) NSString *label;
 @property(copy) NSString *keys;
-@property(strong) NSColor *detailColor;
 @property(strong) NSTrackingArea *tracking;
 @property BOOL hovered;
 @property(copy) void (^didAttach)(void);
@@ -77,6 +76,6 @@
     [_label drawAtPoint:NSMakePoint(left,y) withAttributes:attrs];
     CGFloat x=NSWidth(self.bounds)-18-[_keys sizeWithAttributes:attrs].width;
     [_keys drawAtPoint:NSMakePoint(x,y) withAttributes:@{NSFontAttributeName:font,
-        NSForegroundColorAttributeName:(selected || !enabled)?color:(_detailColor ?: NSColor.tertiaryLabelColor)}];
+        NSForegroundColorAttributeName:(selected || !enabled)?color:NSColor.tertiaryLabelColor}];
 }
 @end

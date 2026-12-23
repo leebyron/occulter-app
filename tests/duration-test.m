@@ -38,7 +38,7 @@
     assert(about && [menu indexOfItem:about]+1==[menu indexOfItem:settingsItem]);
     assert(about.target==self && about.action==@selector(showAbout:) && !about.keyEquivalent.length);
     ShortcutRow *row=(ShortcutRow *)about.view;
-    assert([row.label isEqual:about.title] && [row.detailColor isEqual:NSColor.secondaryLabelColor]);
+    assert([row.label isEqual:about.title] && [row isMemberOfClass:shortcutRow.class]);
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     assert([row.keys isEqual:(version.length ? [@"v" stringByAppendingString:version] : @"")]);
     assert(!automatic.submenu.autoenablesItems);

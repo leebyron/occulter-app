@@ -1170,7 +1170,6 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [menu addItem:NSMenuItem.separatorItem];
     aboutItem=[menu addItemWithTitle:@"About Occulter…" action:@selector(showAbout:) keyEquivalent:@""];
     ShortcutRow *aboutRow=[ShortcutRow new];
-    aboutRow.detailColor=NSColor.secondaryLabelColor;
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     [aboutRow configure:aboutItem.title keys:version.length ? [@"v" stringByAppendingString:version] : @""];
     aboutItem.view=aboutRow;
