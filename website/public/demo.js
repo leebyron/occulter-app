@@ -22,7 +22,11 @@
     get("time").replaceChildren(day, time.format(now).replace(/\s/, "\u202f"));
   }
   function alignMenu() {
-    screen.style.setProperty("--anchor", status.offsetLeft - 3 + "px");
+    const anchor = status.offsetLeft - 3;
+    screen.style.setProperty("--anchor", anchor + "px");
+    // Allow for the 6px overlap between menus and 7px at the screen edge.
+    screen.classList.toggle("opens-left", anchor >= 145 - 6 + 7 &&
+      screen.clientWidth - anchor < 228 + 145 - 6 + 7);
   }
   new ResizeObserver(alignMenu).observe(get("time"));
   new ResizeObserver(alignMenu).observe(screen);

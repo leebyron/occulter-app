@@ -56,6 +56,8 @@
   opacity:.92;
   background:url(/menu-eyes.webp) 0 0 / 550px 72px;
 }
+@media(min-width:432px) {.demo .status {margin-right:-2px}}
+@media(max-width:431px) {.bar .battery {display:none}}
 @media(max-width:368px) {.bar .search {display:none}}
 @media(max-width:332px) {.bar .wifi {display:none}}
 .status[aria-expanded=true],.status:enabled:hover {background:#ffffff38}
@@ -77,6 +79,8 @@
   width:145px;
   left:min(calc(var(--menu-left) + 222px), 100% - 152px);
 }
+.screen.opens-left {--menu-left:min(var(--anchor), 100% - 235px)}
+.opens-left .durations {left:calc(var(--menu-left) - 139px)}
 /* Keep both menus inside the cropped desktop on phones. */
 @media(max-width:413px) {
   .panel {zoom:.9;top:35px}
