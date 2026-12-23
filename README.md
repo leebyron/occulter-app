@@ -14,6 +14,8 @@ Unzip the download and drag Occulter into Applications. The current release is f
 2. Choose **Hide Screen** (⌃⌥⌘S), or set **Hide Screen After** to wait for inactivity.
 3. Move the trackpad or mouse, or press a key. By default, macOS asks you to authenticate before showing the desktop.
 
+Choose **About Occulter…** to open [occulter.app](https://occulter.app/). The number on the right is your installed version.
+
 The eyes get sleepy as the next timer runs down. Click the Stay Awake row to turn it off or resume your last setting. If the timer expires while the screen is hidden, normal macOS sleep and lock behavior resumes. The screen stays covered until wake or system handoff.
 
 **Your session remains unlocked while hidden.** Software can still read and control the desktop, including taking screenshots. Use the macOS Lock Screen when you need to secure the session. Occulter uses private display APIs, and behavior can vary with OS versions and display hardware.

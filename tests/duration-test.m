@@ -34,6 +34,12 @@
     [self loadAwake];
     assert(power.enabled && awakeMinutes==-1);
     assert(menu.itemArray.firstObject==keepAwake && keepAwake.submenu.numberOfItems==9);
+    NSMenuItem *about=[menu itemWithTitle:@"About Occulter…"];
+    assert(about && [menu indexOfItem:about]+1==[menu indexOfItem:settingsItem]);
+    assert(about.target==self && about.action==@selector(showAbout:) && !about.keyEquivalent.length);
+    ShortcutRow *row=(ShortcutRow *)about.view;
+    assert([row.label isEqual:about.title] && [row.detailColor isEqual:NSColor.secondaryLabelColor]);
+    assert([row.keys isEqual:([NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"")]);
     assert(!automatic.submenu.autoenablesItems);
     for (NSNumber *n in @[@1,@5,@10,@30,@60,@360,@(-1),@0]) {
         NSInteger duration=n.integerValue;

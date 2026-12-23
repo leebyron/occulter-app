@@ -99,7 +99,7 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
     NSMenuItem *keepAwake,*untilItem;
     UntilRow *untilRow;
     UntilTimePicker *untilPicker;
-    NSMenuItem *toggle, *input, *automatic, *settingsItem;
+    NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem;
     ShortcutRow *shortcutRow;
     ShadeSettings *settings;
     NSDictionary *combination;
@@ -818,6 +818,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     settings.current=shortcutTitle(choice);
     return YES;
 }
+- (void)showAbout:(id)sender {
+    if (!helper && !cover) [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://occulter.app/"]];
+}
 - (void)showSettings:(id)sender {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!self->helper && !self->cover) [self->settings showFrom:self->item.button];
@@ -1099,11 +1102,14 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (toggle.view!=shortcutRow) toggle.view=shortcutRow;
     input.hidden=!pending && !failed && combination!=nil;
     input.title=pending?@"Restoring screen…":failed?@"Couldn’t hide the screen":@"Shortcut unavailable";
-    settingsItem.enabled=!helper && !cover;
+    aboutItem.enabled=settingsItem.enabled=!helper && !cover;
     [keepAwake.menu itemWithTitle:@"Quit"].enabled=!flow.requiresAuth;
     [self refreshDelayChoices];
-    // The custom shortcut row follows AppKit's shared checkmark column.
-    if (hadCheckmark!=(keepAwake.state || automatic.state)) shortcutRow.needsDisplay=YES;
+    // Both custom rows follow AppKit's shared checkmark column.
+    if (hadCheckmark!=(keepAwake.state || automatic.state)) {
+        shortcutRow.needsDisplay=YES;
+        aboutItem.view.needsDisplay=YES;
+    }
 }
 - (void)refreshDelayChoices {
     BOOL hasDelay=NO;
@@ -1162,6 +1168,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
     input=[menu addItemWithTitle:@"" action:nil keyEquivalent:@""]; input.enabled=NO;
     [menu addItem:NSMenuItem.separatorItem];
+    aboutItem=[menu addItemWithTitle:@"About Occulter…" action:@selector(showAbout:) keyEquivalent:@""];
+    ShortcutRow *aboutRow=[ShortcutRow new];
+    aboutRow.detailColor=NSColor.secondaryLabelColor;
+    NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    [aboutRow configure:aboutItem.title keys:version ?: @""];
+    aboutItem.view=aboutRow;
     settingsItem=[menu addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","];
     [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"].target=NSApp;
     for (NSMenuItem *entry in menu.itemArray) if (entry.action && !entry.target) entry.target=self;
