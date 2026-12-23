@@ -1,0 +1,60 @@
+#define main appmain
+#import "Shade.m"
+#undef main
+#include <assert.h>
+@interface TestCurtain:PrivacyCover
+@end
+@implementation TestCurtain
+static int phase;
+- (void)restoreMenu { assert(self.blanking && phase==0); phase++; }
+- (void)reactivatePrevious { assert(self.blanking && phase==1); phase++; }
+- (void)prepareForBlackout { self.blanking=YES; }
+- (void)hide { assert(self.blanking && phase==2); self.blanking=NO; }
+@end
+@interface HandoffTest:Shade
+@end
+@implementation HandoffTest
+- (void)schedule {}
+- (void)registerWakeKeys {}
+- (void)check {
+    flow=(ShadeState){.phase=Reblanking,.requiresAuth=YES};
+    cover=[TestCurtain new];
+    helper=[NSTask new];
+    helper.launchPath=NSBundle.mainBundle.executablePath;
+    helper.arguments=@[@"test"];
+    pipe=[NSPipe pipe];helper.standardInput=pipe;
+    NSPipe *output=[NSPipe pipe];helper.standardOutput=output;
+    [helper launch];
+    [self waitForBlackout:helper output:output];
+    for(int i=0;i<3;i++)
+        [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.01]];
+    assert(!cover.blanking && (flow.phase==Reblanking) && !acknowledged);
+    [self displayConfigurationChanged];
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.08]];
+    assert(!cover.blanking && (flow.phase==Reblanking) && !acknowledged);
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.8]];
+    assert(!cover && !(flow.phase==Reblanking) && acknowledged);
+    assert(sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,EndProtection));
+    [helper waitUntilExit];assert(helper.terminationStatus==0);
+}
+@end
+int main(int argc,char **argv){@autoreleasepool{
+    if(argc>1){
+        assert(sendGuardCommand(1,'1'));
+        assert(guardCommand(0)==VerifyBlack);
+        assert(guardCommand(0)==DisplayChanged);
+        assert(sendGuardCommand(1,BlackConfirmed));
+        assert(guardCommand(0)==VerifyBlack);
+        usleep(140000);
+        assert(sendGuardCommand(1,BlackConfirmed));
+        for (int i=0;i<3;i++) {
+            assert(guardCommand(0)==VerifyBlack);
+            usleep(140000);
+            assert(sendGuardCommand(1,BlackConfirmed));
+        }
+        assert(guardCommand(0)==EndProtection);
+        return 0;
+    }
+    [[HandoffTest new] check];
+    puts("Held cover through stale confirmation and released on fresh confirmation");
+}}

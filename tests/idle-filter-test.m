@@ -1,0 +1,43 @@
+#import <Cocoa/Cocoa.h>
+#include <assert.h>
+static uint32_t events;
+#define CGEventSourceCounterForEventType(source,type) events
+#define main appmain
+#include "Shade.m"
+#undef main
+@interface FilterTest:Shade
+@end
+@implementation FilterTest {
+    BOOL scripted;
+    int darkens,checks;
+}
+- (BOOL)automationActive { checks++; return scripted; }
+- (void)dark:(int)duration { darkens++; }
+- (void)updateIcon {}
+- (void)sample {
+    events++;
+    [self tick];
+    [self tick];
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
+}
+- (void)run {
+    minutes=1;
+    double old=activity=now()-58;
+    scripted=YES;
+    [self sample];
+    assert(activity==old && !darkens && checks==1);
+    activity=now()-61;
+    [self sample];
+    assert(darkens==1 && checks==2);
+    scripted=NO;
+    [self sample];
+    assert(darkens==1 && now()-activity<.3 && checks==3);
+    old=activity;
+    events++;
+    [self tick];
+    flow.pauses=PauseLock;
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
+    assert(activity==old && checks==3);
+}
+@end
+int main(){ @autoreleasepool { [[FilterTest new] run]; puts("Idle attribution, deadline and pause passed"); } }

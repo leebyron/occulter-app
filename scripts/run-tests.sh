@@ -1,0 +1,31 @@
+#!/bin/sh
+# Production state, helper, and UI fixtures. No real display writes or OS lock.
+set -eu
+cd "$(dirname "$0")/.."
+work=$(mktemp -d "${TMPDIR:-/tmp}/shade-tests.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+if [ "$#" -eq 0 ]; then
+    set -- private-api endurance input idle-filter shortcut guard guard-panel guard-integration helper-timeout \
+        helper-transport recovery-record panel-recovery display display-events \
+        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain duration until command intents
+fi
+for test in "$@"; do
+    case "$test" in
+        *[!a-z-]*|'') exit 2 ;;
+    esac
+    if [ "$test" = intents ]; then
+        xcrun swiftc -parse-as-library app/OcculterIntents.swift tests/intents-test.swift -o "$work/intents"
+        "$work/intents"
+        continue
+    fi
+    clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
+        -framework IOKit -framework ServiceManagement "tests/$test-test.m" -o "$work/$test"
+    if [ "$test" = private-api ]; then
+        for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
+            read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do
+            "$work/$test" "$scenario"
+        done
+    else
+        "$work/$test"
+    fi
+done
