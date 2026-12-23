@@ -22,11 +22,11 @@
     get("time").replaceChildren(day, time.format(now).replace(/\s/, "\u202f"));
   }
   function alignMenu() {
-    const anchor = status.offsetLeft - 3;
+    const anchor = status.offsetLeft - 3.5;
     screen.style.setProperty("--anchor", anchor + "px");
-    // Allow for the 6px overlap between menus and 7px at the screen edge.
-    screen.classList.toggle("opens-left", anchor >= 145 - 6 + 7 &&
-      screen.clientWidth - anchor < 228 + 145 - 6 + 7);
+    // Allow for the 5px overlap between menus and 7px at the screen edge.
+    screen.classList.toggle("opens-left", anchor >= 159 - 5 + 7 &&
+      screen.clientWidth - anchor < 224 + 159 - 5 + 7);
   }
   new ResizeObserver(alignMenu).observe(get("time"));
   new ResizeObserver(alignMenu).observe(screen);
@@ -39,11 +39,12 @@
     if (open && selection !== "until") {
       untilTime = new Date();
       untilTime.setHours(untilTime.getHours()+1, 0, 0, 0);
-      until.querySelector("span").textContent = time.format(untilTime);
+      until.querySelector("span").textContent = time.format(untilTime).replace(/\s/, "\u202f");
     }
   }
   function menu(open) {
     submenu(false);
+    if (open) alignMenu();
     panel.hidden = !open;
     status.setAttribute("aria-expanded", open);
     stay.classList.remove("over");
@@ -88,6 +89,7 @@
     if (value === "until" && untilTime <= Date.now()) untilTime.setDate(untilTime.getDate()+1);
     deadline = value === "until" ? +untilTime : value > 0 ? Date.now() + value * 60000 : 0;
     stay.setAttribute("aria-pressed", on);
+    get(".after").classList.toggle("available", on && (!deadline || deadline - Date.now() > 60000));
     for (const choice of choices) choice.setAttribute("aria-pressed", choice.dataset.duration === value);
     countdown();
   }
