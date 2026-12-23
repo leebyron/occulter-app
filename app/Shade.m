@@ -1172,7 +1172,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     ShortcutRow *aboutRow=[ShortcutRow new];
     aboutRow.detailColor=NSColor.secondaryLabelColor;
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    [aboutRow configure:aboutItem.title keys:version ?: @""];
+    [aboutRow configure:aboutItem.title keys:version.length ? [@"v" stringByAppendingString:version] : @""];
     aboutItem.view=aboutRow;
     settingsItem=[menu addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","];
     [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"].target=NSApp;
