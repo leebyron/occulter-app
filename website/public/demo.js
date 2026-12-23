@@ -84,7 +84,10 @@
   function pointAt(item, x) {
     const rect = item.getBoundingClientRect();
     const bounds = screen.getBoundingClientRect();
-    move(bounds.right - rect.left - x - cursor.clientWidth + 2 + "px", rect.top - bounds.top + rect.height/2 - 2 + "px");
+    // The AppKit image is 28 × 40 pt with its tip at (5, 5). Scale uniformly.
+    const hotspot = 5 * cursor.width / 28;
+    move(bounds.right - rect.left - x - cursor.width + hotspot + "px",
+         rect.top - bounds.top + rect.height/2 - hotspot + "px");
   }
   // Each entry gives the time to linger after the action.
   const loop = [

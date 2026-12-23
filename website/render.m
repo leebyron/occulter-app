@@ -40,7 +40,23 @@ static void menuEyes(void) {
     [NSGraphicsContext restoreGraphicsState];
     save(img,@"public/menu-eyes.png");
 }
+// Render the standard cursor with its transparent margins and native shadow.
+// Report the logical dimensions and hot spot for the demo.
+static void menuPointer(void) {
+    [NSApplication sharedApplication];
+    NSCursor *cursor=NSCursor.arrowCursor;
+    NSImage *arrow=cursor.image;
+    NSBitmapImageRep *img=bitmap(arrow.size.width*4,arrow.size.height*4);
+    img.size=arrow.size;
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:img];
+    [arrow drawAtPoint:NSZeroPoint fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1];
+    [NSGraphicsContext restoreGraphicsState];
+    save(img,@"public/arrow.png");
+    NSLog(@"Arrow %@, hotspot %@. Check index.html and demo.js.",NSStringFromSize(arrow.size),NSStringFromPoint(cursor.hotSpot));
+}
 int main(void){@autoreleasepool{
+    menuPointer();
     menuEyes();
     // Keep the eclipse and remove the app icon's tile. Render only the
     // halo here so the disk and the eyes can move independently on the web.
