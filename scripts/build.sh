@@ -15,8 +15,8 @@ cat >build/Occulter.app/Contents/Info.plist <<PLIST
 <key>CFBundleName</key><string>Occulter</string>
 <key>CFBundleIdentifier</key><string>com.leebyron.occulter</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>118</string>
-<key>CFBundleShortVersionString</key><string>0.118</string>
+<key>CFBundleVersion</key><string>119</string>
+<key>CFBundleShortVersionString</key><string>0.119</string>
 <key>NSAppleEventsUsageDescription</key><string>Occulter asks macOS to confirm when you choose Restart or Shut Down.</string>
 <key>LSMinimumSystemVersion</key><string>${MACOSX_DEPLOYMENT_TARGET}</string>
 <key>LSUIElement</key><true/>

@@ -113,7 +113,7 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
     NSInteger minutes, awakeMinutes;
     NSTimer *awakeTimer, *countdownTimer;
     CountdownLabel *countdown;
-    BOOL awakeHighlighted, durationMenuOpen, menuTracking;
+    BOOL awakeHighlighted, durationHasFocus, menuTracking;
     NSDate *awakeUntil;
     NSTimeInterval originalAwakeSeconds;
     NSTimer *eyeAnimation, *poseTimer;
@@ -997,6 +997,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     // AppKit owns row focus. Only actual pointer movement can narrow it to the time.
     if (event.type==NSEventTypeMouseMoved || event.type==NSEventTypeLeftMouseDragged) {
         NSPoint screen=event.window?[event.window convertPointToScreen:event.locationInWindow]:event.locationInWindow;
+        // Returning to an already-open parent need not generate another
+        // willHighlightItem callback. Use the same row center as the timer.
+        if (awakeHighlighted && countdown.window) {
+            NSView *content=countdown.superview;
+            NSPoint local=[content convertPoint:[countdown.window convertPointFromScreen:screen] fromView:nil];
+            [self trackCountdownPointer:local inBounds:content.bounds];
+        }
         NSPoint point=[untilRow convertPoint:[untilRow.window convertPointFromScreen:screen] fromView:nil];
         untilRow.timeHovered=NSPointInRect(point,[untilRow timeRect]);
     } else if (event.type==NSEventTypeKeyDown) untilRow.timeHovered=NO;
@@ -1052,9 +1059,16 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if ((row!=keepAwake && row!=automatic) || !row.enabled) return;
     [self toggleParent:row];
 }
+- (void)trackCountdownPointer:(NSPoint)point inBounds:(NSRect)bounds {
+    NSRect row=NSMakeRect(NSMinX(bounds),NSMidY(countdown.frame)-12,NSWidth(bounds),24);
+    BOOL away=!NSPointInRect(point,row);
+    if (durationHasFocus==away) return;
+    durationHasFocus=away;
+    [self updateCountdownColor];
+}
 - (void)updateCountdownColor {
-    // AppKit keeps the parent highlighted while a submenu row has focus.
-    countdown.textColor=awakeHighlighted && !durationMenuOpen
+    // AppKit also reports the parent as highlighted during submenu tracking.
+    countdown.textColor=awakeHighlighted && !durationHasFocus
         ? NSColor.selectedMenuItemTextColor : NSColor.tertiaryLabelColor;
 }
 - (void)updateCountdown {
@@ -1180,7 +1194,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)menuWillOpen:(NSMenu *)menu {
     if (menu==keepAwake.submenu) {
-        durationMenuOpen=YES;
+        // Opening on hover leaves primary focus on Stay Awake.
+        durationHasFocus=NO;
         [self updateCountdownColor];
         untilRow.menuFocused=NO;
         [self refreshUntil];
@@ -1213,8 +1228,14 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSRunLoop.mainRunLoop addTimer:countdownTimer forMode:NSRunLoopCommonModes];
 }
 - (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)entry {
-    if (menu==keepAwake.menu) awakeHighlighted=entry==keepAwake;
+    if (menu==keepAwake.menu) {
+        awakeHighlighted=entry==keepAwake;
+        if (awakeHighlighted) durationHasFocus=NO;
+    }
     if (menu==keepAwake.submenu) {
+        // A nil child can mean empty space beyond the submenu, not a return
+        // to the parent. Retain focus until a real parent event or close.
+        if (entry) durationHasFocus=YES;
         untilRow.menuFocused=entry==untilItem;
     }
     [self updateCountdownColor];
@@ -1223,7 +1244,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (menu==keepAwake.submenu) {
         [untilPicker dismiss];
         untilRow.menuFocused=NO;
-        durationMenuOpen=NO;
+        durationHasFocus=NO;
         [self updateCountdownColor];
         return;
     }
@@ -1233,7 +1254,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         ((ShadeApplication *)NSApp).menuRelease=nil;
         ((ShadeApplication *)NSApp).menuInput=nil;
     }
-    awakeHighlighted=durationMenuOpen=menuTracking=NO;
+    awakeHighlighted=durationHasFocus=menuTracking=NO;
     [countdownTimer invalidate];
     countdownTimer=nil;
     shortcutRow.didAttach=nil;

@@ -59,6 +59,10 @@
             [self menu:menu willHighlightItem:keepAwake];
             assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [self menuWillOpen:keepAwake.submenu];
+            [self updateCountdown];
+            assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
+            [self menu:keepAwake.submenu willHighlightItem:nil];
+            assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [self menu:keepAwake.submenu willHighlightItem:choice];
             [self updateCountdown];
             assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
@@ -68,6 +72,15 @@
             assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
             [self updateCountdown];
             assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            NSRect bounds=NSMakeRect(0,0,228,176);
+            countdown.frame=NSMakeRect(127,9,70,16);
+            [self trackCountdownPointer:NSMakePoint(70,17) inBounds:bounds];
+            assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
+            [self trackCountdownPointer:NSMakePoint(250,17) inBounds:bounds];
+            assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            [self menu:menu willHighlightItem:keepAwake];
+            assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
+            [self menu:keepAwake.submenu willHighlightItem:choice];
             [self menuDidClose:keepAwake.submenu];
             assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [self menu:menu willHighlightItem:automatic];
