@@ -1,3 +1,4 @@
+#import "MenuLayout.h"
 #import <Cocoa/Cocoa.h>
 #import <Carbon/Carbon.h>
 
@@ -132,8 +133,10 @@ static NSDatePicker *makeUntilField(Class type) {
 }
 - (void)positionTimeField {
     if (!self.displayField) return;
+    // NSTextField adds two points of internal padding.
+    CGFloat titleX=menuTitleInset(self.enclosingMenuItem.menu)-2;
     for (NSTextField *label in @[self.titleLabel,self.checkLabel])
-        [label setFrameOrigin:NSMakePoint(label==self.titleLabel?28:10,round((NSHeight(self.bounds)-NSHeight(label.frame))/2))];
+        [label setFrameOrigin:NSMakePoint(label==self.titleLabel?titleX:10,round((NSHeight(self.bounds)-NSHeight(label.frame))/2))];
     NSSize size=self.displayField.frame.size;
     [self.displayField setFrameOrigin:NSMakePoint(NSWidth(self.bounds)-12-size.width,
         round((NSHeight(self.bounds)-size.height)/2))];

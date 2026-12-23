@@ -113,7 +113,7 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
     NSInteger minutes, awakeMinutes;
     NSTimer *awakeTimer, *countdownTimer;
     CountdownLabel *countdown;
-    BOOL awakeHighlighted, durationHighlighted, menuTracking;
+    BOOL awakeHighlighted, durationMenuOpen, menuTracking;
     NSDate *awakeUntil;
     NSTimeInterval originalAwakeSeconds;
     NSTimer *eyeAnimation, *poseTimer;
@@ -1054,7 +1054,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)updateCountdownColor {
     // AppKit keeps the parent highlighted while a submenu row has focus.
-    countdown.textColor=awakeHighlighted && !durationHighlighted
+    countdown.textColor=awakeHighlighted && !durationMenuOpen
         ? NSColor.selectedMenuItemTextColor : NSColor.tertiaryLabelColor;
 }
 - (void)updateCountdown {
@@ -1179,7 +1179,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     return menu;
 }
 - (void)menuWillOpen:(NSMenu *)menu {
-    if (menu==keepAwake.submenu) { untilRow.menuFocused=NO; [self refreshUntil]; return; }
+    if (menu==keepAwake.submenu) {
+        durationMenuOpen=YES;
+        [self updateCountdownColor];
+        untilRow.menuFocused=NO;
+        [self refreshUntil];
+        return;
+    }
     [self refresh];
     if (menu!=keepAwake.menu || flow.pauses) return;
     __weak Shade *weakSelf=self;
@@ -1209,7 +1215,6 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)entry {
     if (menu==keepAwake.menu) awakeHighlighted=entry==keepAwake;
     if (menu==keepAwake.submenu) {
-        durationHighlighted=entry!=nil;
         untilRow.menuFocused=entry==untilItem;
     }
     [self updateCountdownColor];
@@ -1218,7 +1223,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (menu==keepAwake.submenu) {
         [untilPicker dismiss];
         untilRow.menuFocused=NO;
-        durationHighlighted=NO;
+        durationMenuOpen=NO;
         [self updateCountdownColor];
         return;
     }
@@ -1228,7 +1233,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         ((ShadeApplication *)NSApp).menuRelease=nil;
         ((ShadeApplication *)NSApp).menuInput=nil;
     }
-    awakeHighlighted=durationHighlighted=menuTracking=NO;
+    awakeHighlighted=durationMenuOpen=menuTracking=NO;
     [countdownTimer invalidate];
     countdownTimer=nil;
     shortcutRow.didAttach=nil;

@@ -18,3 +18,5 @@ The second command runs the full suite. The third is a focused alternative. The 
 2. Build with OCCULTER_SIGN_IDENTITY set to an authorized identity for Shortcuts. The default ad hoc build can be indexed yet fail at execution. Local signing disables timestamps. A public binary needs a separate distribution and notarization process.
 3. Verify all five actions in the Shortcuts editor. Run a temporary Stay Awake shortcut with the existing duration when appropriate. Confirm the app remains alive after the system releases its launch lease. Check that ordinary Quit still works.
 4. With an operator present, test physical input, synthetic typing, timeout, failed and successful authentication, display attachment and restoration. Get explicit approval before a real crash or lock test. Only the operator authenticates. Report which hardware and OS were actually exercised.
+
+Check the Stay Awake menu with a custom 45-minute session. Until should align with Off when no preset is checked. Move out of the open submenu and verify that the countdown stays subdued through the next timer update.

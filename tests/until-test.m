@@ -22,11 +22,21 @@ static NSDate *date(NSString *iso) {
     assert([keepAwake.submenu.itemArray.lastObject.title isEqualToString:@"Forever"]);
     assert(keepAwake.submenu.itemArray.lastObject.tag==-1);
     assert(!toggle.enabled);
+    // A custom duration has no matching checkmark. Only the title should move.
+    [self applyAwake:45 until:[NSDate dateWithTimeIntervalSinceNow:45*60]];
+    [self menuWillOpen:keepAwake.submenu];
+    assert(NSMinX(untilRow.titleLabel.frame)==14 && untilRow.checkLabel.hidden);
+    NSRect timeFrame=untilRow.displayField.frame;
+    [self menuDidClose:keepAwake.submenu];
+    [self selectAwake:[keepAwake.submenu itemWithTag:30]];
+    assert(NSMinX(untilRow.titleLabel.frame)==28 && untilRow.checkLabel.hidden);
+    assert(NSEqualRects(timeFrame,untilRow.displayField.frame));
     NSInteger selected=(minuteOfDay(NSCalendar.currentCalendar,NSDate.date)+60)%1440;
     [prefs setInteger:selected forKey:@"AwakeUntilMinute"];
     [prefs setInteger:0 forKey:@"IdleMinutes"];
     [self selectAwake:untilItem];
     assert(awakeMinutes==AwakeUntilTime && untilItem.state==NSControlStateValueOn && toggle.enabled);
+    assert(NSMinX(untilRow.titleLabel.frame)==28 && !untilRow.checkLabel.hidden);
     assert(awakeUntil.timeIntervalSinceNow>3500 && awakeUntil.timeIntervalSinceNow<=3600);
     assert([self canSelectDelay:30] && ![self canSelectDelay:120]);
     NSDate *deadline=awakeUntil;

@@ -62,6 +62,12 @@
             [self menu:keepAwake.submenu willHighlightItem:choice];
             [self updateCountdown];
             assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            // Moving into empty space clears the child highlight, but the
+            // parent row still has the subdued appearance of an open submenu.
+            [self menu:keepAwake.submenu willHighlightItem:nil];
+            assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            [self updateCountdown];
+            assert([countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
             [self menuDidClose:keepAwake.submenu];
             assert([countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [self menu:menu willHighlightItem:automatic];

@@ -1,3 +1,4 @@
+#import "MenuLayout.h"
 #import <Cocoa/Cocoa.h>
 
 // AppKit's key-equivalent column renders only the first character of ◇S.
@@ -70,9 +71,7 @@
         selected?NSColor.selectedMenuItemTextColor:NSColor.labelColor;
     NSDictionary *attrs=@{NSFontAttributeName:font,NSForegroundColorAttributeName:color};
     CGFloat y=round((NSHeight(self.bounds)-[_label sizeWithAttributes:attrs].height)/2);
-    CGFloat left=16;
-    for (NSMenuItem *entry in self.enclosingMenuItem.menu.itemArray)
-        if (!entry.hidden && entry.state!=NSControlStateValueOff) { left=30; break; }
+    CGFloat left=menuTitleInset(self.enclosingMenuItem.menu);
     [_label drawAtPoint:NSMakePoint(left,y) withAttributes:attrs];
     CGFloat x=NSWidth(self.bounds)-18-[_keys sizeWithAttributes:attrs].width;
     [_keys drawAtPoint:NSMakePoint(x,y) withAttributes:@{NSFontAttributeName:font,
