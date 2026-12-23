@@ -4,6 +4,8 @@ The [homepage](https://occulter.app) is plain HTML and CSS. A small script anima
 
 From this directory, run `node --test` and `wrangler dev` with Node and Wrangler 4 installed. For Wrangler 4.110, use `wrangler dev --compatibility-date 2026-07-15` to match its bundled runtime. See [website operations](../agents/website.md) for deployment and redirect counts.
 
+The homepage uses [Fraunces](fraunces-OFL.txt) for the Occulter wordmark and system type for the tagline and body. The self-hosted variable font contains only the letters in “Occulter”. To regenerate it, use FontTools with Brotli on `@fontsource-variable/fraunces@5.3.2/files/fraunces-latin-full-normal.woff2` with `pyftsubset` options `--text=Occulter --flavor=woff2 --name-IDs='*' --output-file=public/fraunces.woff2`. Embed the full license from `fraunces-OFL.txt` in the font’s name table (ID 13, Windows Unicode, en-US).
+
 The icon is a 512px export of the app artwork. To regenerate the halo, the standard AppKit arrow, the 36 eclipse poses and the four menu eye transitions on a Mac, run `./optimize.sh` on a Mac with FFmpeg and libwebp after building the app. Commit the optimized files. Normal deploys only need Node and Wrangler. The poses use the menu bar drawing code. Respect reduced motion and keep the download link independent of animation.
 
 Wrangler runs `node build.mjs` before serving or publishing. It hashes each asset and rewrites references in CSS and HTML. Only the hashed files get a year of immutable caching. The homepage revalidates and uses [no-transform](https://developers.cloudflare.com/web-analytics/get-started/) to prevent automatic beacon injection. Download counters run separately in the Worker.

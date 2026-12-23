@@ -1,5 +1,5 @@
 // Publish immutable files under content-based URLs. Process CSS after its
-// images so a changed image also changes the URL of its stylesheet.
+// dependencies so a changed dependency also changes the URL of its stylesheet.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, parse } from "node:path";
@@ -10,7 +10,7 @@ export function build(source, output) {
   const urls = new Map();
   const read = name => readFileSync(join(source, name));
   function rewrite(name) {
-    return read(name).toString().replace(/\/[\w.-]+\.(?:webp|png|css|js)\b/g, path => {
+    return read(name).toString().replace(/\/[\w.-]+\.(?:webp|png|woff2|css|js)\b/g, path => {
       if (!urls.has(path)) throw new Error(`Unknown asset in ${name}: ${path}`);
       return urls.get(path);
     });
@@ -23,7 +23,7 @@ export function build(source, output) {
     urls.set("/" + name, "/" + path);
   }
   mkdirSync(join(output, "assets"), { recursive:true });
-  for (const name of files.filter(n => /\.(png|webp|js)$/.test(n))) emit(name, read(name));
+  for (const name of files.filter(n => /\.(png|webp|woff2|js)$/.test(n))) emit(name, read(name));
   for (const name of files.filter(n => n.endsWith(".css"))) emit(name, rewrite(name));
   for (const page of ["index.html", "privacy.html"]) writeFileSync(join(output, page), rewrite(page));
   writeFileSync(join(output, "_headers"), read("_headers"));

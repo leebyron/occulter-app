@@ -71,6 +71,18 @@ header {
   aspect-ratio:4/3;
   background:url(/eyes.webp) 0% 0% / 600% 600%;
 }
+@font-face {
+  font-family:Fraunces;
+  src:url(/fraunces.woff2) format("woff2");
+  font-weight:100 900;
+  font-display:swap;
+}
+header h1 {
+  font-family:Fraunces, ui-serif, "New York", Georgia, serif;
+  font-weight:530;
+  font-variation-settings:"opsz" 96, "SOFT" 68, "WONK" 1;
+  letter-spacing:-.012em;
+}
 h1 {
   font: 500 clamp(4.5rem, min(16vw, 12svh), 8rem)/1 ui-serif, "New York", Georgia, serif;
   letter-spacing:-.042em;
@@ -78,9 +90,10 @@ h1 {
   margin:clamp(26px,4svh,56px) 0 18px;
 }
 .tag {
-  font-size:clamp(1.22rem,2.4vw,1.6rem);
+  font-size:clamp(20px,2vw,24px);
   line-height:1.25;
-  letter-spacing:-.03em;
+  letter-spacing:-.018em;
+  color:#f5e5de;
   margin:0 auto 30px;
   text-wrap:balance;
 }
@@ -112,6 +125,11 @@ article {
   line-height:1.48;
   letter-spacing:-.018em;
   text-wrap:pretty;
+}
+header ~ article {
+  font-size:clamp(18px,1.7vw,20px);
+  line-height:1.55;
+  letter-spacing:-.008em;
 }
 article p {margin:0 0 1em}
 footer {margin:30vh auto 0;text-align:center;padding-bottom:56px}

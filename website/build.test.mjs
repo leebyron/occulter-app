@@ -26,7 +26,9 @@ test("published URLs follow content changes through CSS and the halo preload", t
       assert.match(url, /\.[a-f0-9]{16}\./);
       assert.ok(existsSync(join(output,url)));
     }
-    return { halo, css };
+    const font = read(css).match(/url\((\/assets\/fraunces\.[a-f0-9]{16}\.woff2)\)/)[1];
+    assert.match(read("_headers"), /font-src 'self';/);
+    return { halo, css, font };
   }
   const first = render();
   assert.deepEqual(render(), first);
@@ -34,6 +36,11 @@ test("published URLs follow content changes through CSS and the halo preload", t
   const next = render();
   assert.notEqual(next.halo, first.halo);
   assert.notEqual(next.css, first.css);
+  assert.equal(next.font, first.font);
+  appendFileSync(join(source,"fraunces.woff2"), "changed");
+  const updated = render();
+  assert.notEqual(updated.font, next.font);
+  assert.notEqual(updated.css, next.css);
   assert.match(read("_headers"), /\/assets\/\*\s+Cache-Control: public, max-age=31536000, immutable/);
 });
 
