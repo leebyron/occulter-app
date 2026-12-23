@@ -1,0 +1,23 @@
+# Website operations
+
+The source of truth is website/. The app build and website deploy are independent. The Worker is named occulter-website. Only website/public/ is served as assets. Keep the app icon in sync with the output of app/Artwork/build-icon.sh.
+
+Run these from website/ with Wrangler 4 and a current Node release. Confirm the account and intended target before publishing.
+
+```sh
+node --test
+wrangler deploy --dry-run
+wrangler whoami
+wrangler deploy
+```
+
+Verify HTTPS, the page title, icon, stylesheet, unknown-path 404 and each redirect with curl. Use HEAD when checking links to avoid counting tests. Check the deployment ID with `wrangler deployments list`. For an incident, use `wrangler rollback` with a known working version and check custom domain bindings separately.
+
+The Worker uses fixed destinations. Keep wrangler.jsonc run_worker_first aligned with the routes in worker.mjs. Send visitors to the build instructions until a release artifact exists. Do not pass query strings or user identifiers into metrics. Analytics Engine estimates redirect requests, including bots and repeated visits. They are neither unique users nor completed installs.
+
+```sql
+SELECT blob1 AS path, SUM(_sample_interval) AS requests
+FROM occulter_redirects
+WHERE timestamp >= NOW() - INTERVAL '7' DAY
+GROUP BY path
+```

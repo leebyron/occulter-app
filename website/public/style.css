@@ -1,0 +1,24 @@
+:root {color-scheme:dark; background:#0b0a13; color:#fff8ee; font: 17px/1.55 system-ui,sans-serif}
+body {margin:0; min-height:100svh; background:radial-gradient(ellipse 36rem 26rem at 50% 10rem,#41294588,transparent),radial-gradient(ellipse 55rem 37rem at 50% 0,#281e3e77,transparent)}
+main,footer {max-width:27rem; margin:auto; padding:0 1.4rem}
+main {text-align:center; padding-top:clamp(1rem,6vh,5rem)}
+img {display:block; margin:auto; width:clamp(9rem,22vh,13rem); height:auto; filter:drop-shadow(0 1rem 2rem #06040a55)}
+h1 {font-size:clamp(3.2rem,12vw,4.4rem); letter-spacing:-.065em; line-height:1; margin:.1em 0 .35em; font-weight:680}
+p {color:#c2bbce; margin:.8rem 0}
+.tag {font-size:clamp(1.35rem,5vw,1.65rem); line-height:1.25; letter-spacing:-.035em; color:#ffd7bd}
+.intro {max-width:24rem; margin:1.2rem auto 1.6rem; text-wrap:pretty}
+kbd {white-space:nowrap; font:inherit; color:#fff8ee}
+a {color:inherit; text-underline-offset:.22em}
+.primary {display:inline-block; border-radius:2rem; padding:.8rem 1.5rem; background:#ffebdc; color:#221625; font-weight:650; text-decoration:none}
+.primary span {margin-left:.4rem}
+.primary:hover {background:white}
+.meta,footer {font-size:.82rem; color:#aaa2ba}
+.meta {margin:.65rem auto 2.3rem}
+details {text-align:left; border-top:1px solid #ffffff25; padding:1rem 0; font-size:.94rem}
+summary {list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:1rem; font-weight:550}
+summary::-webkit-details-marker {display:none}
+summary::after {content:"+";color:#ffc495;font-size:1.2rem;line-height:1}
+details[open] summary::after {content:"−"}
+footer {display:flex; justify-content:space-between; padding-block:1.5rem 2rem}
+footer a:hover, summary:hover {color:#ffd7bd}
+:focus-visible {outline:2px solid #ffc495; outline-offset:5px}
