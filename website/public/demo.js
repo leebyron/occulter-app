@@ -64,7 +64,7 @@
     auth.querySelector("span").textContent = "Touch ID";
     if (name === "auth") {
       animateEyes("peek");
-      confirmation = setTimeout(confirmTouch, 1100);
+      confirmation = setTimeout(confirmTouch, 1500);
     }
     if (name === "dark") animateEyes("close");
     if (name === "desktop" && previous === "auth") animateEyes("restore");
@@ -75,7 +75,7 @@
     auth.querySelector("span").textContent = "Done";
     confirmation = setTimeout(() => {
       stage("desktop");
-    }, 700);
+    }, 900);
   }
   function move(x,y) {
     cursor.style.setProperty("--x",x);

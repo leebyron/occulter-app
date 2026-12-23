@@ -105,15 +105,63 @@
   justify-items:center;
   gap:8px;
 }
-.auth svg {color:#ff858c}
-.auth .check,.auth.success g {display:none}
-.auth.success .check {display:block;color:#8fe6ac}
+.auth svg {color:#67d5ff;overflow:visible}
+.auth .check {opacity:0}
+.auth.success .fingerprint {opacity:0}
+.auth.success .check {opacity:1}
+@media(prefers-reduced-motion:no-preference) {
+  .auth svg {animation:breathe .5s ease-in-out alternate infinite}
+  .auth.success svg {animation:none}
+  .auth mask path {animation:ridge .45s ease-out backwards}
+  .auth mask path:nth-child(2) {animation-delay:20ms}
+  .auth mask path:nth-child(3) {animation-delay:30ms}
+  .auth mask path:nth-child(4) {animation-delay:55ms}
+  .auth mask path:nth-child(5) {animation-delay:105ms}
+  .auth mask path:nth-child(6) {animation-delay:110ms}
+  .auth mask path:nth-child(7) {animation-delay:135ms}
+  .auth mask path:nth-child(8) {animation-delay:155ms}
+  .auth mask path:nth-child(9) {animation-delay:190ms}
+  .auth mask path:nth-child(10) {animation-delay:220ms}
+  .fingerprint,.fingerprint circle,.check {transform-origin:24px 24px}
+  .fingerprint {animation:resolve-print .92s both}
+  .fingerprint circle {animation:scan-print 2s cubic-bezier(.2,.74,.26,1) infinite}
+  .auth.success .fingerprint {animation:release-print .28s both}
+  .auth.success .check {animation:confirm-print .42s .1s both}
+  .auth.success .check > * {
+    stroke-dasharray:1;
+    animation:draw-check .32s .1s ease-out backwards;
+  }
+  .auth.success .check path {animation-delay:.23s}
+  @keyframes breathe {from {transform:scale(.95)} to {transform:scale(1)}}
+  @keyframes ridge {from {opacity:0}}
+  @keyframes resolve-print {
+    0% {opacity:0;transform:scale(.7);filter:blur(2px)}
+    38% {opacity:1;transform:scale(1.05);filter:blur(0)}
+    75% {transform:scale(.99)}
+    100% {transform:scale(1)}
+  }
+  @keyframes scan-print {
+    from {transform:scale(.24)}
+    45% {opacity:1}
+    to {transform:scale(1.32);opacity:0}
+  }
+  @keyframes release-print {
+    from {opacity:1;transform:scale(1)}
+    to {opacity:0;transform:scale(.7);filter:blur(2px)}
+  }
+  @keyframes confirm-print {
+    from {opacity:0;transform:scale(.78)}
+    65% {opacity:1;transform:scale(1.06)}
+    to {transform:scale(1)}
+  }
+  @keyframes draw-check {from {stroke-dashoffset:1}}
+}
 .pointer {
   position:absolute;
   top:var(--y,75%);
   right:var(--x,66%);
   pointer-events:none;
-  filter:drop-shadow(0 1px 1.5px #0008);
+  filter:drop-shadow(0 1px 1.25px #0008);
   transition:top .64s ease-in-out,right .64s ease-in-out,opacity .25s;
 }
 @media(prefers-reduced-motion:reduce) {
