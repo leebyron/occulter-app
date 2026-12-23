@@ -8,7 +8,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/github", "/build", "/automation"]
+    "run_worker_first": ["/download", "/release", "/github", "/build", "/automation"]
   },
   "analytics_engine_datasets": [
     { "binding": "REDIRECTS", "dataset": "occulter_redirects" }

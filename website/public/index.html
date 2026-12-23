@@ -1,33 +1,43 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Occulter — Keep your Mac awake with the screen dark</title>
-<meta name="description" content="A small, open-source menu bar app for macOS. Hide your screen while desktop automation keeps working.">
-<link rel="canonical" href="https://occulter.app/">
-<link rel="icon" href="/occulter.png">
-<link rel="stylesheet" href="/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Occulter · Keep your Mac awake with the screen dark</title>
+  <meta name="description" content="A little Mac menu bar app for letting an agent work in your desktop apps without lighting up the room.">
+  <meta name="theme-color" content="#100e1b">
+  <link rel="canonical" href="https://occulter.app/">
+  <link rel="icon" href="/occulter.png">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/eyes.js"></script>
 </head>
 <body>
 <main>
-  <img width="196" height="196" src="/occulter.png" alt="">
-  <h1>Occulter</h1>
-  <p class="tag">Keep your Mac awake.<br>Let the screen go dark.</p>
-  <p class="intro">Leave a computer-use agent working without lighting up the room. Pick a timer in the menu bar, then press <kbd>⌃⌥⌘S</kbd> to hide your screen.</p>
-  <a class="primary" href="/build">Build for macOS <span aria-hidden="true">↗</span></a>
-  <p class="meta">Open source · macOS 13 and later</p>
-  <details>
-    <summary>What happens when I come back?</summary>
-    <p>Move the mouse, touch the trackpad or press a key. By default, macOS asks you to authenticate before the desktop reappears.</p>
-    <p>Your Mac stays unlocked while hidden. Apps can still see and control the desktop. Use Lock Screen when you need to secure your Mac.</p>
-  </details>
-  <details>
-    <summary>Can I automate this?</summary>
-    <p>In Apple Shortcuts, add Stay Awake followed by Hide Screen. For shell scripts, turn on Command-Line Tool in Occulter Settings.</p>
-    <p><a href="/automation">Read the automation guide ↗</a></p>
-  </details>
+  <header>
+    <div class="sky" aria-hidden="true"></div>
+    <button class="eclipse" type="button" aria-label="Blink" disabled>
+      <span class="disk"><span class="eyes"></span></span>
+    </button>
+    <h1>Occulter</h1>
+    <p class="tag">Keep your Mac awake<br>with the screen dark.</p>
+    <a class="download" href="/download" type="application/zip">
+      <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2q0 2 2 2h10q2 0 2-2v-2"/></svg>
+      <span>Download for Mac</span>
+    </a>
+    <p class="meta"><a href="/release">v0.113</a> · Apple silicon · macOS 13+</p>
+  </header>
+  <article>
+    <p>I wanted to leave Codex working overnight without leaving a 27″ light on my desk.</p>
+    <p>I’ve been asking Codex to do things like put together a playlist in Spotify. It actually clicks around in the app to do that. If I lock my Mac halfway through, it can get stuck waiting for me to come back.</p>
+    <p>So I made Occulter. It lets an agent keep using your apps while the screen is dark.</p>
+    <p>Click the eyes <span class="sample" aria-hidden="true"></span> in the menu bar and choose how long to stay awake. Press <kbd aria-label="Control Option Command S">⌃⌥⌘S</kbd> to hide the screen, or set it to go dark a few minutes after you walk away.</p>
+    <p>Move the mouse or press a key when you get back. By default, macOS asks for Touch ID or your password before Occulter shows the screen again.</p>
+    <aside><strong>Your Mac stays unlocked.</strong> Apps can still take screenshots and control the desktop. If you need to keep someone out of your Mac, use Lock Screen.</aside>
+  </article>
+  <footer>
+    <a href="https://leebyron.com/">Lee Byron</a>
+    <nav aria-label="Project"><a href="/automation">Shortcuts &amp; CLI</a><a href="/build">Build</a><a href="/github">GitHub</a></nav>
+  </footer>
 </main>
-<footer><a href="/github">GitHub ↗</a><span>Made by <a href="https://leebyron.com/">Lee Byron</a></span></footer>
 </body>
 </html>

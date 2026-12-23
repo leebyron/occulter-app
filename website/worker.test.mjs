@@ -25,3 +25,17 @@ test("other paths use static assets", () => {
   const request = req("/missing");
   assert.equal(worker.fetch(request, { ASSETS: { fetch: r => r } }), request);
 });
+
+test("Mac download leads directly to the versioned ZIP even with an Intel-style UA", () => {
+  const request = new Request("https://occulter.app/download", {
+    headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" },
+  });
+  const response = worker.fetch(request, { REDIRECTS: {writeDataPoint() {}} });
+  assert.equal(response.headers.get("Location"), "https://github.com/leebyron/occulter-app/releases/download/v0.113/Occulter-0.113-arm64.zip");
+  assert.match(page, /Apple silicon/);
+});
+
+test("the static asset router passes every redirect through the Worker", () => {
+  const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
+  assert.deepEqual(new Set(config.assets.run_worker_first), new Set(destinations.keys()));
+});

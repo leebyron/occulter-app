@@ -13,7 +13,7 @@ wrangler deploy
 
 Verify HTTPS, the page title, icon, stylesheet, unknown-path 404 and each redirect with curl. Use HEAD when checking links to avoid counting tests. Check the deployment ID with `wrangler deployments list`. For an incident, use `wrangler rollback` with a known working version and check custom domain bindings separately.
 
-The Worker uses fixed destinations. Keep wrangler.jsonc run_worker_first aligned with the routes in worker.mjs. Send visitors to the build instructions until a release artifact exists. Do not pass query strings or user identifiers into metrics. Analytics Engine estimates redirect requests, including bots and repeated visits. They are neither unique users nor completed installs.
+The Worker uses fixed destinations. Keep wrangler.jsonc run_worker_first aligned with the routes in worker.mjs. Publish a notarized ZIP first. Update /release, /download, the homepage version and tests together. Verify a Mac GET follows the redirect to the correct file and matches the published digest. Never infer CPU architecture from an Intel-style browser user agent. Do not pass query strings or user identifiers into metrics. Analytics Engine estimates redirect requests, including bots and repeated visits. They are neither unique users nor completed installs.
 
 ```sql
 SELECT blob1 AS path, SUM(_sample_interval) AS requests

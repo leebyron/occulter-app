@@ -4,9 +4,11 @@ Occulter keeps your Mac awake while the screen is dark. It lives in the menu bar
 
 I built it so I could leave a computer-use agent working on my Mac without having the whole room lit up by what it was doing. Locking the Mac interrupted the work. Occulter lets the desktop keep running while the physical display goes black.
 
-[Website](https://occulter.app) · [Shortcuts and CLI](Automation.md) · [Report a problem](https://github.com/leebyron/occulter-app/issues)
+[Download for Apple silicon](https://occulter.app/download) · [Website](https://occulter.app) · [Shortcuts and CLI](Automation.md) · [Report a problem](https://github.com/leebyron/occulter-app/issues)
 
 ## Using Occulter
+
+Unzip the download and drag Occulter into Applications. The current release is for Apple silicon Macs running macOS 13 or later.
 
 1. Click the eyes in the menu bar. Choose **Stay Awake** for a duration, until a specific time, or forever.
 2. Choose **Hide Screen** (⌃⌥⌘S), or set **Hide Screen After** to wait for inactivity.

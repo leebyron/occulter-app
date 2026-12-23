@@ -1,5 +1,8 @@
 const repo = "https://github.com/leebyron/occulter-app";
+const release = repo + "/releases/tag/v0.113";
 export const destinations = new Map([
+  ["/download", repo + "/releases/download/v0.113/Occulter-0.113-arm64.zip"],
+  ["/release", release],
   ["/github", repo],
   ["/build", repo + "#build-from-source"],
   ["/automation", repo + "/blob/main/Automation.md"],
