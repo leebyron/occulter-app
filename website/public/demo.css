@@ -132,7 +132,7 @@
   background:currentColor;
   clip-path:polygon(3% 61%, 2% 51%, 10% 46%, 17% 49%, 39% 74%, 83% 7%, 90% 3%, 98% 8%, 98% 17%, 48% 94%, 40% 98%, 34% 96%);
 }
-.panel button:enabled:is(:hover,:focus-visible,.over) {background:#999;color:white}
+.panel button:enabled:is(:hover,:focus-visible,.over) {background:#0064e1;color:white}
 .panel button:enabled:is(:hover,:focus-visible,.over) span {color:inherit}
 .screen[data-stage="dark"] .bar,.screen[data-stage="auth"] .bar svg {opacity:0}
 .demo .auth {
