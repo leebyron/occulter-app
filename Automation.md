@@ -10,11 +10,11 @@ In Shortcuts, create a shortcut and search the action library for **Occulter**. 
 | Stop Staying Awake | Restore normal sleep behavior. A hidden screen stays covered. |
 | Hide Screen | Requires Stay Awake. To start from Off, add Stay Awake first. |
 
-These actions run inside the app independently of the **Command-Line Tool** switch.
+These actions run inside the app independently of the **Install `occulter` CLI** switch.
 
 ## Terminal
 
-Enable **Command-Line Tool** in Settings to create a link at `~/.local/bin/occulter`. If the directory isn't on PATH, use that full path. Disable the switch before moving or deleting the app. Shell profiles stay unchanged.
+Enable **Install `occulter` CLI** in Settings to create a link at `~/.local/bin/occulter`. If the directory isn't on PATH, use that full path. Disable the switch before moving or deleting the app. Restore Defaults leaves the CLI alone. Shell profiles stay unchanged.
 
 ```sh
 occulter status --json

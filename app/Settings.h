@@ -94,9 +94,6 @@ static const CGFloat pickerHeight=24;
     if (!hint) return;
     BOOL defaults=[self.current isEqual:shortcutTitle(defaultShortcut())] &&
         awakeOnLaunch.state==NSControlStateValueOff && authenticate.state==NSControlStateValueOn && login.state==NSControlStateValueOn && !login.hidden;
-#ifndef OCCULTER_APP_STORE
-    defaults=defaults && cliSwitch.state==NSControlStateValueOff;
-#endif
     CGFloat height=(defaults?baseHeight:expandedHeight)+(hint.hidden?0:24);
     if (resizeTimer.valid && targetHeight==height && popover.shown) return;
     [resizeTimer invalidate];
@@ -215,12 +212,6 @@ static const CGFloat pickerHeight=24;
         [self setLogin:YES];
 }
 - (void)reset:(id)sender {
-#ifndef OCCULTER_APP_STORE
-    if (cliSwitch.state==NSControlStateValueOn) {
-        cliSwitch.state=NSControlStateValueOff;
-        [self toggleCLI:cliSwitch];
-    }
-#endif
     [self stopRecording];
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"AuthenticateOnRestore"];
     [self syncAuthentication];
@@ -253,7 +244,6 @@ static const CGFloat pickerHeight=24;
 #ifndef OCCULTER_APP_STORE
 - (void)syncCLI {
     cliSwitch.state=cliLinked(cliLinkPath(),cliTargetPath())?NSControlStateValueOn:NSControlStateValueOff;
-    [self updateLayout];
 }
 - (void)toggleCLI:(id)sender {
     [self stopRecording];
@@ -263,12 +253,6 @@ static const CGFloat pickerHeight=24;
     [self syncCLI];
     if (!ok) {
         [self message:error.code==NSFileWriteFileExistsError?@"~/.local/bin/occulter already exists.":@"Couldn’t change ~/.local/bin/occulter."];
-    } else if (install) {
-        NSAlert *alert=[NSAlert new];
-        alert.messageText=@"Command-Line Tool Installed";
-        alert.informativeText=@"Run occulter --help in Terminal. If the command isn’t found, add ~/.local/bin to your shell’s PATH.";
-        [alert addButtonWithTitle:@"OK"];
-        [alert runModal];
     }
 }
 #endif
@@ -354,12 +338,32 @@ static const CGFloat pickerHeight=24;
     NSBox *cliLine=[NSBox new];
     cliLine.boxType=NSBoxSeparator;
     cliLine.frame=NSOffsetRect(launchDivider.frame,0,-cliRowHeight);
-    NSTextField *cliLabel=[NSTextField labelWithString:@"Command-Line Tool"];
-    cliLabel.frame=NSOffsetRect(launchLabel.frame,0,-cliRowHeight);
+    NSTextField *prefix=[NSTextField labelWithString:@"Install"];
+    NSTextField *command=[NSTextField labelWithString:@"occulter"];
+    command.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
+    NSTextField *suffix=[NSTextField labelWithString:@"CLI"];
+    NSBox *pill=[NSBox new];
+    pill.boxType=NSBoxCustom;
+    pill.borderWidth=0;
+    pill.fillColor=[NSColor.labelColor colorWithAlphaComponent:.08];
+    pill.cornerRadius=10;
+    pill.contentViewMargins=NSZeroSize;
+    [pill.contentView addSubview:command];
+    command.translatesAutoresizingMaskIntoConstraints=NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [command.centerXAnchor constraintEqualToAnchor:pill.contentView.centerXAnchor],
+        [command.centerYAnchor constraintEqualToAnchor:pill.contentView.centerYAnchor],
+        [pill.widthAnchor constraintEqualToAnchor:command.widthAnchor constant:12],
+        [pill.heightAnchor constraintEqualToConstant:20]
+    ]];
+    NSStackView *cliLabel=[NSStackView stackViewWithViews:@[prefix,pill,suffix]];
+    cliLabel.spacing=5;
+    cliLabel.alignment=NSLayoutAttributeCenterY;
+    cliLabel.frame=NSMakeRect(19,NSMidY(awakeOnLaunch.frame)-cliRowHeight-10,cliLabel.fittingSize.width,20);
     cliSwitch=[NSSwitch new];
     cliSwitch.target=self;
     cliSwitch.action=@selector(toggleCLI:);
-    cliSwitch.accessibilityLabel=cliLabel.stringValue;
+    cliSwitch.accessibilityLabel=@"Install occulter CLI";
     cliSwitch.accessibilityHelp=@"Link occulter in ~/.local/bin for use in Terminal.";
     cliSwitch.frame=NSOffsetRect(awakeOnLaunch.frame,0,-cliRowHeight);
     for(NSView *v in @[cliLine,cliLabel,cliSwitch]){

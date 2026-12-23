@@ -7,7 +7,7 @@ trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-transport recovery-record panel-recovery display display-events \
-        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain duration until command intents
+        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain duration until command cli-settings intents
 fi
 for test in "$@"; do
     case "$test" in
