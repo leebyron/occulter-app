@@ -52,7 +52,7 @@ header {
   position:absolute;
   inset:-96.5%;
   pointer-events:none;
-  background:url(/corona.png) center / cover;
+  background:url(/corona.webp) center / cover;
   border-radius:50%;
   transform:rotate(-6deg);
 }
@@ -69,7 +69,7 @@ header {
   display:inline-block;
   width:65%;
   aspect-ratio:4/3;
-  background:url(/eyes.png) 0% 0% / 600% 600%;
+  background:url(/eyes.webp) 0% 0% / 600% 600%;
 }
 h1 {
   font: 500 clamp(4.5rem, min(16vw, 12svh), 8rem)/1 ui-serif, "New York", Georgia, serif;

@@ -5,8 +5,9 @@
   "workers_dev": true,
   "preview_urls": false,
   "routes": [{ "pattern": "occulter.app", "custom_domain": true }],
+  "build": { "command": "node build.mjs", "watch_dir": ["public", "build.mjs"] },
   "assets": {
-    "directory": "./public",
+    "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": ["/download", "/release", "/github", "/build", "/automation"]
   },

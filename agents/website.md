@@ -1,6 +1,6 @@
 # Website operations
 
-The source of truth is website/. The app build and website deploy are independent. The Worker is named occulter-website. Only website/public/ is served as assets. Keep the app icon in sync with the output of app/Artwork/build-icon.sh.
+The source of truth is website/. The app build and website deploy are independent. The Worker is named occulter-website. Wrangler runs build.mjs to fingerprint website/public/ into website/dist/. Only dist/ is served. Keep artwork/occulter.png in sync with app/Artwork/build-icon.sh. Run website/optimize.sh when the artwork changes.
 
 Run these from website/ with Wrangler 4 and a current Node release. Confirm the account and intended target before publishing.
 

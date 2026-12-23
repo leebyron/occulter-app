@@ -28,9 +28,10 @@
 }
 .wallpaper,.demo .black {position:absolute;inset:0;width:100%;height:100%}
 .wallpaper {
-  background:#261e58 url(/eclipse.jpg) 8% center / cover;
+  background:#261e58 8% center / cover;
   transition:opacity .45s;
 }
+.screen.ready .wallpaper {background-image:url(/eclipse.webp)}
 .screen[data-stage="dark"] .wallpaper,.screen[data-stage="auth"] .wallpaper {opacity:0}
 .bar {
   position:relative;
@@ -52,7 +53,7 @@
   width:22px;
   height:18px;
   opacity:.92;
-  background:url(/menu-eyes.png) 0 0 / 550px 72px;
+  background:url(/menu-eyes.webp) 0 0 / 550px 72px;
 }
 @media(max-width:368px) {.bar .search {display:none}}
 @media(max-width:332px) {.bar .wifi {display:none}}

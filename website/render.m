@@ -1,4 +1,4 @@
-// Regenerate from website/ with clang -O2 -fobjc-arc -framework Cocoa render.m -o ../build/render && ../build/render
+// Regenerate from website/ with ./optimize.sh
 #define main iconMain
 #import "../app/Artwork/Icon.m"
 #undef main
@@ -38,7 +38,7 @@ static void menuEyes(void) {
         }
     }
     [NSGraphicsContext restoreGraphicsState];
-    save(img,@"public/menu-eyes.png");
+    save(img,@"../build/menu-eyes.png");
 }
 // Render the standard cursor with its transparent margins and native shadow.
 // Report the logical dimensions and hot spot for the demo.
@@ -74,7 +74,7 @@ int main(void){@autoreleasepool{
         for(int k=0;k<3;k++) out[k]=round(fmin(255,color[k])*sat((590-d)/180));
         out[3]=MAX(out[0],MAX(out[1],out[2]));
     }
-    save(halo,@"public/corona.png");
+    save(halo,@"../build/corona.png");
     // 6x6 poses, level 0 through 1.25, from the actual menu bar renderer.
     const int w=240,h=180;
     NSBitmapImageRep *eyes=bitmap(w*6,h*6);
@@ -92,5 +92,5 @@ int main(void){@autoreleasepool{
         CGContextRestoreGState(c);
     }
     [NSGraphicsContext restoreGraphicsState];
-    save(eyes,@"public/eyes.png");
+    save(eyes,@"../build/eyes.png");
 }}

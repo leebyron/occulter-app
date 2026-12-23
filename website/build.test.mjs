@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build } from "./build.mjs";
+
+test("published URLs follow content changes through CSS and the halo preload", t => {
+  const root = mkdtempSync(join(tmpdir(), "occulter-"));
+  t.after(() => rmSync(root, {recursive:true}));
+  const source = join(root,"src"), output = join(root,"dist");
+  cpSync(new URL("./public/", import.meta.url), source, {recursive:true});
+  const read = path => readFileSync(join(output, path), "utf8");
+  function render() {
+    build(source, output);
+    const html = read("index.html");
+    const halo = html.match(/rel="preload" href="([^"]+)"/)[1];
+    const css = html.match(/rel="stylesheet" href="([^"]+)"/)[1];
+    assert.ok(read(css).includes(halo));
+    for (const url of (html + read(css)).match(/\/assets\/[\w.-]+/g)) {
+      assert.match(url, /\.[a-f0-9]{16}\./);
+      assert.ok(existsSync(join(output,url)));
+    }
+    return { halo, css };
+  }
+  const first = render();
+  assert.deepEqual(render(), first);
+  appendFileSync(join(source,"corona.webp"), "changed");
+  const next = render();
+  assert.notEqual(next.halo, first.halo);
+  assert.notEqual(next.css, first.css);
+  assert.match(read("_headers"), /\/assets\/\*\s+Cache-Control: public, max-age=31536000, immutable/);
+});
