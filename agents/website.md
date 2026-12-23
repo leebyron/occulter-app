@@ -21,3 +21,7 @@ FROM occulter_redirects
 WHERE timestamp >= NOW() - INTERVAL '7' DAY
 GROUP BY path
 ```
+
+## Domain
+
+DNSimple is the registrar for occulter.app. The custom domain binding in website/wrangler.jsonc lets Cloudflare manage the apex record and HTTPS. Check the zone status and public delegation before assuming that a successful deploy is reachable at the apex. The alternate address is https://occulter-website.lee-57a.workers.dev. Never copy authentication files into the repo.

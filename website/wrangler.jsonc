@@ -4,6 +4,7 @@
   "compatibility_date": "2026-11-05",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [{ "pattern": "occulter.app", "custom_domain": true }],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
