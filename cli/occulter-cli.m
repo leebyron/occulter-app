@@ -35,7 +35,7 @@ int main(void) { @autoreleasepool {
              "  extend <duration> Add time to a running timer\n"
              "  toggle            Toggle Stay Awake using the last setting\n"
              "  stop              Stop staying awake without revealing the screen\n"
-             "  hide              Hide the screen while Stay Awake is on\n"
+             "  hide              Hide the screen and keep the Mac awake if needed\n"
              "  show              Show the screen, requesting authentication if enabled");
         return 0;
     }
@@ -46,12 +46,12 @@ int main(void) { @autoreleasepool {
     NSString *error=commandError(args);
     if(error) return fail(error);
     BOOL status=[args[0] isEqual:@"status"];
-    CFMessagePortRef port=connectApp([@[@"awake",@"until",@"toggle"] containsObject:args[0]]);
+    CFMessagePortRef port=connectApp([@[@"awake",@"until",@"toggle",@"hide"] containsObject:args[0]]);
     NSDictionary *response=nil;
     if(!port) {
         if(!status || [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.leebyron.occulter"].count)
             return fail(@"Cannot reach Occulter. Open the latest app and try again.");
-        response=@{@"running":@NO,@"awake":@NO,@"message":@"Occulter is not running"};
+        response=@{@"running":@NO,@"awake":@NO,@"temporaryAwake":@NO,@"message":@"Occulter is not running"};
     } else {
         NSData *request=[NSJSONSerialization dataWithJSONObject:args options:0 error:nil];
         CFDataRef reply=NULL;

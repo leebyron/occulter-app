@@ -179,9 +179,17 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 
 @implementation Shade
+- (BOOL)stayAwakeActive {
+    return awakeMinutes!=0 || flow.temporaryAwake;
+}
+- (void)syncPower {
+    BOOL enabled=!flow.pauses && [self stayAwakeActive];
+    if (power.enabled!=enabled) power.enabled=enabled;
+}
 - (BOOL)advance:(ShadeEvent)event {
     ShadePhase previous=flow.phase;
-    if (!advanceState(&flow,event)) return NO;
+    if (!advanceState(&flow,event,awakeMinutes!=0)) return NO;
+    [self syncPower];
     os_log(shadeLog(),"Shade event %{public}u moved from %{public}s to %{public}s",
         event,phaseName(previous),phaseName(flow.phase));
     return YES;
@@ -294,12 +302,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         cover.busy=YES;
         [curtainTracking cancelTracking];
         activity=now();
-        CGFloat target=poseLevel(power.enabled?alertPose(awakeUntil?awakeUntil.timeIntervalSinceNow:INFINITY,INFINITY):0);
+        CGFloat target=poseLevel(awakeMinutes?alertPose(awakeUntil?awakeUntil.timeIntervalSinceNow:INFINITY,INFINITY):0);
         [cover animateTo:(EyePair){target,target} completion:^{
             if (self->flow.revision!=revision) return;
             self->activity=now();
             // Hand off to the actual status item without a second open animation.
-            int pose=self->power.enabled?alertPose(self->awakeUntil?self->awakeUntil.timeIntervalSinceNow:INFINITY,INFINITY):0;
+            int pose=self->awakeMinutes?alertPose(self->awakeUntil?self->awakeUntil.timeIntervalSinceNow:INFINITY,INFINITY):0;
             [self->eyeAnimation invalidate];
             self->eyePose=pose;
             [self renderEyes:poseLevel(pose) right:poseLevel(pose) tilt:0];
@@ -917,6 +925,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [awakeTimer invalidate];
     awakeTimer=nil;
     if (duration>0 && end.timeIntervalSinceNow<=0) duration=0;
+    // Explicit choices and timer expiration take precedence, even during authentication.
+    flow.temporaryAwake=NO;
     awakeMinutes=duration;
     awakeUntil=duration>0?end:nil;
     // Eligibility belongs to the session, independent of countdown or pauses.
@@ -925,7 +935,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         (seconds>0?seconds:end.timeIntervalSinceNow) : MAX(0,duration)*60;
     [self armAwakeTimer];
     [self scheduleCountdown];
-    power.enabled=duration!=0;
+    [self syncPower];
     // Only an explicit submenu choice replaces the saved delay.
     NSInteger preferred=[NSUserDefaults.standardUserDefaults integerForKey:@"IdleMinutes"];
     NSInteger active=[[self idleChoices] containsObject:@(preferred)] && [self canSelectDelay:preferred]?preferred:0;
@@ -1041,7 +1051,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (row==keepAwake) {
         NSInteger last=[prefs integerForKey:@"LastAwakeMinutes"];
         if (!last || last < -1 || last>AwakeUntilTime) last=-1;
-        if (awakeMinutes) [self applyAwake:0 until:nil];
+        if ([self stayAwakeActive]) [self applyAwake:0 until:nil];
         else if ([row.submenu itemWithTag:last]) [self selectAwake:[row.submenu itemWithTag:last]];
         else [self applyAwake:last until:[NSDate dateWithTimeIntervalSinceNow:last*60]];
     } else if (row==automatic) {
@@ -1076,7 +1086,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!awakeUntil) {
         [countdown removeFromSuperview];
         countdown.stringValue=@"";
-        keepAwake.accessibilityValue=awakeMinutes?@"Forever":@"Off";
+        keepAwake.accessibilityValue=flow.temporaryAwake?@"While Hidden":awakeMinutes?@"Forever":@"Off";
         return;
     }
     NSString *value=countdownText(awakeUntil.timeIntervalSinceNow);
@@ -1106,11 +1116,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (void)refresh {
     BOOL hadCheckmark=keepAwake.state || automatic.state;
     [self updateCountdown];
-    keepAwake.state=awakeMinutes?NSControlStateValueOn:NSControlStateValueOff;
+    keepAwake.state=[self stayAwakeActive]?NSControlStateValueOn:NSControlStateValueOff;
     for (NSMenuItem *entry in keepAwake.submenu.itemArray)
-        entry.state=entry.tag==awakeMinutes;
+        entry.state=!flow.temporaryAwake && entry.tag==awakeMinutes;
     [self refreshUntil];
-    toggle.enabled=awakeMinutes!=0 && !flow.pauses;
     [shortcutRow configure:toggle.title keys:hotkey?shortcutTitle(combination):@""];
     shortcutRow.needsDisplay=YES;
     if (toggle.view!=shortcutRow) toggle.view=shortcutRow;
@@ -1170,7 +1179,6 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self refreshUntil];
     [menu addItem:NSMenuItem.separatorItem];
     toggle=[menu addItemWithTitle:@"Hide Screen" action:@selector(toggle:) keyEquivalent:@""];
-    toggle.enabled=awakeMinutes!=0 && !flow.pauses;
     shortcutRow=[ShortcutRow new];
     automatic=[menu addItemWithTitle:@"Hide Screen After" action:nil keyEquivalent:@""];
     automatic.submenu=[NSMenu new];
@@ -1323,7 +1331,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
             [self armAwakeTimer];
         } else [self applyAwake:0 until:nil];
     }
-    power.enabled=awakeMinutes!=0;
+    [self syncPower];
     if (cover) {
         [cover tickClock];
         [cover scheduleClock];

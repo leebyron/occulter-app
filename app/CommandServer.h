@@ -8,7 +8,6 @@
     if(!status && flow.pauses) return @{@"error":@"Occulter is paused by macOS."};
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     if([op isEqual:@"hide"]) {
-        if(!awakeMinutes) return @{@"error":@"Turn on Stay Awake first."};
         if(flow.phase!=Awake || cover || helper || pending || recovering)
             return @{@"error":@"The screen is already hidden or changing state."};
         [self dark:0];
@@ -41,7 +40,7 @@
         [self applyAwake:duration until:end originalSeconds:originalAwakeSeconds+extra*60];
     }
     double remaining=flow.pauses && awakeMinutes!=AwakeUntilTime?pausedAwake:awakeUntil.timeIntervalSinceNow;
-    NSString *label=!awakeMinutes?@"Stay Awake off":awakeUntil?
+    NSString *label=flow.temporaryAwake?@"Stay Awake · While hidden":!awakeMinutes?@"Stay Awake off":awakeUntil?
         [@"Stay Awake · " stringByAppendingString:countdownText(remaining)]:@"Stay Awake · Forever";
     if(flow.pauses) label=[label stringByAppendingString:@" (paused)"];
     if(flow.phase!=Awake) label=[label stringByAppendingString:flow.phase==Shading?@" · Hiding screen":@" · Screen covered"];
@@ -50,7 +49,8 @@
         else if(flow.requiresAuth && flow.phase!=Revealing) label=@"Authenticate on your Mac to show the screen";
         else label=@"Showing screen";
     }
-    NSMutableDictionary *result=[@{@"running":@YES,@"awake":@(awakeMinutes!=0),@"paused":@(flow.pauses!=0),
+    NSMutableDictionary *result=[@{@"running":@YES,@"awake":@([self stayAwakeActive]),
+        @"temporaryAwake":@(flow.temporaryAwake),@"paused":@(flow.pauses!=0),
         @"covered":@(flow.phase!=Awake),@"idleMinutes":@(minutes),@"message":label} mutableCopy];
     if(awakeUntil) result[@"secondsRemaining"]=@(MAX(0,ceil(remaining)));
     return result;

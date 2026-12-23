@@ -69,7 +69,7 @@ struct StopStayingAwake: AppIntent {
 
 struct HideScreen: AppIntent {
     static let title: LocalizedStringResource = "Hide Screen"
-    static let description = IntentDescription("Hide the screen while Stay Awake is on.")
+    static let description = IntentDescription("Hide the screen. If Stay Awake is off, turn it on until the screen is shown again.")
     @MainActor func perform() async throws -> some IntentResult {
         try performCommand(["hide"])
         return .result()

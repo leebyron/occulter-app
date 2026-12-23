@@ -11,7 +11,7 @@ static unsigned randomNumber(unsigned *seed) {
     return *seed >> 8;
 }
 static void transition(ShadeState *state,ShadeEvent event,ShadePhase phase) {
-    assert(advanceState(state,event) && state->phase==phase);
+    assert(advanceState(state,event,NO) && state->phase==phase);
 }
 static struct proc_taskinfo resources(void) {
     struct proc_taskinfo result;
@@ -84,20 +84,21 @@ static void runBatch(int multiplier) {@autoreleasepool {
             transition(&state,RestoreFinished,Authenticating);
             cancels++;
         }
+        assert(state.temporaryAwake);
         if (i%9==2) {
             assert(setPauseReason(&state,PauseDisplays,YES));
             assert(!setPauseReason(&state,PauseLock,YES));
-            assert(!advanceState(&state,AuthAccepted));
+            assert(!advanceState(&state,AuthAccepted,NO));
             transition(&state,SystemHandoff,Awake);
             assert(!setPauseReason(&state,PauseDisplays,NO));
             assert(setPauseReason(&state,PauseLock,NO));
-            assert(!advanceState(&state,RevealFinished));
+            assert(!advanceState(&state,RevealFinished,NO));
             pauses++;
         } else {
             transition(&state,AuthAccepted,Revealing);
             transition(&state,RevealFinished,Awake);
         }
-        assert(!state.requiresAuth && !state.pauses);
+        assert(!state.requiresAuth && !state.pauses && !state.temporaryAwake);
     }
     exerciseRecovery(1000*multiplier);
     printf("%d cycles, %d reconnects, %d cancels, %d overlapping pauses, %d helper exits\n",

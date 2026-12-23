@@ -3,9 +3,10 @@ import AppIntents
 
 // Replace the Objective-C bridge to exercise all five actions without touching the display.
 @MainActor private var request: [String] = []
+@MainActor private var failure: String?
 @MainActor func OcculterPerform(_ args: [String]) -> String? {
     request = args
-    return args == ["hide"] ? "Turn on Stay Awake first." : nil
+    return failure
 }
 
 @main struct IntentTests {
@@ -28,8 +29,11 @@ import AppIntents
         precondition(request == ["extend", "15"])
         _ = try await StopStayingAwake().perform()
         precondition(request == ["stop"])
+        _ = try await HideScreen().perform()
+        precondition(request == ["hide"])
+        failure = "The screen is already hidden or changing state."
         do { _ = try await HideScreen().perform(); fatalError("Ignored app error") }
-        catch { precondition(error.localizedDescription == "Turn on Stay Awake first.") }
+        catch { precondition(error.localizedDescription == failure) }
         precondition(request == ["hide"])
         print("Five App Intents, duration conversion, local time and errors passed")
     }

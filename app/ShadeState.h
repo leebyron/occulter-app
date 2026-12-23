@@ -17,6 +17,7 @@ typedef struct {
     ShadePhase phase;
     PauseReason pauses;
     BOOL requiresAuth;
+    BOOL temporaryAwake; // Owned by this hide until reveal, handoff or an explicit choice.
     uint64_t revision;
 } ShadeState;
 
@@ -25,12 +26,13 @@ static const char *phaseName(ShadePhase phase) {
         "attachment wake","authenticating","reblanking","revealing"};
     return phase<PhaseCount?names[phase]:"unknown";
 }
-static BOOL advanceState(ShadeState *s, ShadeEvent event) {
+static BOOL advanceState(ShadeState *s, ShadeEvent event, BOOL awakeConfigured) {
     ShadePhase p=s->phase, next=p;
     switch (event) {
         case StartShade: case StartProtectedShade:
             if (p!=Awake || s->pauses) return NO;
             s->requiresAuth=event==StartProtectedShade;
+            s->temporaryAwake=!awakeConfigured;
             next=Shading; break;
         case PanelReady:
             if (p!=Shading && p!=Reblanking) return NO;
@@ -59,6 +61,7 @@ static BOOL advanceState(ShadeState *s, ShadeEvent event) {
             next=Awake; s->requiresAuth=NO; break;
         default: return NO;
     }
+    if (next==Awake) s->temporaryAwake=NO;
     s->phase=next;
     s->revision++;
     return YES;

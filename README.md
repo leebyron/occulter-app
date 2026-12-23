@@ -10,9 +10,11 @@ I built it so I could leave a computer-use agent working on my Mac without havin
 
 Unzip the download and drag Occulter into Applications. The current release is for Apple silicon Macs running macOS 13 or later.
 
-1. Click the eyes in the menu bar. Choose **Stay Awake** for a duration, until a specific time, or forever.
-2. Choose **Hide Screen** (⌃⌥⌘S), or set **Hide Screen After** to wait for inactivity.
-3. Move the trackpad or mouse, or press a key. By default, macOS asks you to authenticate before showing the desktop.
+Click the eyes in the menu bar and choose **Hide Screen** (⌃⌥⌘S). If **Stay Awake** is off, Occulter keeps your Mac awake just until you show the screen again. If you already have a timer running, it keeps its original deadline.
+
+Move the trackpad or mouse, or press a key. By default, macOS asks you to authenticate before showing the desktop.
+
+To hide the screen automatically, choose **Stay Awake** for a duration, until a specific time, or forever. Then set **Hide Screen After** to choose how long Occulter waits for inactivity.
 
 Choose **About Occulter…** to open [occulter.app](https://occulter.app/). The number on the right is your installed version.
 

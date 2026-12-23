@@ -2,18 +2,89 @@
 #import "Shade.m"
 #undef main
 #include <assert.h>
+@interface FakePower:NSObject
+@property BOOL enabled;
+@end
+@implementation FakePower
+@end
 @interface CommandTest:Shade
 @end
 @implementation CommandTest
 - (void)schedule {}
-- (void)requestWake { assert(advanceState(&flow,WakeInput)); }
+// Exercise the production transitions without launching a display helper.
+- (void)dark:(int)duration {
+    assert([self advance:StartProtectedShade]);
+    helper=[NSTask new];
+    assert([self advance:PanelReady]);
+}
+- (void)requestWake { assert([self advance:WakeInput]); }
+- (void)showAndAuthenticate {
+    assert(![self handleCommand:@[@"show"]][@"error"]);
+    helper=nil;
+    assert([self advance:RestoreFinished] && flow.phase==Authenticating);
+    assert([self advance:AuthAccepted]);
+    assert([self advance:RevealFinished]);
+}
+- (void)testTemporaryAwake {
+    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+    [prefs setInteger:30 forKey:@"LastAwakeMinutes"];
+    [prefs setInteger:5 forKey:@"IdleMinutes"];
+    [self applyAwake:0 until:nil];
+    assert(toggle.enabled && !power.enabled);
+    NSDictionary *hidden=[self handleCommand:@[@"hide"]];
+    assert([hidden[@"awake"] boolValue] && [hidden[@"temporaryAwake"] boolValue]);
+    assert(power.enabled && !awakeMinutes && !awakeTimer && !awakeUntil && !minutes);
+    assert(![prefs objectForKey:@"AwakeSession"] && [prefs integerForKey:@"LastAwakeMinutes"]==30);
+    assert([self handleCommand:@[@"extend"]][@"error"]);
+    assert([self handleCommand:@[@"hide"]][@"error"]);
+    assert(![self handleCommand:@[@"show"]][@"error"]);
+    helper=nil;
+    assert([self advance:RestoreFinished] && power.enabled);
+    assert([self advance:RequestBlack] && power.enabled);
+    assert([self advance:PanelReady] && power.enabled);
+    [self showAndAuthenticate];
+    assert(!power.enabled && !flow.temporaryAwake && !awakeMinutes);
+
+    [self toggle:toggle];
+    assert(flow.temporaryAwake && power.enabled);
+    [self handleCommand:@[@"toggle"]];
+    assert(!power.enabled && !flow.temporaryAwake && flow.phase==Shaded);
+    [self handleCommand:@[@"toggle"]];
+    assert(awakeMinutes==30 && minutes==5);
+    NSDate *end=awakeUntil;
+    [self showAndAuthenticate];
+    assert(awakeUntil==end && power.enabled);
+    [self handleCommand:@[@"hide"]];
+    assert(!flow.temporaryAwake && awakeUntil==end);
+    [self expireAwake:awakeTimer];
+    assert(!power.enabled && flow.phase==Shaded);
+    [self showAndAuthenticate];
+    assert(!power.enabled);
+
+    [self handleCommand:@[@"hide"]];
+    [self handleCommand:@[@"awake"]];
+    [self showAndAuthenticate];
+    assert(power.enabled && awakeMinutes==-1 && !flow.temporaryAwake);
+    [self handleCommand:@[@"stop"]];
+    [self handleCommand:@[@"hide"]];
+    [self handleCommand:@[@"stop"]];
+    assert(!power.enabled && flow.phase==Shaded && flow.requiresAuth);
+    [self showAndAuthenticate];
+    assert(!power.enabled);
+
+    assert([self advance:StartShade] && power.enabled);
+    assert([self advance:RestoreFinished] && !power.enabled);
+    assert([self advance:StartProtectedShade] && power.enabled);
+    assert([self advance:SystemHandoff] && !power.enabled);
+}
 - (void)run {
+    power=(id)[FakePower new];
     [self makeStatusMenu];
     assert(commandMinutes(@"1h30m")==90 && commandMinutes(@"24h")==1440);
     assert(!commandMinutes(@"1h88m") && !commandMinutes(@"0m") && !commandMinutes(@"25h"));
     assert(commandTime(@"12am")==0 && commandTime(@"12pm")==720 && commandTime(@"17:30")==1050);
     assert(commandTime(@"24:00")==-1 && commandTime(@"14pm")==-1);
-    assert([self handleCommand:@[@"hide"]][@"error"]);
+    [self testTemporaryAwake];
     assert(![self handleCommand:@[@"show"]][@"error"] && flow.phase==Awake);
     assert(([self handleCommand:@[@"show",@"force"]][@"error"]));
     assert([self handleCommand:@[@"extend"]][@"error"]);
@@ -34,7 +105,7 @@
     assert([self handleCommand:@[@"show"]][@"error"] && flow.phase==Shaded);
     flow.pauses=0;
     assert(![self handleCommand:@[@"show"]][@"error"] && flow.phase==Waking && flow.requiresAuth);
-    assert(advanceState(&flow,RestoreFinished) && flow.phase==Authenticating);
+    assert([self advance:RestoreFinished] && flow.phase==Authenticating);
     assert(![self handleCommand:@[@"show"]][@"error"] && flow.phase==Authenticating);
     NSString *dir=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     NSString *link=[dir stringByAppendingPathComponent:@"occulter"];

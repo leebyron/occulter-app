@@ -8,7 +8,7 @@ In Shortcuts, create a shortcut and search the action library for **Occulter**. 
 | Stay Awake Until | Use the next occurrence of a local clock time. |
 | Extend Stay Awake | Add a duration to a timed session, up to 24 hours remaining. |
 | Stop Staying Awake | Restore normal sleep behavior. A hidden screen stays covered. |
-| Hide Screen | Requires Stay Awake. To start from Off, add Stay Awake first. |
+| Hide Screen | If Stay Awake is off, turn it on temporarily until the screen is shown again. Leave an existing timer or Forever setting alone. |
 
 These actions run inside the app independently of the **Install `occulter` CLI** switch.
 
@@ -27,6 +27,10 @@ occulter hide
 occulter show
 occulter stop
 ```
+
+When `hide` temporarily keeps the Mac awake, `status --json` reports both `awake` and `temporaryAwake` as true. There’s no timer to extend. Canceling authentication keeps this temporary setting in effect.
+
+While hidden, `awake` or `until` replaces the temporary setting and stays in effect after you show the screen. Use `stop` to allow normal sleep immediately without showing the desktop. During a temporary session, `toggle` does the same thing. If a timer expires, Occulter leaves Stay Awake off.
 
 The CLI-only `show` requests a normal wake. If **Authenticate to Show Screen** is enabled, complete authentication on the Mac. A successful request only confirms that the request was accepted. Check the `covered` status field for the current state.
 
