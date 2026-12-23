@@ -9,7 +9,39 @@ static NSBitmapImageRep *bitmap(int w,int h) {
 static void save(NSBitmapImageRep *img,NSString *path) {
     if(![[img representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES]) exit(1);
 }
+// Sample the same transitions as the status item and authentication cover.
+// Each row has 24 steps plus its final resting pose, drawn at Retina scale.
+static void menuEyes(void) {
+    const int w=44,h=36,steps=24;
+    NSBitmapImageRep *img=bitmap(w*(steps+1),h*4);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:img];
+    CGContextRef c=NSGraphicsContext.currentContext.CGContext;
+    CGContextClearRect(c,CGRectMake(0,0,img.pixelsWide,img.pixelsHigh));
+    [NSColor.whiteColor set];
+    for(int i=0;i<=steps;i++) {
+        double t=(double)i/steps, open=openEyesProgress(t*manualOpenDuration);
+        double close=t*(manualCloseDuration+manualLag);
+        EyePair poses[]={
+            {open,open},
+            {manualClosingLevel(1,close),manualClosingLevel(1,close-manualLag)},
+            moveEyes((EyePair){0,0},curtainPose(),t*wakeDuration,NO),
+            moveEyes(curtainPose(),(EyePair){1,1},t*wakeDuration,NO)
+        };
+        for(int row=0;row<4;row++){
+            CGContextSaveGState(c);
+            CGContextTranslateCTM(c,w*(i+.5),h*(3.5-row));
+            CGContextScaleCTM(c,2,2);
+            drawRoundedEye(c,-1,poses[row].left);
+            drawRoundedEye(c,1,poses[row].right);
+            CGContextRestoreGState(c);
+        }
+    }
+    [NSGraphicsContext restoreGraphicsState];
+    save(img,@"public/menu-eyes.png");
+}
 int main(void){@autoreleasepool{
+    menuEyes();
     // Keep the eclipse and remove the app icon's tile. Render only the
     // halo here so the disk and the eyes can move independently on the web.
     int n=896;
