@@ -359,18 +359,24 @@ static const CGFloat pickerHeight=24;
     NSStackView *cliLabel=[NSStackView stackViewWithViews:@[prefix,pill,suffix]];
     cliLabel.spacing=5;
     cliLabel.alignment=NSLayoutAttributeCenterY;
-    cliLabel.frame=NSMakeRect(19,NSMidY(awakeOnLaunch.frame)-cliRowHeight-10,cliLabel.fittingSize.width,20);
+    cliLabel.translatesAutoresizingMaskIntoConstraints=NO;
     cliSwitch=[NSSwitch new];
     cliSwitch.target=self;
     cliSwitch.action=@selector(toggleCLI:);
     cliSwitch.accessibilityLabel=@"Install occulter CLI";
     cliSwitch.accessibilityHelp=@"Link occulter in ~/.local/bin for use in Terminal.";
     cliSwitch.frame=NSOffsetRect(awakeOnLaunch.frame,0,-cliRowHeight);
-    for(NSView *v in @[cliLine,cliLabel,cliSwitch]){
+    for(NSView *v in @[cliLine,cliSwitch]){
         v.autoresizingMask=NSViewMinYMargin;
         [controller.view addSubview:v];
     }
-    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:@[cliLine,cliLabel,cliSwitch]];
+    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:@[cliLine,cliSwitch]];
+    // Let the stack follow the switch through shortcut hints and popover resizes.
+    [controller.view addSubview:cliLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [cliLabel.leadingAnchor constraintEqualToAnchor:launchLabel.leadingAnchor],
+        [cliLabel.centerYAnchor constraintEqualToAnchor:cliSwitch.centerYAnchor]
+    ]];
     [self syncCLI];
 #endif
     [self syncAuthentication];

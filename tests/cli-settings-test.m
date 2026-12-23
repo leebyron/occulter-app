@@ -11,13 +11,37 @@ static NSString *testLink;
 @end
 @implementation CLISettingsTest
 - (void)restoreLoginDefault {}
+- (void)checkCLIRow {
+    NSView *pane=popover.contentViewController.view;
+    pane.frameSize=popover.contentSize;
+    [pane layoutSubtreeIfNeeded];
+    NSStackView *label=nil;
+    for (NSView *view in pane.subviews)
+        if ([view isKindOfClass:NSStackView.class]) label=(NSStackView *)view;
+    assert(label.arrangedSubviews.count==3);
+    assert(NSMidY(awakeOnLaunch.frame)-NSMidY(cliSwitch.frame)==46);
+    assert(NSMaxX(label.frame)<NSMinX(cliSwitch.frame));
+    for (NSView *part in label.arrangedSubviews) {
+        NSRect frame=[pane convertRect:part.bounds fromView:part];
+        assert(NSWidth(frame)>0 && fabs(NSMidY(frame)-NSMidY(cliSwitch.frame))<=1);
+    }
+}
 - (void)run {
     self.current=shortcutTitle(defaultShortcut());
     self.apply=^BOOL(NSDictionary *choice){ return YES; };
     [self buildPopover];
+    // AppKit resolves the stack's constraints once the pane has a window.
+    NSWindow *window=[[NSWindow alloc] initWithContentRect:popover.contentViewController.view.bounds
+        styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    window.contentView=popover.contentViewController.view;
     [self displayLoginStatus:SMAppServiceStatusEnabled];
     [self stopRecording];
     assert(reset.hidden && cliSwitch.state==NSControlStateValueOff);
+    [self checkCLIRow];
+    [self message:@"Shortcut unavailable"];
+    [self checkCLIRow];
+    [self message:nil];
+    [self checkCLIRow];
     assert([cliSwitch.accessibilityLabel isEqual:@"Install occulter CLI"]);
     cliSwitch.state=NSControlStateValueOn;
     [self toggleCLI:cliSwitch];
@@ -26,11 +50,14 @@ static NSString *testLink;
     awakeOnLaunch.state=NSControlStateValueOn;
     [self updateLayout];
     assert(!reset.hidden);
+    [self checkCLIRow];
     [self reset:nil];
     assert(reset.hidden && cliSwitch.state==NSControlStateValueOn && cliLinked(testLink,@"/bin/echo"));
     cliSwitch.state=NSControlStateValueOff;
     [self toggleCLI:cliSwitch];
     assert(reset.hidden && !cliLinked(testLink,@"/bin/echo"));
+    [self checkCLIRow];
+    window.contentView=nil;
     puts("CLI installation independent of Restore Defaults");
 }
 @end
