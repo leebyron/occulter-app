@@ -6,6 +6,8 @@ From this directory, run `node --test` and `wrangler dev` with Node and Wrangler
 
 The icon is a 512px export of the app artwork. To regenerate the halo and the 36 eye poses on a Mac, run the command at the top of [render.m](render.m) from this directory after building the app. The poses use the menu bar drawing code. Respect reduced motion and keep the download link independent of animation.
 
+The menu preview runs when at least half of it is visible. Move the pointer into it or tap the eyes to take over. Toggle Stay Awake, choose Hide Screen, then click the dark screen. The illustrated Touch ID check finishes on its own. It never requests credentials or changes the Mac. Check both manual and automatic playback, including with reduced motion enabled.
+
 ## What the app does
 
 Occulter suppresses idle display sleep and renders black. It lowers the backlight where hardware permits. The desktop session remains unlocked. Avoid calling the cover a system lock or promising the panel powers off.

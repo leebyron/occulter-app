@@ -86,7 +86,8 @@ h1 {
 }
 a {color:inherit;text-underline-offset:.2em;text-decoration-color:#ffffff4d}
 a:hover {color:#fff4dd;text-decoration-color:currentColor}
-.download {
+.actions {display:flex;justify-content:center;gap:12px}
+.actions a {
   display:inline-flex;
   align-items:center;
   gap:9px;
@@ -100,6 +101,8 @@ a:hover {color:#fff4dd;text-decoration-color:currentColor}
   text-decoration:none;
   box-shadow:0 1px 0 #fffbec inset,0 3px 12px #07051266;
 }
+.actions .source {background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff3d;color:inherit;gap:4px}
+.source:hover {background:#ffffff20}
 .download:hover {background:#ffefde;color:#1e1124}
 .download:active {background:#ffd2ae}
 article,footer {width:min(100% - 48px,32rem);margin-inline:auto}
@@ -111,8 +114,8 @@ article {
   text-wrap:pretty;
 }
 article p {margin:0 0 1em}
-footer,nav {display:flex;gap:20px;align-items:baseline}
-footer {justify-content:space-between;border-top:1px solid #ffffff36;margin-top:42px;padding:24px 0 54px}
+footer {margin:30vh auto 0;text-align:center;padding-bottom:56px}
+footer svg {width:1.65em;vertical-align:-.19em;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible {outline:2px solid #ffe3c9;outline-offset:6px}
 @media(prefers-reduced-motion:no-preference) {
   .eclipse::before {animation:drift 26s ease-in-out alternate infinite}
@@ -121,7 +124,6 @@ footer {justify-content:space-between;border-top:1px solid #ffffff36;margin-top:
   @keyframes nod {50% {transform:translateY(2px)}}
 }
 @media (max-width: 400px) {
-  footer,nav {gap:12px}
-  footer {flex-wrap:wrap}
+  .actions a {padding-inline:16px}
   .sky i:nth-child(odd) {display:none}
 }

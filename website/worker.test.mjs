@@ -40,7 +40,7 @@ test("the static asset router passes every redirect through the Worker", () => {
 });
 
 test("homepage links resolve to known redirects", () => {
-  for (const [, path] of page.matchAll(/<a href="(\/[^"]+)"/g)) {
+  for (const [, path] of page.matchAll(/<a [^>]*href="(\/[^"]+)"/g)) {
     assert.ok(destinations.has(path), path);
   }
 });

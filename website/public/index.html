@@ -10,6 +10,8 @@
   <link rel="icon" href="/occulter.png">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/eyes.js"></script>
+  <link rel="stylesheet" href="/demo.css">
+  <script defer src="/demo.js"></script>
 </head>
 <body>
 <main>
@@ -20,20 +22,76 @@
     </button>
     <h1>Occulter</h1>
     <p class="tag">Keep your Mac awake with the screen dark.</p>
+    <div class="actions">
     <a class="download" href="/download" type="application/zip">
       <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2q0 2 2 2h10q2 0 2-2v-2"/></svg>
-      <span>Download for Mac</span>
+      <span>Download</span>
     </a>
+    <a href="/github" class="source" target="_blank" rel="noopener">GitHub<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7"/></svg></a>
+    </div>
   </header>
+  <section class="demo" aria-label="Interactive Occulter demo" hidden>
+    <div class="screen">
+      <div class="wallpaper">
+        <svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <circle cx="142" cy="183" r="39" fill="#fff6d7"/>
+          <path fill="#bf7d91" d="M0 215 42 199 85 205 171 230 246 201 280 194 329 207 410 175 491 183 640 111V360H0Z"/>
+          <path fill="#855586" d="M0 173 25 179 73 206 139 220 191 243 258 244 366 214 423 220 523 174 640 155V360H0Z"/>
+          <path fill="#553f76" d="M0 231 88 241 175 271 258 272 326 245 384 234 411 224 469 219 531 201 640 164V360H0Z"/>
+          <path fill="#392e60" d="M0 251 61 257 158 275 221 292 369 269 452 239 532 225 640 208V360H0Z"/>
+          <path fill="#201c42" d="M0 279 56 282 110 304 171 320 243 333 327 326 442 295 530 281 640 236V360H0Z"/>
+        </svg>
+      </div>
+      <div class="bar">
+        <button class="status" aria-label="Occulter menu" aria-expanded="false"><span class="eyes"></span></button>
+        <svg class="wifi" viewBox="0 0 20 16" width="19" height="16" aria-hidden="true" fill="currentColor">
+          <path d="M.4 4a14 14 0 0 1 19.2 0l-2 2a11.2 11.2 0 0 0-15.2 0ZM4 7.7a8.8 8.8 0 0 1 12 0l-2 2a6 6 0 0 0-8 0Zm3.6 3.7a3.5 3.5 0 0 1 4.8 0L10 14Z"/>
+        </svg>
+        <svg class="search" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <circle cx="6.5" cy="6.5" r="5.3"/><path d="m10.6 10.6 4 4"/>
+        </svg>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor" fill-rule="evenodd">
+          <path d="M3.5.5h7a3 3 0 0 1 0 6h-7a3 3 0 0 1 0-6Zm0 1a2 2 0 1 0 0 4h7a2 2 0 1 0 0-4Z"/>
+          <circle cx="3.5" cy="3.5" r="1.55"/>
+          <path d="M3.5 7.5h7a3 3 0 0 1 0 6h-7a3 3 0 0 1 0-6Zm7 1.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 1 0 0-3.2Z"/>
+        </svg>
+        <time></time>
+      </div>
+      <div class="panel" hidden>
+        <button class="stay" aria-pressed="false">Stay Awake <span class="chevron"></span></button>
+        <hr>
+        <button class="hide" disabled>Hide Screen <span>⌃⌥⌘S</span></button>
+        <button disabled>Hide Screen After <span class="chevron"></span></button>
+        <hr>
+        <button disabled>Settings… <span>⌘,</span></button>
+        <button disabled>Quit <span>⌘Q</span></button>
+      </div>
+      <button class="black" aria-label="Wake the hidden screen" hidden></button>
+      <div class="auth" role="status" hidden>
+        <svg viewBox="0 0 48 48" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <g><path d="M8 11A21 21 0 0 1 45 25M3 27Q3 21 5 17M8 34C10 28 5 16 18 10M24 9C46 9 36 33 44 35M12 39C18 28 7 16 23 14S33 35 40 39M17 42C24 32 13 19 24 19S26 36 35 43M22 44Q26 36 24 24M28 40L30 45"/></g>
+          <path class="check" d="m9 25 10 10 21-23" stroke-width="4"/>
+        </svg>
+        <span>Touch ID</span>
+      </div>
+      <svg class="pointer" width="21" height="26" viewBox="0 0 21 26" aria-hidden="true">
+        <path d="M2 2v19l5-5 4 8 4-2-4-8h8Z" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <button class="play" aria-label="Pause demo"></button>
+  </section>
   <article>
     <p>I wanted to let an agent use my Mac overnight without lighting up the whole room.</p>
     <p>Occulter hides the screen and leaves your Mac unlocked so your agent can still see and use your apps.</p>
     <p>When you come back, use Touch ID or your password to show the screen.</p>
   </article>
-  <footer>
-    <a href="https://leebyron.com/">Lee Byron</a>
-    <nav aria-label="Project"><a href="/automation">Shortcuts &amp; CLI</a><a href="/github">GitHub</a></nav>
-  </footer>
+  <footer>Made with <svg viewBox="0 0 33 25" fill="none" role="img" aria-label="coffee">
+        <path d="M10.002 7C8.00198 4 13.002 4 11.002 1"/>
+        <path d="M14.002 7C12.002 4 17.002 4 15.002 1"/>
+        <path d="M18.002 7C16.002 4 21.002 4 19.002 1"/>
+        <path d="M26.5 11C32 11 32 19 24 19"/>
+        <path d="M16.9492 24.1H12.0508C7.98889 23.6312 5.73358 21.1741 4.45387 18.1493C3.30117 15.4248 2.97213 12.2917 2.91133 9.9H26.0887C26.0279 12.2917 25.6988 15.4248 24.5461 18.1493C23.2664 21.1741 21.0111 23.6312 16.9492 24.1Z"/>
+      </svg> in SF by <a href="https://leebyron.com" target="_blank" rel="noopener noreferrer">Lee Byron</a></footer>
 </main>
 </body>
 </html>

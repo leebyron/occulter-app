@@ -81,5 +81,5 @@ if (!mac) {
   const link = document.querySelector(".download");
   link.href = "/release";
   link.removeAttribute("type");
-  link.querySelector("span").textContent = "Get Occulter for Mac";
+  link.querySelector("span").textContent = "Releases";
 }

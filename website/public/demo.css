@@ -1,0 +1,134 @@
+.demo {
+  position:relative;
+  width:min(640px,100% - 32px);
+  margin:clamp(52px,9svh,96px) auto 0;
+  font:13px/1.2 system-ui,sans-serif;
+  letter-spacing:normal;
+  user-select:none;
+}
+.demo .screen [hidden] {display:none}
+.demo button {
+  padding:0;
+  font:inherit;
+  letter-spacing:inherit;
+  color:inherit;
+  background:none;
+  border:0;
+  cursor:pointer;
+}
+.demo button:disabled {cursor:default}
+.demo :focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+.screen {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:18px;
+  height:clamp(294px,58vw,360px);
+  background:black;
+  box-shadow:0 0 0 1px #ffffff30,0 16px 50px #05021266;
+}
+.wallpaper,.wallpaper svg,.demo .black {position:absolute;inset:0;width:100%;height:100%}
+.wallpaper {
+  background:radial-gradient(circle at 22% 51%,#fff5b4,transparent 23%),linear-gradient(#553277,#ec8184 35%,#ffbe8c 55%);
+  transition:opacity .45s;
+}
+.screen[data-stage="dark"] .wallpaper,.screen[data-stage="auth"] .wallpaper {opacity:0}
+.bar {
+  position:relative;
+  height:30px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  padding-right:20px;
+  gap:21px;
+  color:rgb(255 255 255 / 90%);
+  background:#1d112933;
+  font-weight:500;
+  transition:opacity .35s;
+}
+.bar time {position:relative;top:-1px;letter-spacing:-.012em;font-size:13.25px;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:18px}
+.bar time span {margin-right:8px}
+.demo .status {flex:none;width:42px;height:24px;display:grid;place-items:center;border-radius:13px;margin-right:-12px}
+.status .eyes {width:24px;opacity:.92}
+@media(max-width:368px) {.bar .search {display:none}}
+@media(max-width:332px) {.bar .wifi {display:none}}
+.status[aria-expanded=true],.status:enabled:hover {background:#ffffff38}
+.panel {
+  position:absolute;
+  top:31px;
+  left:clamp(7px, var(--anchor), 100% - 235px);
+  width:228px;
+  letter-spacing:-.013em;
+  font-weight:450;
+  padding:5px;
+  border-radius:13px;
+  background:#f6f4f4ce;
+  color:#231e29;
+  backdrop-filter:blur(22px) saturate(1.4);
+  box-shadow:0 0 0 1px #2c152b33,0 6px 24px #2f0a3144,inset 0 1px #fff9;
+}
+.panel button {
+  position:relative;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 12px 0 11px;
+  height:24px;
+  border-radius:7px;
+}
+.panel hr {margin:5px 11px;height:1px;background:#28102d22;border:0}
+.panel:has([aria-pressed=true]) button {padding-left:25px}
+.panel:has([aria-pressed=true]) hr {margin-left:25px}
+.panel span {opacity:.48;font-weight:500}
+.panel .chevron {width:7px;height:7px;transform:rotate(45deg);border-top:2px solid;border-right:2px solid;opacity:1;margin-right:6px}
+.panel button:is(.over,:enabled:hover) span {opacity:1}
+.panel button:disabled {opacity:.46}
+.panel [aria-pressed=true]::before {content:"✓";position:absolute;left:7px;font-weight:650}
+.panel button:enabled:is(:hover,:focus-visible,.over) {background:#106cee;color:white}
+.screen[data-stage="dark"] .bar,.screen[data-stage="auth"] .bar svg {opacity:0}
+.demo .black {cursor:pointer}
+.demo .auth {
+  position:absolute;
+  /* The center of the imagined desktop falls near the crop’s lower left. */
+  left:-18px;
+  bottom:-12px;
+  background:#262528;
+  width:168px;
+  color:white;
+  border-radius:24px;
+  padding:20px 40px;
+  box-shadow:inset 0 0 0 1px #fff3;
+  display:grid;
+  justify-items:center;
+  gap:8px;
+}
+.auth svg {color:#ff858c}
+.auth .check,.auth.success g {display:none}
+.auth.success .check {display:block;color:#8fe6ac}
+.pointer {
+  position:absolute;
+  top:var(--y,75%);
+  right:var(--x,66%);
+  pointer-events:none;
+  filter:drop-shadow(0 1px 2px #0007);
+  transition:top .64s ease-in-out,right .64s ease-in-out,opacity .25s;
+}
+.demo .play {
+  position:absolute;
+  bottom:12px;
+  right:12px;
+  width:34px;
+  height:34px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#0a081975;
+  color:white;
+}
+.play::before {content:"";height:12px;width:4px;border-inline:3px solid}
+.play.paused::before {width:0;height:0;border:7px solid transparent;border-left:11px solid;margin-left:10px}
+@media(prefers-reduced-motion:reduce) {
+  .demo * {transition:none}
+}
+.screen[data-stage="dark"] .pointer {opacity:0}
