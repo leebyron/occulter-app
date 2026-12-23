@@ -14,7 +14,7 @@ Click the eyes in the menu bar and choose **Hide Screen** (⌃⌥⌘S). If **Sta
 
 Move the trackpad or mouse, or press a key. By default, macOS asks you to authenticate before showing the desktop.
 
-To hide the screen automatically, choose **Stay Awake** for a duration, until a specific time, or forever. Then set **Hide Screen After** to choose how long Occulter waits for inactivity.
+To hide the screen automatically, open **Stay Awake** and choose **Always**, a preset (5m, 15m, 30m, 1h, or 6h), or **Until** for a specific time. Then set **Hide Screen After** to choose how long Occulter waits for inactivity. Both submenus end with **Off**.
 
 Choose **About Occulter…** to open [occulter.app](https://occulter.app/). The number on the right is your installed version.
 

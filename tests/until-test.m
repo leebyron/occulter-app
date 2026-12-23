@@ -19,8 +19,8 @@ static NSDate *date(NSString *iso) {
     }
     NSMenu *menu=[self makeStatusMenu];
     assert(menu && keepAwake.submenu.itemArray[keepAwake.submenu.numberOfItems-2]==untilItem);
-    assert([keepAwake.submenu.itemArray.lastObject.title isEqualToString:@"Forever"]);
-    assert(keepAwake.submenu.itemArray.lastObject.tag==-1);
+    assert([keepAwake.submenu.itemArray.lastObject.title isEqualToString:@"Off"]);
+    assert(keepAwake.submenu.itemArray.lastObject.tag==0);
     assert(toggle.enabled);
     // A custom duration has no matching checkmark. Only the title should move.
     [self applyAwake:45 until:[NSDate dateWithTimeIntervalSinceNow:45*60]];

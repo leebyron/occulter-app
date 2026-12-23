@@ -792,7 +792,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     else if (helper) [self requestWake];
     else if (sender || now()-lastWake>1) [self dark:0];
 }
-- (NSArray<NSNumber *> *)idleChoices { return @[@0,@1,@5,@10,@30]; }
+- (NSArray<NSNumber *> *)idleChoices { return @[@1,@5,@10,@30,@0]; }
 - (void)timer:(NSMenuItem *)sender {
     if (flow.pauses || ![self canSelectDelay:sender.tag]) return;
     if (sender.tag || minutes) [NSUserDefaults.standardUserDefaults setInteger:(sender.tag?:minutes) forKey:@"LastIdleMinutes"];
@@ -906,7 +906,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }];
     [NSRunLoop.mainRunLoop addTimer:poseTimer forMode:NSRunLoopCommonModes];
 }
-// -1 means Forever, 0 means Off. Timed choices have an absolute deadline.
+// -1 means Always, 0 means Off. Timed choices have an absolute deadline.
 - (BOOL)canSelectDelay:(NSInteger)delay {
     return delay==0 || awakeMinutes<0 || delay*60<originalAwakeSeconds;
 }
@@ -1086,7 +1086,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!awakeUntil) {
         [countdown removeFromSuperview];
         countdown.stringValue=@"";
-        keepAwake.accessibilityValue=flow.temporaryAwake?@"While Hidden":awakeMinutes?@"Forever":@"Off";
+        keepAwake.accessibilityValue=flow.temporaryAwake?@"While Hidden":awakeMinutes?@"Always":@"Off";
         return;
     }
     NSString *value=countdownText(awakeUntil.timeIntervalSinceNow);
@@ -1154,8 +1154,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     NSMenu *durations=[NSMenu new];
     keepAwake.submenu=durations;
     durations.delegate=self;
-    NSArray *titles=@[@"Off",@"1 min",@"5 min",@"10 min",@"30 min",@"1 hr",@"6 hr"];
-    NSArray *values=@[@0,@1,@5,@10,@30,@60,@360];
+    NSArray *titles=@[@"Always",@"5m",@"15m",@"30m",@"1h",@"6h"];
+    NSArray *values=@[@(-1),@5,@15,@30,@60,@360];
     for (NSUInteger i=0;i<values.count;i++) {
         NSMenuItem *entry=[durations addItemWithTitle:titles[i] action:@selector(selectAwake:) keyEquivalent:@""];
         entry.tag=[values[i] integerValue]; entry.target=self;
@@ -1173,9 +1173,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     untilRow.accessibilityCustomActions=@[[[NSAccessibilityCustomAction alloc] initWithName:@"Edit time"
         handler:^BOOL{ [owner editUntil]; return YES; }]];
     untilItem.view=untilRow;
-    NSMenuItem *forever=[durations addItemWithTitle:@"Forever" action:@selector(selectAwake:) keyEquivalent:@""];
-    forever.target=self;
-    forever.tag=-1;
+    NSMenuItem *off=[durations addItemWithTitle:@"Off" action:@selector(selectAwake:) keyEquivalent:@""];
+    off.target=self;
+    off.tag=0;
     [self refreshUntil];
     [menu addItem:NSMenuItem.separatorItem];
     toggle=[menu addItemWithTitle:@"Hide Screen" action:@selector(toggle:) keyEquivalent:@""];

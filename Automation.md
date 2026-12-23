@@ -4,7 +4,7 @@ In Shortcuts, create a shortcut and search the action library for **Occulter**. 
 
 | Action | Behavior |
 | --- | --- |
-| Stay Awake | Leave Duration empty for Forever, or specify 1–1440 whole minutes. |
+| Stay Awake | Leave Duration empty for Always, or specify 1–1440 whole minutes. |
 | Stay Awake Until | Use the next occurrence of a local clock time. |
 | Extend Stay Awake | Add a duration to a timed session, up to 24 hours remaining. |
 | Stop Staying Awake | Restore normal sleep behavior. A hidden screen stays covered. |

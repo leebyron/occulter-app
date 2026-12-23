@@ -33,7 +33,12 @@
     [prefs setBool:YES forKey:@"StayAwakeOnLaunch"];
     [self loadAwake];
     assert(power.enabled && awakeMinutes==-1);
-    assert(menu.itemArray.firstObject==keepAwake && keepAwake.submenu.numberOfItems==9);
+    assert(menu.itemArray.firstObject==keepAwake);
+    NSArray *titles=@[@"Always",@"5m",@"15m",@"30m",@"1h",@"6h",@"Until",@"Off"];
+    assert([[keepAwake.submenu.itemArray valueForKey:@"title"] isEqual:titles]);
+    NSArray *delays=@[@1,@5,@10,@30,@0];
+    assert([[automatic.submenu.itemArray valueForKey:@"tag"] isEqual:delays]);
+    assert([automatic.submenu.itemArray.lastObject.title isEqual:@"Off"]);
     NSMenuItem *about=[menu itemWithTitle:@"About Occulter…"];
     assert(about && [menu indexOfItem:about]+1==[menu indexOfItem:settingsItem]);
     assert(about.target==self && about.action==@selector(showAbout:) && !about.keyEquivalent.length);
@@ -42,11 +47,10 @@
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     assert([row.keys isEqual:(version.length ? [@"v" stringByAppendingString:version] : @"")]);
     assert(!automatic.submenu.autoenablesItems);
-    for (NSNumber *n in @[@1,@5,@10,@30,@60,@360,@(-1),@0]) {
+    for (NSNumber *n in @[@(-1),@5,@15,@30,@60,@360,@0]) {
         NSInteger duration=n.integerValue;
         NSMenuItem *choice=[keepAwake.submenu itemWithTag:duration];
         assert(choice);
-        if (duration==1) assert([choice.title isEqual:@"1 min"] && [keepAwake.submenu indexOfItem:choice]==1);
         [self selectAwake:choice];
         assert(keepAwake.state==(duration!=0));
         assert(automatic.enabled==(duration<0 || duration>1));
@@ -169,7 +173,11 @@
     [self toggleParent:keepAwake]; assert(awakeMinutes==30 && minutes==5);
     [self selectAwake:[keepAwake.submenu itemWithTag:0]];
     [self toggleParent:keepAwake]; assert(awakeMinutes==-1 && minutes==5);
-    [self selectAwake:[keepAwake.submenu itemWithTag:10]];
+    // A saved 10-minute session still resumes without a menu preset.
+    [self toggleParent:keepAwake];
+    [prefs setInteger:10 forKey:@"LastAwakeMinutes"];
+    [self toggleParent:keepAwake];
+    assert(awakeMinutes==10);
     activity=now()-12;
     [self setPause:PauseLock active:YES];
     assert(!awakeTimer && !power.enabled && (flow.pauses!=0));
