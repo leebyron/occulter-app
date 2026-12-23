@@ -7,7 +7,6 @@ const page = readFileSync(new URL("./public/index.html", import.meta.url), "utf8
 const req = (path, method = "GET") => new Request("https://occulter.app" + path, { method });
 for (const [path, url] of destinations) {
   test(path + " has a fixed target and counts only GET by path", () => {
-    assert.ok(page.includes('href="' + path + '"'));
     const points = [];
     const env = { REDIRECTS: { writeDataPoint: point => points.push(point) } };
     const response = worker.fetch(req(path + "?next=https://example.org"), env);
@@ -32,10 +31,16 @@ test("Mac download leads directly to the versioned ZIP even with an Intel-style 
   });
   const response = worker.fetch(request, { REDIRECTS: {writeDataPoint() {}} });
   assert.equal(response.headers.get("Location"), "https://github.com/leebyron/occulter-app/releases/download/v0.113/Occulter-0.113-arm64.zip");
-  assert.match(page, /Apple silicon/);
+  assert.match(page, /href="\/download"/);
 });
 
 test("the static asset router passes every redirect through the Worker", () => {
   const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
   assert.deepEqual(new Set(config.assets.run_worker_first), new Set(destinations.keys()));
+});
+
+test("homepage links resolve to known redirects", () => {
+  for (const [, path] of page.matchAll(/<a href="(\/[^"]+)"/g)) {
+    assert.ok(destinations.has(path), path);
+  }
 });

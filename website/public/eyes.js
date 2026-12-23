@@ -19,51 +19,62 @@ for (let i = 0; i < 155; i++) {
 const button = document.querySelector(".eclipse");
 const eyes = button.querySelector(".eyes");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-let frame, timer;
+let frame, awake = false, current = 0;
 function pose(level) {
+  current = level;
   const i = Math.min(35, Math.max(0, Math.round(level * 28)));
   eyes.style.backgroundPosition = (i % 6) * 20 + "% " + Math.floor(i / 6) * 20 + "%";
 }
-function stop() {
-  clearTimeout(timer);
+function animate(open, blink = false) {
   cancelAnimationFrame(frame);
-  pose(1);
-}
-function blink(sleepy = false) {
-  stop();
-  if (motion.matches) {
-    pose(0);
-    timer = setTimeout(() => pose(1), 270);
+  awake = open;
+  button.setAttribute("aria-label", open ? "Blink" : "Wake up");
+  if (motion.matches || document.hidden) {
+    pose(open ? 1 : 0);
     return;
   }
   const start = performance.now();
-  const close = sleepy ? 880 : 110;
-  const wake = close + (sleepy ? 550 : 45);
+  const initial = current;
+  const close = blink ? 180 : 0;
+  const wake = blink ? close + 90 : 0;
   function draw(now) {
     const elapsed = Math.max(0, now - start);
-    if (elapsed < close) {
-      pose(.5 + .5 * Math.cos(Math.PI * elapsed / close));
+    if (!open || elapsed < close) {
+      const t = Math.min(1, elapsed / (close || 260));
+      pose(initial * (.5 + .5 * Math.cos(Math.PI * t)));
+      if (!open && t === 1) return;
     } else if (elapsed < wake) {
       pose(0);
     } else {
-      // Same overshoot and small settling movement as the menu bar eyes.
-      const u = Math.min(1, (elapsed - wake) / 380) - 1;
+      // Match the small overshoot of the menu bar eyes.
+      const u = Math.min(1, (elapsed - wake) / 420) - 1;
       const phase = Math.max(0, Math.min(1, (u + .43) / .40));
-      pose(1 + 3.67*u*u*u + 2.67*u*u - .095 * Math.sin(Math.PI * phase) ** 2);
+      const spring = 3.67*u*u*u + 2.67*u*u - .095 * Math.sin(Math.PI * phase) ** 2;
+      pose(1 + spring * (blink ? 1 : 1 - initial));
       if (!u) return;
     }
     frame = requestAnimationFrame(draw);
   }
   frame = requestAnimationFrame(draw);
 }
+function syncScroll() {
+  if (!awake && scrollY >= 24) animate(true);
+  else if (awake && scrollY <= 0) animate(false);
+}
 button.disabled = false;
-button.addEventListener("click", () => blink(true));
-motion.addEventListener("change", stop);
-document.addEventListener("visibilitychange", stop);
-if (!motion.matches) timer = setTimeout(() => blink(), 1900);
+button.addEventListener("click", () => animate(true, awake));
+window.addEventListener("scroll", syncScroll, {passive:true});
+window.addEventListener("pageshow", syncScroll);
+function settle() {
+  cancelAnimationFrame(frame);
+  pose(awake ? 1 : 0);
+}
+motion.addEventListener("change", settle);
+document.addEventListener("visibilitychange", settle);
+syncScroll();
 
 // A Mac user agent doesn't reliably distinguish Apple silicon from Intel.
-// Show the chip requirement on every platform. Keep the direct link usable without JS.
+// Keep the direct link usable without JS.
 const mac = /Macintosh|Mac OS X/.test(navigator.userAgent) &&
   !/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 if (!mac) {
