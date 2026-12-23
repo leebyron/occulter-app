@@ -10,6 +10,8 @@ Wrangler runs `node build.mjs` before serving or publishing. It hashes each asse
 
 The menu preview runs when at least half of it is visible. Move the pointer into it or tap the eyes to take over. Toggle Stay Awake, choose Hide Screen, then move the pointer or tap the dark screen. The illustrated Touch ID check finishes on its own. It never requests credentials or changes the Mac. Check both manual and automatic playback, including with reduced motion enabled.
 
+Keep the [privacy policy](public/privacy.html) in sync with app data handling and redirect counts. It is a static page with no scripts.
+
 ## What the app does
 
 Occulter suppresses idle display sleep and renders black. It lowers the backlight where hardware permits. The desktop session remains unlocked. Avoid calling the cover a system lock or promising the panel powers off.

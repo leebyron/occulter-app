@@ -14,10 +14,15 @@ test("published URLs follow content changes through CSS and the halo preload", t
   function render() {
     build(source, output);
     const html = read("index.html");
+    const privacy = read("privacy.html");
+    assert.match(html, /<footer>[\s\S]*href="\/privacy">Privacy<\/a>/);
+    assert.match(privacy, /href="\/"/);
+    assert.doesNotMatch(privacy, /<script/i);
+    assert.match(read("_headers"), /\/privacy\s+Cache-Control: [^\n]*no-transform/);
     const halo = html.match(/rel="preload" href="([^"]+)"/)[1];
     const css = html.match(/rel="stylesheet" href="([^"]+)"/)[1];
     assert.ok(read(css).includes(halo));
-    for (const url of (html + read(css)).match(/\/assets\/[\w.-]+/g)) {
+    for (const url of (html + privacy + read(css)).match(/\/assets\/[\w.-]+/g)) {
       assert.match(url, /\.[a-f0-9]{16}\./);
       assert.ok(existsSync(join(output,url)));
     }

@@ -39,8 +39,8 @@ test("the static asset router passes every redirect through the Worker", () => {
   assert.deepEqual(new Set(config.assets.run_worker_first), new Set(destinations.keys()));
 });
 
-test("homepage links resolve to known redirects", () => {
+test("homepage links resolve to known redirects or the privacy page", () => {
   for (const [, path] of page.matchAll(/<a [^>]*href="(\/[^"]+)"/g)) {
-    assert.ok(destinations.has(path), path);
+    assert.ok(path === "/privacy" || destinations.has(path), path);
   }
 });

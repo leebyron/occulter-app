@@ -127,3 +127,12 @@ footer svg {width:1.65em;vertical-align:-.19em;stroke:currentColor;stroke-width:
   .actions a {padding-inline:16px}
   .sky i:nth-child(odd) {display:none}
 }
+
+main.privacy {
+  min-height:100svh;
+  background:radial-gradient(ellipse at 50% 0%,#312140,transparent 70%);
+}
+.privacy article {margin-top:0;padding:clamp(44px,16svh,160px) 0 48px}
+.privacy a {font-size:1rem}
+.privacy h1 {font-size:clamp(2.6rem,7vw,4rem);margin:38px 0 28px}
+footer a {white-space:nowrap}

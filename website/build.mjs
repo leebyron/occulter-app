@@ -25,7 +25,7 @@ export function build(source, output) {
   mkdirSync(join(output, "assets"), { recursive:true });
   for (const name of files.filter(n => /\.(png|webp|js)$/.test(n))) emit(name, read(name));
   for (const name of files.filter(n => n.endsWith(".css"))) emit(name, rewrite(name));
-  writeFileSync(join(output, "index.html"), rewrite("index.html"));
+  for (const page of ["index.html", "privacy.html"]) writeFileSync(join(output, page), rewrite(page));
   writeFileSync(join(output, "_headers"), read("_headers"));
   for (const name of readdirSync(join(output, "assets"))) {
     if (![...urls.values()].includes("/assets/" + name)) rmSync(join(output, "assets", name));
