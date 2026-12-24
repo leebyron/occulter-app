@@ -5,14 +5,14 @@ Run from the repository root on a Mac with a desktop session and full Xcode. The
 ```sh
 ./scripts/build.sh
 ./scripts/run-tests.sh
-./scripts/run-tests.sh awake-session command intents duration until
+./scripts/run-tests.sh awake-session command intents status-menu duration until
 ./scripts/run-tests.sh authentication auth curtain attachment-auth guard-integration
 ./scripts/run-tests.sh helper-connection helper-timeout helper-transport guard-integration cover-handoff
 codesign --verify --deep --strict build/Occulter.app
 build/Occulter.app/Contents/Helpers/occulter --help
 ```
 
-The second command runs the full suite. The next three commands run focused subsets. The tests compile the same app source into isolated fixtures. The awake-session fixture runs with Foundation alone. The command fixture exercises automation without constructing a menu. The helper-connection fixture launches itself as a stand-in child to check both argument forms, heartbeat traffic, overlapping connections and failure handling. The authentication fixture exercises the coordinator with simulated native replies. The auth fixture waits for the real 30-second deadline. The attachment-auth fixture covers replies before and after display restoration. Inspect mocked display, crash and wake coverage before doing anything to a live desktop.
+The second command runs the full suite. The next three commands run focused subsets. The tests compile the same app source into isolated fixtures. The awake-session fixture runs with Foundation alone. The command fixture exercises automation without constructing a menu. The status-menu fixture uses a stand-in status item to exercise the presenter independently. The duration and until fixtures send actions through the menu items and check session state and presentation together. The helper-connection fixture launches itself as a stand-in child to check both argument forms, heartbeat traffic, overlapping connections and failure handling. The authentication fixture exercises the coordinator with simulated native replies. The auth fixture waits for the real 30-second deadline. The attachment-auth fixture covers replies before and after display restoration. Inspect mocked display, crash and wake coverage before doing anything to a live desktop.
 
 ## Live checks
 

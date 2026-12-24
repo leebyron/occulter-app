@@ -14,7 +14,6 @@ static uint32_t events;
 }
 - (InputSource)sourceWithin:(double)window { checks++; return scripted?InputScripted:InputUnknown; }
 - (HideResult)dark:(int)duration { darkens++; return HideStarted; }
-- (void)updateIcon {}
 - (void)sample {
     events++;
     [self tick];

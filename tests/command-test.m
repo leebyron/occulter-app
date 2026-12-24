@@ -101,7 +101,7 @@
 }
 - (void)run {
     power=(id)[FakePower new];
-    assert(!keepAwake && !untilItem); // Automation must work before menu construction.
+    assert(!statusMenu); // Automation must work before menu construction.
     assert(commandMinutes(@"1h30m")==90 && commandMinutes(@"24h")==1440);
     assert(!commandMinutes(@"1h88m") && !commandMinutes(@"0m") && !commandMinutes(@"25h"));
     assert(commandTime(@"12am")==0 && commandTime(@"12pm")==720 && commandTime(@"17:30")==1050);
@@ -131,7 +131,7 @@
     [self handleCommand:@[@"toggle"]];
     assert(awakeSession.choice==AwakeUntilTime && [awakeSession.deadline isEqual:until]);
     [self handleCommand:@[@"awake"]]; assert(awakeSession.choice==-1);
-    assert(!keepAwake && !untilItem);
+    assert(!statusMenu);
     flow.requiresAuth=YES; flow.phase=ScreenHidden;
     assert([self handleCommand:@[@"hide"]][@"error"]);
     [self handleCommand:@[@"stop"]];

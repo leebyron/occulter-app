@@ -1,0 +1,25 @@
+#import "StatusMenu.h"
+#import "ShortcutRow.h"
+#import "AwakeUntil.h"
+#include <assert.h>
+
+@interface ShortcutRow (Fixture)
+@property(readonly) NSString *label,*keys;
+@end
+@interface UntilRow (Fixture)
+@property(readonly) NSTextField *titleLabel,*checkLabel;
+@property(readonly) NSDatePicker *displayField;
+@end
+
+@interface StatusMenu (Fixture)
+@property(nonatomic,readonly) NSTextField *countdown;
+@property(nonatomic,readonly) NSTimer *countdownTimer;
+- (void)updateCountdown;
+- (void)trackCountdownPointer:(NSPoint)point inBounds:(NSRect)bounds;
+- (void)toggleParent:(NSMenuItem *)row;
+@end
+
+static void chooseMenuItem(NSMenuItem *entry) {
+    assert(entry.target && entry.action);
+    assert([NSApp sendAction:entry.action to:entry.target from:entry]);
+}

@@ -7,11 +7,11 @@ trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-connection helper-transport recovery-record panel-recovery display display-events \
-        reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session duration until command cli-settings accessibility-guide intents
+        reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command cli-settings accessibility-guide intents
 fi
-clang -O2 -fobjc-arc -Wall -c app/AwakeSession.m -o "$work/AwakeSession.o"
-clang -O2 -fobjc-arc -Wall -c app/DisplayHelperConnection.m -o "$work/DisplayHelperConnection.o"
-clang -O2 -fobjc-arc -Wall -c app/AuthenticationCoordinator.m -o "$work/AuthenticationCoordinator.o"
+for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow; do
+    clang -O2 -fobjc-arc -Wall -c "app/$source.m" -o "$work/$source.o"
+done
 for test in "$@"; do
     case "$test" in
         *[!a-z-]*|'') exit 2 ;;
@@ -27,7 +27,8 @@ for test in "$@"; do
         continue
     fi
     clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
-        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/AwakeSession.o" "$work/DisplayHelperConnection.o" "$work/AuthenticationCoordinator.o" -o "$work/$test"
+        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/AwakeSession.o" "$work/DisplayHelperConnection.o" "$work/AuthenticationCoordinator.o" \
+        "$work/StatusMenu.o" "$work/AwakeUntil.o" "$work/ShortcutRow.o" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do

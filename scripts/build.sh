@@ -27,9 +27,9 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/occulter-intents.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 target="$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET"
 clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c app/Occulter.m -o "$tmp/OcculterApp.o"
-clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c app/AwakeSession.m -o "$tmp/AwakeSession.o"
-clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c app/DisplayHelperConnection.m -o "$tmp/DisplayHelperConnection.o"
-clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c app/AuthenticationCoordinator.m -o "$tmp/AuthenticationCoordinator.o"
+for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow; do
+    clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c "app/$source.m" -o "$tmp/$source.o"
+done
 printf '%s\n' '["AppIntent","AppShortcutsProvider","AppEnum","AppEntity","AppShortcut","AppIntentsPackage"]' > "$tmp/protocols.json"
 printf '%s\n' "$PWD/app/OcculterIntents.swift" > "$tmp/sources"
 printf '%s\n' "$tmp/Occulter.swiftconstvalues" > "$tmp/values"
@@ -37,7 +37,8 @@ xcrun swiftc -O -target "$target" -parse-as-library -module-name Occulter -impor
     -Xfrontend -const-gather-protocols-file -Xfrontend "$tmp/protocols.json" \
     -emit-const-values-path "$tmp/Occulter.swiftconstvalues" \
     -c app/OcculterIntents.swift -o "$tmp/Occulter.o"
-xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/OcculterApp.o" "$tmp/AwakeSession.o" "$tmp/DisplayHelperConnection.o" "$tmp/AuthenticationCoordinator.o" -framework Cocoa -framework Carbon -framework LocalAuthentication \
+xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/OcculterApp.o" "$tmp/AwakeSession.o" "$tmp/DisplayHelperConnection.o" "$tmp/AuthenticationCoordinator.o" \
+        "$tmp/StatusMenu.o" "$tmp/AwakeUntil.o" "$tmp/ShortcutRow.o" -framework Cocoa -framework Carbon -framework LocalAuthentication \
     -framework IOKit -framework QuartzCore -framework ServiceManagement -o build/Occulter.app/Contents/MacOS/Occulter
 xcrun appintentsmetadataprocessor --module-name Occulter --platform-family macOS \
     --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \

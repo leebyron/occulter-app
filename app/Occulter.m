@@ -9,8 +9,8 @@
 #import <Carbon/Carbon.h>
 #import "Settings.h"
 #import "Commands.h"
-#import "ShortcutRow.h"
-#import "AwakeUntil.h"
+#import "StatusMenu.h"
+#import "AwakeSession.h"
 #import <math.h>
 #import <poll.h>
 #import <signal.h>
@@ -18,16 +18,6 @@
 #import <libproc.h>
 
 static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
-
-static NSString *countdownText(NSTimeInterval remaining) {
-    long seconds=MAX(0L,(long)ceil(remaining));
-    if (seconds<=15*60)
-        return [NSString stringWithFormat:@"%ld:%02ld",seconds/60,seconds%60];
-    long mins=(seconds+59)/60;
-    if (mins<60) return [NSString stringWithFormat:@"%ldm",mins];
-    if (mins%60==0) return [NSString stringWithFormat:@"%ldh",mins/60];
-    return [NSString stringWithFormat:@"%ldh %ldm",mins/60,mins%60];
-}
 
 #ifndef MOCK_DISPLAY
 #import "Recovery.h"
@@ -41,24 +31,6 @@ static NSString *countdownText(NSTimeInterval remaining) {
 #import "Blackout.h"
 #import "EmergencyCurtain.h"
 
-// Native submenu tracking consumes events before sendEvent: or local
-// monitors. Observe releases as AppKit dequeues them, only for our menu.
-@interface OcculterApplication : NSApplication
-@property(copy) void (^menuRelease)(NSEvent *);
-@property(copy) BOOL (^menuInput)(NSEvent *);
-@end
-@implementation OcculterApplication
-- (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)limit
-                           inMode:(NSRunLoopMode)mode dequeue:(BOOL)dequeue {
-    NSEvent *event=[super nextEventMatchingMask:mask untilDate:limit inMode:mode dequeue:dequeue];
-    while (dequeue && event && _menuInput && _menuInput(event))
-        event=[super nextEventMatchingMask:mask untilDate:limit inMode:mode dequeue:YES];
-    if (dequeue && _menuRelease && event.type==NSEventTypeLeftMouseUp)
-        _menuRelease(event);
-    return event;
-}
-@end
-
 #import "SessionState.h"
 
 // A hide request has a synchronous result. The menu can also report a
@@ -67,15 +39,11 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
-@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,StatusMenuDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
+    StatusMenu *statusMenu;
     KeepAwake *power;
-    NSMenuItem *keepAwake,*untilItem;
-    UntilRow *untilRow;
-    UntilTimePicker *untilPicker;
-    NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem;
-    ShortcutRow *shortcutRow;
     OcculterSettings *settings;
     InputBlocker *blocker;
     BOOL blockingWarning;
@@ -85,12 +53,6 @@ typedef NS_ENUM(unsigned, HideResult) {
     EventHotKeyRef hotkey;
     NSTimeInterval activity, ignoreUntil, lastWake;
     AwakeSession *awakeSession;
-    NSTimer *countdownTimer;
-    CountdownLabel *countdown;
-    BOOL awakeHighlighted, durationHasFocus, menuTracking;
-    NSTimer *eyeAnimation, *poseTimer;
-    NSInteger eyePose;
-    CGFloat eyeLevel, rightEyeLevel, eyeTilt;
     BOOL failed, pending, recovering;
     unsigned recoveryAttempts;
     SessionState flow;
@@ -218,15 +180,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         cover.busy=YES;
         [curtainTracking cancelTracking];
         activity=now();
-        CGFloat target=poseLevel(awakeSession.choice?alertPose(awakeSession.remaining,INFINITY):0);
+        CGFloat target=statusMenu.revealLevel;
         [cover animateTo:(EyePair){target,target} completion:^{
             if (self->flow.revision!=revision) return;
             self->activity=now();
-            // Hand off to the actual status item without a second open animation.
-            int pose=self->awakeSession.choice?alertPose(self->awakeSession.remaining,INFINITY):0;
-            [self->eyeAnimation invalidate];
-            self->eyePose=pose;
-            [self renderEyes:poseLevel(pose) right:poseLevel(pose) tilt:0];
+            [self->statusMenu finishReveal];
             [self->cover revealDesktop:^{
                 if (self->flow.revision!=revision || ![self advance:RevealFinished]) return;
                 [self removeCover];
@@ -379,7 +337,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [self dark:0];
         return;
     }
-    [self updateIcon];
+    [statusMenu updateIcon];
     if (poller && poller.timeInterval!=[self pollInterval]) [self schedule];
 }
 - (void)tick {
@@ -416,8 +374,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     // Timer setting changes must not drop in-flight wake checks.
     if (helper.controlling && !cover && poller.valid && !flow.pauses) return;
     cancelInputCheck(&sample);
-    [self updateIcon];
-    [self scheduleAwakePose];
+    [statusMenu rescheduleIcon];
     [poller invalidate];
     poller=nil;
     if (flow.pauses || cover || (!helper && !awakeSession.idleMinutes)) return;
@@ -632,7 +589,6 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self schedule];
     [self refresh];
 }
-- (void)timer:(NSMenuItem *)sender { [self selectDelay:sender.tag]; }
 - (BOOL)installShortcut:(NSDictionary *)choice {
     if (helper || cover) return NO;
     // An empty dictionary is an explicit opt-out. A missing preference
@@ -670,369 +626,37 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         if (!self->helper && !self->cover) [self->settings showFrom:self->item];
     });
 }
-- (void)renderEyes:(CGFloat)level right:(CGFloat)right tilt:(CGFloat)tilt {
-    eyeTilt=tilt;
-    rightEyeLevel=right;
-    eyeLevel=level;
-    NSImage *eye=eyeImage((EyePair){level,right},tilt,NO);
-    eye.accessibilityDescription=power.enabled?@"Occulter, Stay Awake is on":@"Occulter, Stay Awake is off";
-    item.button.image=eye;
-}
-- (void)updateIcon {
-    if (flow.pauses || !item) return;
-    double idle=awakeSession.idleMinutes?awakeSession.idleMinutes*60-(now()-activity):INFINITY;
-    double awake=awakeSession.remaining;
-    int pose=power.enabled && !helper && !cover?alertPose(awake,idle):0;
-    // Keep the final motion on the countdown clock, including late idle polls.
-    BOOL timedClose=pose==0 && power.enabled && !helper && !cover;
-    double phase=timedClose?CloseSteps/4.-fmin(awake,idle):0;
-    if (timedClose && phase>=closeDuration) {
-        [eyeAnimation invalidate];
-        eyeAnimation=nil;
-        if (!item.button.image || eyePose || eyeLevel || rightEyeLevel || eyeTilt)
-            [self renderEyes:0 right:0 tilt:0];
-        eyePose=0;
-        return;
-    }
-    if (item.button.image && pose==eyePose) return;
-    // Keep following a moving deadline during the opening animation.
-    if (eyeAnimation.valid && eyePose>0 && pose>0) { eyePose=pose; return; }
-    CGFloat target=poseLevel(pose);
-    BOOL waking=eyePose>0 || eyeTilt!=0;
-    BOOL animate=(pose>eyePose || pose==0) && item.button.image && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
-    eyePose=pose;
-    [eyeAnimation invalidate]; eyeAnimation=nil;
-    if (!animate) { [self renderEyes:target right:target tilt:0]; return; }
-    double start=now()-phase;
-    CGFloat from=eyeLevel, rightFrom=rightEyeLevel, startTilt=eyeTilt;
-    __weak AppDelegate *owner=self;
-    BOOL closing=pose==0;
-    CGFloat (*closeEyes)(CGFloat,double)=timedClose?closingLevel:manualClosingLevel;
-    double lag=power.enabled?0:manualLag;
-    eyeAnimation=[NSTimer timerWithTimeInterval:1.0/60 repeats:YES block:^(NSTimer *timer) {
-        AppDelegate *app=owner;
-        if (!app) { [timer invalidate]; return; }
-        double elapsed=now()-start;
-        CGFloat goal=poseLevel((int)app->eyePose);
-        if (closing) {
-            [app renderEyes:closeEyes(from,elapsed)
-                     right:closeEyes(rightFrom,elapsed-lag)
-                      tilt:timedClose?countdownTilt(elapsed):0];
-        } else {
-            CGFloat progress=waking?wakeEyesProgress(elapsed):openEyesProgress(elapsed);
-            [app renderEyes:from+(goal-from)*progress right:rightFrom+(goal-rightFrom)*progress tilt:startTilt*(1-progress)];
-        }
-        if (elapsed>=(closing?(timedClose?closeDuration:manualCloseDuration+lag):
-                      (waking?wakeDuration:manualOpenDuration))) [timer invalidate];
-    }];
-    [NSRunLoop.mainRunLoop addTimer:eyeAnimation forMode:NSRunLoopCommonModes];
-}
-// The idle poll already tracks activity. Wake only at pose boundaries for the
-// absolute awake deadline, including when automatic hiding is disabled.
-- (void)scheduleAwakePose {
-    [poseTimer invalidate]; poseTimer=nil;
-    if (flow.pauses || !awakeSession.deadline || awakeSession.idleMinutes || helper || cover) return;
-    int pose=alertPose(awakeSession.remaining,INFINITY);
-    if (pose<=1) return;
-    NSDate *boundary=[awakeSession.deadline dateByAddingTimeInterval:-(pose-1)/4.0+.001];
-    __weak AppDelegate *owner=self;
-    poseTimer=[[NSTimer alloc] initWithFireDate:boundary interval:0 repeats:NO block:^(NSTimer *timer) {
-        [owner updateIcon];
-        [owner scheduleAwakePose];
-    }];
-    [NSRunLoop.mainRunLoop addTimer:poseTimer forMode:NSRunLoopCommonModes];
-}
 - (void)awakeSessionWillExpire {
     // Finish the timed eye animation while the old deadline is still available.
-    [self updateIcon];
+    [statusMenu updateIcon];
 }
 - (void)awakeSessionDidChangeFromIdleMinutes:(NSInteger)previous {
     flow.temporaryAwake=NO;
-    [self scheduleCountdown];
     [self syncPower];
     if (previous!=awakeSession.idleMinutes) {
         if (awakeSession.idleMinutes) activity=now();
         [self schedule];
     }
-    [self scheduleAwakePose];
-    [self updateIcon];
-    [self refresh];
+    [statusMenu sessionChanged];
 }
-- (void)refreshUntil {
-    if (!untilRow) return;
-    NSDate *date=awakeSession.choice==AwakeUntilTime?awakeSession.deadline:awakeSession.preferredUntilDeadline;
-    [untilRow setDisplayedTime:date];
-    untilRow.needsDisplay=YES;
+- (void)refresh { [statusMenu refresh]; }
+- (StatusMenuState)statusMenuState {
+    return (StatusMenuState){
+        .paused=flow.pauses!=0, .covered=helper || cover, .requiresAuth=flow.requiresAuth,
+        .temporaryAwake=flow.temporaryAwake, .powerEnabled=power.enabled,
+        .idleRemaining=awakeSession.idleMinutes?awakeSession.idleMinutes*60-(now()-activity):INFINITY
+    };
 }
-- (void)editUntil {
-    if (flow.pauses || untilPicker || !untilRow.window.visible) return;
-    UntilTimePicker *picker=[UntilTimePicker new];
-    untilPicker=picker;
-    NSInteger current=minuteOfDay(untilRow.displayField.calendar,untilRow.displayField.dateValue);
-    NSNumber *picked=[picker trackFrom:untilRow initial:current];
-    untilPicker=nil;
-    if (!picked || flow.pauses || picked.integerValue==current) return;
-    [awakeSession editUntilMinute:picked.integerValue];
-    if (awakeSession.choice!=AwakeUntilTime) [self refreshUntil];
+- (StatusMenuWarning)statusMenuWarning {
+    if (pending) return RestoringDisplay;
+    if (blockingWarning && InputBlocker.requested) return InputBlockingFailed;
+    if (failed) return HideScreenFailed;
+    return combination?NoMenuWarning:ShortcutUnavailable;
 }
-- (void)activateUntil {
-    [self selectAwake:untilItem];
-    [keepAwake.menu cancelTracking];
-}
-- (BOOL)handleUntilEvent:(NSEvent *)event {
-    if (untilPicker || flow.pauses || !untilRow.window.visible || !untilItem.enabled) return NO;
-    // AppKit owns row focus. Only actual pointer movement can narrow it to the time.
-    if (event.type==NSEventTypeMouseMoved || event.type==NSEventTypeLeftMouseDragged) {
-        NSPoint screen=event.window?[event.window convertPointToScreen:event.locationInWindow]:event.locationInWindow;
-        // Returning to an already-open parent need not generate another
-        // willHighlightItem callback. Use the same row center as the timer.
-        if (awakeHighlighted && countdown.window) {
-            NSView *content=countdown.superview;
-            NSPoint local=[content convertPoint:[countdown.window convertPointFromScreen:screen] fromView:nil];
-            [self trackCountdownPointer:local inBounds:content.bounds];
-        }
-        NSPoint point=[untilRow convertPoint:[untilRow.window convertPointFromScreen:screen] fromView:nil];
-        untilRow.timeHovered=NSPointInRect(point,[untilRow timeRect]);
-    } else if (event.type==NSEventTypeKeyDown) untilRow.timeHovered=NO;
-    if (event.type==NSEventTypeLeftMouseUp && event.windowNumber==untilRow.window.windowNumber) {
-        NSPoint point=[untilRow convertPoint:event.locationInWindow fromView:nil];
-        if (!NSPointInRect(point,untilRow.bounds)) return NO;
-        if (NSPointInRect(point,[untilRow timeRect])) [self editUntil];
-        else [self activateUntil];
-        return YES;
-    }
-    if (event.type!=NSEventTypeKeyDown || !untilRow.menuFocused ||
-        event.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagOption|NSEventModifierFlagControl|NSEventModifierFlagShift)) return NO;
-    switch (event.keyCode) {
-        case kVK_RightArrow:
-            if (!event.isARepeat) [self editUntil];
-            return YES;
-        case kVK_Space: case kVK_Return: case kVK_ANSI_KeypadEnter:
-            if (!event.isARepeat) [self activateUntil];
-            return YES;
-        default: return NO;
-    }
-}
-- (void)selectAwake:(NSMenuItem *)sender {
-    if (!flow.pauses) [awakeSession select:sender.tag];
-}
+- (NSString *)statusMenuShortcut { return hotkey?shortcutTitle(combination):@""; }
 - (void)toggleAwake {
     if ([self stayAwakeActive]) [awakeSession stop];
     else [awakeSession resumeLastChoice];
-}
-- (void)toggleParent:(NSMenuItem *)row {
-    if (!row.enabled || flow.pauses) return;
-    if (row==keepAwake) [self toggleAwake];
-    else if (row==automatic) [self selectDelay:awakeSession.idleMinutes?0:awakeSession.lastDelay];
-}
-- (void)handleMenuRelease:(NSEvent *)event {
-    NSWindow *window=shortcutRow.window;
-    if (!window.visible || event.windowNumber!=window.windowNumber ||
-        !NSPointInRect(event.locationInWindow,window.contentView.frame)) return;
-    NSMenu *menu=keepAwake.menu;
-    NSMenuItem *row=menu.highlightedItem;
-    if ((row!=keepAwake && row!=automatic) || !row.enabled) return;
-    [self toggleParent:row];
-}
-- (void)trackCountdownPointer:(NSPoint)point inBounds:(NSRect)bounds {
-    NSRect row=NSMakeRect(NSMinX(bounds),NSMidY(countdown.frame)-12,NSWidth(bounds),24);
-    BOOL away=!NSPointInRect(point,row);
-    if (durationHasFocus==away) return;
-    durationHasFocus=away;
-    [self updateCountdownColor];
-}
-- (void)updateCountdownColor {
-    // AppKit also reports the parent as highlighted during submenu tracking.
-    countdown.textColor=awakeHighlighted && !durationHasFocus
-        ? NSColor.selectedMenuItemTextColor : NSColor.tertiaryLabelColor;
-}
-- (void)updateCountdown {
-    if (!keepAwake || flow.pauses) return;
-    if (!awakeSession.deadline) {
-        [countdown removeFromSuperview];
-        countdown.stringValue=@"";
-        keepAwake.accessibilityValue=flow.temporaryAwake?@"While Hidden":awakeSession.choice?@"Always":@"Off";
-        return;
-    }
-    NSString *value=countdownText(awakeSession.remaining);
-    // Leave submenu tracking and the disclosure arrow to AppKit.
-    NSFont *font=[NSFont menuFontOfSize:0];
-    NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
-    if (!countdown) {
-        countdown=[CountdownLabel labelWithString:@""];
-        countdown.alignment=NSTextAlignmentRight;
-        countdown.accessibilityElement=NO;
-        countdown.autoresizingMask=NSViewMinXMargin|NSViewMinYMargin;
-    }
-    countdown.font=digits;
-    countdown.stringValue=value;
-    [self updateCountdownColor];
-    keepAwake.accessibilityValue=value;
-    NSView *content=shortcutRow.window.contentView;
-    if (!content) return;
-    if (countdown.superview!=content) [content addSubview:countdown];
-    CGFloat height=ceil(countdown.intrinsicContentSize.height);
-    // Move digits up one point to match the native menu text baseline.
-    CGFloat center=17;
-    CGFloat y=content.isFlipped?center:NSHeight(content.bounds)-center;
-    // Leave 31 points for the native chevron and trailing menu inset.
-    countdown.frame=NSMakeRect(NSWidth(content.bounds)-101,round(y-height/2),70,height);
-}
-- (void)refresh {
-    BOOL hadCheckmark=keepAwake.state || automatic.state;
-    [self updateCountdown];
-    keepAwake.state=[self stayAwakeActive]?NSControlStateValueOn:NSControlStateValueOff;
-    for (NSMenuItem *entry in keepAwake.submenu.itemArray)
-        entry.state=!flow.temporaryAwake && entry.tag==awakeSession.choice;
-    [self refreshUntil];
-    [shortcutRow configure:toggle.title keys:hotkey?shortcutTitle(combination):@""];
-    shortcutRow.needsDisplay=YES;
-    if (toggle.view!=shortcutRow) toggle.view=shortcutRow;
-    BOOL blockingFailed=blockingWarning && InputBlocker.requested;
-    input.hidden=!pending && !blockingFailed && !failed && combination!=nil;
-    input.title=pending?@"Restoring screen…":blockingFailed?@"Couldn’t block input":failed?@"Couldn’t hide the screen":@"Shortcut unavailable";
-    aboutItem.enabled=settingsItem.enabled=!helper && !cover;
-    [keepAwake.menu itemWithTitle:@"Quit"].enabled=!flow.requiresAuth;
-    [self refreshDelayChoices];
-    // Both custom rows follow AppKit's shared checkmark column.
-    if (hadCheckmark!=(keepAwake.state || automatic.state)) {
-        shortcutRow.needsDisplay=YES;
-        aboutItem.view.needsDisplay=YES;
-    }
-}
-- (void)refreshDelayChoices {
-    BOOL hasDelay=NO;
-    automatic.state=awakeSession.idleMinutes?NSControlStateValueOn:NSControlStateValueOff;
-    for (NSMenuItem *entry in automatic.submenu.itemArray) {
-        entry.state=awakeSession.idleMinutes==entry.tag;
-        BOOL selectable=!helper && !cover && [awakeSession canSelectDelay:entry.tag];
-        entry.enabled=selectable;
-        if (selectable && entry.tag>0) hasDelay=YES;
-    }
-    automatic.enabled=hasDelay;
-}
-- (NSMenu *)makeStatusMenu {
-    NSMenu *menu=[NSMenu new];
-    menu.minimumWidth=224;
-    menu.delegate=self;
-    menu.autoenablesItems=NO;
-    keepAwake=[menu addItemWithTitle:@"Stay Awake" action:nil keyEquivalent:@""];
-    NSMenu *durations=[NSMenu new];
-    keepAwake.submenu=durations;
-    durations.delegate=self;
-    NSArray *titles=@[@"Always",@"5m",@"15m",@"30m",@"1h",@"6h"];
-    NSArray *values=@[@(-1),@5,@15,@30,@60,@360];
-    for (NSUInteger i=0;i<values.count;i++) {
-        NSMenuItem *entry=[durations addItemWithTitle:titles[i] action:@selector(selectAwake:) keyEquivalent:@""];
-        entry.tag=[values[i] integerValue]; entry.target=self;
-    }
-    untilItem=[durations addItemWithTitle:@"Until" action:@selector(selectAwake:) keyEquivalent:@""];
-    untilItem.target=self;
-    untilItem.tag=AwakeUntilTime;
-    untilRow=[[UntilRow alloc] initWithFrame:NSMakeRect(0,0,145,24)];
-    untilRow.autoresizingMask=NSViewWidthSizable;
-    untilRow.accessibilityRole=NSAccessibilityMenuItemRole;
-    untilRow.accessibilityLabel=@"Until";
-    __weak AppDelegate *owner=self;
-    untilRow.select=^{ [owner activateUntil]; };
-    untilRow.edit=^{ [owner editUntil]; };
-    untilRow.accessibilityCustomActions=@[[[NSAccessibilityCustomAction alloc] initWithName:@"Edit time"
-        handler:^BOOL{ [owner editUntil]; return YES; }]];
-    untilItem.view=untilRow;
-    NSMenuItem *off=[durations addItemWithTitle:@"Off" action:@selector(selectAwake:) keyEquivalent:@""];
-    off.target=self;
-    off.tag=0;
-    [self refreshUntil];
-    [menu addItem:NSMenuItem.separatorItem];
-    toggle=[menu addItemWithTitle:@"Hide Screen" action:@selector(toggle:) keyEquivalent:@""];
-    shortcutRow=[ShortcutRow new];
-    automatic=[menu addItemWithTitle:@"Hide Screen After" action:nil keyEquivalent:@""];
-    automatic.submenu=[NSMenu new];
-    automatic.submenu.autoenablesItems=NO;
-    automatic.submenu.delegate=self;
-    for (NSNumber *n in AwakeSession.idleChoices) {
-        NSMenuItem *entry=[automatic.submenu addItemWithTitle:n.intValue?[NSString stringWithFormat:@"%@ min",n]:@"Off" action:@selector(timer:) keyEquivalent:@""];
-        entry.tag=n.intValue; entry.target=self;
-    }
-    input=[menu addItemWithTitle:@"" action:nil keyEquivalent:@""]; input.enabled=NO;
-    [menu addItem:NSMenuItem.separatorItem];
-    aboutItem=[menu addItemWithTitle:@"About Occulter…" action:@selector(showAbout:) keyEquivalent:@""];
-    ShortcutRow *aboutRow=[ShortcutRow new];
-    NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    [aboutRow configure:aboutItem.title keys:version.length ? [@"v" stringByAppendingString:version] : @""];
-    aboutItem.view=aboutRow;
-    settingsItem=[menu addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","];
-    [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"].target=NSApp;
-    for (NSMenuItem *entry in menu.itemArray) if (entry.action && !entry.target) entry.target=self;
-    return menu;
-}
-- (void)menuWillOpen:(NSMenu *)menu {
-    if (menu==keepAwake.submenu) {
-        // Opening on hover leaves primary focus on Stay Awake.
-        durationHasFocus=NO;
-        [self updateCountdownColor];
-        untilRow.menuFocused=NO;
-        [self refreshUntil];
-        return;
-    }
-    [self refresh];
-    if (menu!=keepAwake.menu || flow.pauses) return;
-    __weak AppDelegate *weakSelf=self;
-    if ([NSApp isKindOfClass:OcculterApplication.class]) {
-        ((OcculterApplication *)NSApp).menuInput=^BOOL(NSEvent *event){ return [weakSelf handleUntilEvent:event]; };
-        ((OcculterApplication *)NSApp).menuRelease=^(NSEvent *event){ [weakSelf handleMenuRelease:event]; };
-    }
-    shortcutRow.didAttach=^{ [weakSelf updateCountdown]; };
-    menuTracking=YES;
-    [self scheduleCountdown];
-}
-- (void)scheduleCountdown {
-    [countdownTimer invalidate]; countdownTimer=nil;
-    if (!menuTracking || flow.pauses || !awakeSession.deadline) return;
-    double remaining=awakeSession.remaining;
-    if (remaining<=0) return;
-    double period=remaining>900?60:1;
-    double delay=remaining-(ceil(remaining/period)-1)*period+.01;
-    __weak AppDelegate *owner=self;
-    countdownTimer=[NSTimer timerWithTimeInterval:delay repeats:NO block:^(NSTimer *timer){
-        [owner updateCountdown];
-        [owner scheduleCountdown];
-    }];
-    countdownTimer.tolerance=.025;
-    [NSRunLoop.mainRunLoop addTimer:countdownTimer forMode:NSRunLoopCommonModes];
-}
-- (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)entry {
-    if (menu==keepAwake.menu) {
-        awakeHighlighted=entry==keepAwake;
-        if (awakeHighlighted) durationHasFocus=NO;
-    }
-    if (menu==keepAwake.submenu) {
-        // A nil child can mean empty space beyond the submenu, not a return
-        // to the parent. Retain focus until a real parent event or close.
-        if (entry) durationHasFocus=YES;
-        untilRow.menuFocused=entry==untilItem;
-    }
-    [self updateCountdownColor];
-}
-- (void)menuDidClose:(NSMenu *)menu {
-    if (menu==keepAwake.submenu) {
-        [untilPicker dismiss];
-        untilRow.menuFocused=NO;
-        durationHasFocus=NO;
-        [self updateCountdownColor];
-        return;
-    }
-    if (menu!=keepAwake.menu) return;
-    [untilPicker dismiss];
-    if ([NSApp isKindOfClass:OcculterApplication.class]) {
-        ((OcculterApplication *)NSApp).menuRelease=nil;
-        ((OcculterApplication *)NSApp).menuInput=nil;
-    }
-    awakeHighlighted=durationHasFocus=menuTracking=NO;
-    [countdownTimer invalidate];
-    countdownTimer=nil;
-    shortcutRow.didAttach=nil;
-    [countdown removeFromSuperview];
 }
 - (BOOL)sessionIsLocked {
     return guardSessionLocked();
@@ -1072,11 +696,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [awakeSession pause];
         pausedIdle=awakeSession.idleMinutes?MAX(0,now()-activity):0;
         [authentication pause];
+        [statusMenu pause];
         [poller invalidate]; poller=nil;
-        [poseTimer invalidate]; poseTimer=nil;
-        [eyeAnimation invalidate]; eyeAnimation=nil;
-        [countdownTimer invalidate];
-        [item.menu cancelTracking];
         [curtainTracking cancelTracking];
         power.enabled=NO;
         if (helper && flow.requiresAuth) [self showCover];
@@ -1141,6 +762,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
     power=[KeepAwake new];
     item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+    statusMenu=[[StatusMenu alloc] initWithItem:item session:awakeSession delegate:self];
     [awakeSession load];
     EventTypeSpec type={kEventClassKeyboard,kEventHotKeyPressed};
     InstallApplicationEventHandler(key,1,&type,(__bridge void *)self,NULL);
@@ -1169,7 +791,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         }];
     }
     [settings firstLaunch];
-    item.menu=[self makeStatusMenu];
+    item.menu=statusMenu.menu;
     // Import the in-memory selection when upgrading from an older build.
     NSDictionary *args=[NSUserDefaults.standardUserDefaults volatileDomainForName:NSArgumentDomain];
     NSInteger delay=[args[@"ResumeIdleMinutes"] integerValue];

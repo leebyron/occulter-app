@@ -1,6 +1,7 @@
 // Run each lookup scenario in a clean process because the production
 // framework resolvers use dispatch_once. No physical display or lock calls.
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
 #import <dlfcn.h>
 #import <assert.h>
 #import <poll.h>
@@ -23,6 +24,12 @@ static void prepare(void){ prepared++; }
 #import "panel-fixture.h"
 #import "MenuClock.h"
 #import "AwakeUntil.h"
+NSDatePicker *makeUntilField(Class type);
+@interface UntilTimePicker (Fixture)
+@property(nonatomic,readonly) BOOL finished,committed;
+@property NSDatePicker *control;
+- (BOOL)handleKey:(NSEvent *)event;
+@end
 #undef dlopen
 #undef dlsym
 

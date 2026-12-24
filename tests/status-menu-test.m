@@ -1,0 +1,88 @@
+// Test presentation and action routing without a live status item or app delegate.
+#import "AwakeSession.h"
+#import "status-menu-fixture.h"
+
+@interface TestItem : NSObject
+@property NSButton *button;
+@end
+@implementation TestItem
+@end
+
+@interface MenuTest : NSObject <StatusMenuDelegate>
+@end
+@implementation MenuTest {
+    StatusMenuState state;
+    StatusMenuWarning warning;
+    NSInteger delay;
+    unsigned toggles,hides,settings,about;
+}
+- (StatusMenuState)statusMenuState { return state; }
+- (StatusMenuWarning)statusMenuWarning { return warning; }
+- (NSString *)statusMenuShortcut { return @"⌃⌥⌘S"; }
+- (void)toggleAwake { toggles++; }
+- (void)selectDelay:(NSInteger)value { delay=value; }
+- (void)toggle:(id)sender { hides++; }
+- (void)showAbout:(id)sender { about++; }
+- (void)showSettings:(id)sender { settings++; }
+- (void)run {
+    TestItem *item=[TestItem new];
+    item.button=[NSButton new];
+    AwakeSession *session=[AwakeSession new];
+    StatusMenu *status=[[StatusMenu alloc] initWithItem:(id)item session:session delegate:self];
+    NSMenu *menu=status.menu;
+    NSMenuItem *awake=[menu itemWithTitle:@"Stay Awake"];
+    NSMenuItem *automatic=[menu itemWithTitle:@"Hide Screen After"];
+    NSMenuItem *hide=[menu itemWithTitle:@"Hide Screen"];
+    NSMenuItem *preferences=[menu itemWithTitle:@"Settings…"];
+    NSMenuItem *info=[menu itemWithTitle:@"About Occulter…"];
+    NSMenuItem *quit=[menu itemWithTitle:@"Quit"];
+    state.idleRemaining=INFINITY;
+    [status sessionChanged];
+    assert(menu.delegate==status && quit.target==NSApp && quit.enabled);
+    assert([item.button.image.accessibilityDescription isEqual:@"Occulter, Stay Awake is off"]);
+    assert([((ShortcutRow *)hide.view).keys isEqual:@"⌃⌥⌘S"]);
+    assert([hide.view accessibilityPerformPress] && hides==1);
+    assert([info.view accessibilityPerformPress] && about==1);
+    chooseMenuItem(preferences);
+    [status toggleParent:awake];
+    assert(settings==1 && toggles==1);
+
+    state.temporaryAwake=state.covered=state.requiresAuth=YES;
+    warning=RestoringDisplay;
+    [status refresh];
+    NSMenuItem *message=[menu itemWithTitle:@"Restoring screen…"];
+    assert(message && !message.hidden && !message.enabled);
+    assert(!quit.enabled && !info.enabled && !preferences.enabled && !automatic.enabled);
+    assert(![info.view accessibilityPerformPress] && about==1);
+    assert(awake.state && [awake.accessibilityValue isEqual:@"While Hidden"]);
+    for (NSMenuItem *choice in awake.submenu.itemArray) assert(!choice.state);
+
+    state.temporaryAwake=state.covered=state.requiresAuth=NO;
+    state.powerEnabled=YES;
+    warning=NoMenuWarning;
+    [session select:30];
+    [status sessionChanged];
+    assert(message.hidden && quit.enabled && automatic.enabled && info.enabled && preferences.enabled);
+    chooseMenuItem([automatic.submenu itemWithTag:10]);
+    assert(delay==10);
+    assert(status.revealLevel==1);
+    [status finishReveal];
+    assert([item.button.image.accessibilityDescription isEqual:@"Occulter, Stay Awake is on"]);
+    [status menuWillOpen:menu];
+    assert(status.countdownTimer.valid && [status.countdown.stringValue isEqual:@"30m"]);
+    assert(![status.countdown hitTest:NSZeroPoint]);
+    state.paused=YES;
+    [status pause];
+    assert(!status.countdownTimer);
+    [status toggleParent:awake];
+    chooseMenuItem([awake.submenu itemWithTag:5]);
+    assert(toggles==1 && session.choice==30);
+    [status menuDidClose:menu];
+    [session stop];
+}
+@end
+int main(void) { @autoreleasepool {
+    [OcculterApplication sharedApplication];
+    [[MenuTest new] run];
+    puts("Status icon, temporary Stay Awake, menu actions, protected controls and pause passed");
+}}

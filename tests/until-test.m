@@ -2,7 +2,7 @@
 #import "Occulter.m"
 #undef main
 #import "awake-fixture.h"
-#include <assert.h>
+#import "status-menu-fixture.h"
 
 static NSDate *date(NSString *iso) {
     return [[NSISO8601DateFormatter new] dateFromString:iso];
@@ -18,24 +18,29 @@ static NSDate *date(NSString *iso) {
     for (NSString *key in keys) {
         if ([prefs objectForKey:key]) original[key]=[prefs objectForKey:key];
     }
-    NSMenu *menu=[self makeStatusMenu];
+    statusMenu=[[StatusMenu alloc] initWithItem:nil session:awakeSession delegate:self];
+    NSMenu *menu=statusMenu.menu;
+    NSMenuItem *keepAwake=menu.itemArray.firstObject;
+    NSMenuItem *toggle=[menu itemWithTitle:@"Hide Screen"];
+    NSMenuItem *untilItem=[keepAwake.submenu itemWithTag:AwakeUntilTime];
+    UntilRow *untilRow=(UntilRow *)untilItem.view;
     assert(menu && keepAwake.submenu.itemArray[keepAwake.submenu.numberOfItems-2]==untilItem);
     assert([keepAwake.submenu.itemArray.lastObject.title isEqualToString:@"Off"]);
     assert(keepAwake.submenu.itemArray.lastObject.tag==0);
     assert(toggle.enabled);
     // A custom duration has no matching checkmark. Only the title should move.
     [awakeSession apply:45 until:[NSDate dateWithTimeIntervalSinceNow:45*60] originalSeconds:0];
-    [self menuWillOpen:keepAwake.submenu];
+    [statusMenu menuWillOpen:keepAwake.submenu];
     assert(NSMinX(untilRow.titleLabel.frame)==14 && untilRow.checkLabel.hidden);
     NSRect timeFrame=untilRow.displayField.frame;
-    [self menuDidClose:keepAwake.submenu];
-    [self selectAwake:[keepAwake.submenu itemWithTag:30]];
+    [statusMenu menuDidClose:keepAwake.submenu];
+    chooseMenuItem([keepAwake.submenu itemWithTag:30]);
     assert(NSMinX(untilRow.titleLabel.frame)==28 && untilRow.checkLabel.hidden);
     assert(NSEqualRects(timeFrame,untilRow.displayField.frame));
     NSInteger selected=(minuteOfDay(NSCalendar.currentCalendar,NSDate.date)+60)%1440;
     [prefs setInteger:selected forKey:@"AwakeUntilMinute"];
     [prefs setInteger:0 forKey:@"IdleMinutes"];
-    [self selectAwake:untilItem];
+    chooseMenuItem(untilItem);
     assert(awakeSession.choice==AwakeUntilTime && untilItem.state==NSControlStateValueOn && toggle.enabled);
     assert(NSMinX(untilRow.titleLabel.frame)==28 && !untilRow.checkLabel.hidden);
     assert(awakeSession.deadline.timeIntervalSinceNow>3500 && awakeSession.deadline.timeIntervalSinceNow<=3600);
@@ -44,9 +49,9 @@ static NSDate *date(NSString *iso) {
     [self setPause:PauseDisplays active:YES];
     [self setPause:PauseDisplays active:NO];
     assert([awakeSession.deadline isEqual:deadline] && awakeSession.timer.valid);
-    [self toggleParent:keepAwake];
+    [statusMenu toggleParent:keepAwake];
     assert(!awakeSession.deadline && !awakeSession.choice && toggle.enabled);
-    [self toggleParent:keepAwake];
+    [statusMenu toggleParent:keepAwake];
     assert(awakeSession.choice==AwakeUntilTime && [awakeSession.deadline isEqual:deadline]);
     [awakeSession expire:awakeSession.timer];
     assert(!awakeSession.deadline && !awakeSession.choice && toggle.enabled);
