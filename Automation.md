@@ -1,39 +1,56 @@
-# Occulter automation
+# Shortcuts and the command line
 
-In Shortcuts, create a shortcut and search the action library for **Occulter**. Add one or more actions, then name and save the shortcut. Raycast indexes saved shortcuts. Occulter has no separate Raycast extension.
+You can use Occulter in Apple Shortcuts without installing the CLI.
 
-| Action | Behavior |
-| --- | --- |
-| Stay Awake | Leave Duration empty for Always, or specify 1–1440 whole minutes. |
-| Stay Awake Until | Use the next occurrence of a local clock time. |
-| Extend Stay Awake | Add a duration to a timed session, up to 24 hours remaining. |
-| Stop Staying Awake | Restore normal sleep behavior. A hidden screen stays covered. |
-| Hide Screen | If Stay Awake is off, turn it on temporarily until the screen is shown again. Leave an existing timer or Forever setting alone. |
+## Shortcuts
 
-These actions run inside the app independently of the **Install `occulter` CLI** switch.
+### Keep your Mac awake for 90 minutes with the screen dark
 
-**Block Input While Hidden** is off by default. If Accessibility access is turned off, Hide Screen still works without filtering physical input, including from Shortcuts and the CLI. The filter tries to pass scripted events through. Test your automation in a disposable window first. Virtual input devices may look like physical hardware.
+1. Open **Shortcuts** on your Mac, create a shortcut, and search for **Occulter** in the action library.
+2. Add **Stay Awake** and set **Duration** to **90 minutes**.
+3. Add **Hide Screen** as the next action.
+4. Name the shortcut **Work in the Dark** and click ▶ to run it.
+
+Move the mouse or press a key to see the desktop again. The timer keeps running. When it ends, normal sleep settings resume. The timer won’t turn the screen back on.
 
 ## Terminal
 
-Enable **Install `occulter` CLI** in Settings to create a link at `~/.local/bin/occulter`. If the directory isn't on PATH, use that full path. Disable the switch before moving or deleting the app. Restore Defaults leaves the CLI alone. Shell profiles stay unchanged.
+In Occulter, open **Settings…** and turn on **Install `occulter` CLI**. Try `occulter status`. If your shell can’t find the command, use `~/.local/bin/occulter status` instead.
+
+### Run the same 90-minute example
+
+```sh
+occulter awake 1h30m && occulter hide
+```
+
+## Quick reference
+
+| What you want to do | Shortcuts action | Terminal command |
+| --- | --- | --- |
+| Stay awake for 30 minutes | **Stay Awake** → 30 minutes | `occulter awake 30m` |
+| Stay awake until 5:30 PM | **Stay Awake Until** → 5:30 PM | `occulter until 17:30` |
+| Add 15 minutes to a timer | **Extend Stay Awake** → 15 minutes | `occulter extend 15m` |
+| Stay awake indefinitely | **Stay Awake** → leave **Duration** empty | `occulter awake forever` |
+| Allow sleep without revealing the screen | **Stop Staying Awake** | `occulter stop` |
+| Hide the screen | **Hide Screen** | `occulter hide` |
+| Show the screen | — | `occulter show` |
+| Turn Stay Awake off or resume your last setting | — | `occulter toggle` |
+| Check the current timer and screen state | — | `occulter status` |
+
+- **Timers** accept whole minutes from 1 minute to 24 hours. You can extend a running timer up to 24 hours remaining.
+- **Stay Awake Until** uses local time. If the time has passed, Occulter uses tomorrow.
+- **Hide Screen** keeps an existing timer. If Stay Awake is off, Occulter keeps your Mac awake temporarily until you show the screen again.
+
+## Check the result in a script
 
 ```sh
 occulter status --json
-occulter awake 1h30m
-occulter until 17:30
-occulter extend 15m
-occulter awake forever
-occulter toggle
-occulter hide
-occulter show
-occulter stop
 ```
 
-If the Accessibility guide for **Block Input While Hidden** is open, `hide` returns an error and leaves the guide open. Finish or cancel setup before trying again.
+After `occulter show`, complete any authentication prompt on the Mac. The command can succeed before the desktop is visible. Check these fields in the JSON response from `status`.
 
-When `hide` temporarily keeps the Mac awake, `status --json` reports both `awake` and `temporaryAwake` as true. There’s no timer to extend. Canceling authentication keeps this temporary setting in effect. System sleep ends both Hide Screen and temporary Stay Awake. macOS handles authentication on wake.
+- `covered` is `false` once Occulter has revealed the desktop.
+- `awake` is `true` when Occulter is keeping your Mac awake.
+- `temporaryAwake` is `true` when hiding the screen turned on Stay Awake temporarily. To start a timer, use `occulter awake 30m` instead of `extend`.
 
-While hidden, `awake` or `until` replaces the temporary setting and stays in effect after you show the screen. Use `stop` to allow normal sleep immediately without showing the desktop. During a temporary session, `toggle` does the same thing. If a timer expires, Occulter leaves Stay Awake off.
-
-The CLI-only `show` requests a normal wake. The **Require Authentication** setting applies just as it does for physical input. Complete any prompt on the Mac. A successful request only confirms that the request was accepted. Check the `covered` status field for the current state.
+See the [user guide](Guide.md) for authentication and input settings.
