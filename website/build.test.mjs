@@ -15,6 +15,9 @@ test("published URLs follow content changes through CSS and the halo preload", t
     build(source, output);
     const html = read("index.html");
     const privacy = read("privacy.html");
+    const faq = html.match(/<\/article>\s*<section class="faq"[^>]*>([\s\S]*?)<\/section>\s*<footer>/);
+    assert.ok(faq);
+    assert.equal(faq[1].match(/<details>\s*<summary>.+?<\/summary>\s*<p>.+?<\/p>\s*<\/details>/g)?.length, 5);
     assert.match(html, /<footer>[\s\S]*href="\/privacy">Privacy<\/a>/);
     assert.match(privacy, /href="\/"/);
     assert.doesNotMatch(privacy, /<script/i);

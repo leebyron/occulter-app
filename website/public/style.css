@@ -137,7 +137,7 @@ summary.download::after {
 .source:hover {background:#ffffff20}
 .download:hover {background:#ffefde;color:#1e1124}
 .download:active {background:#ffd2ae}
-article,footer {width:min(100% - 48px,32rem);margin-inline:auto}
+article,.faq,footer {width:min(100% - 48px,32rem);margin-inline:auto}
 article {
   margin-top:clamp(46px,8svh,88px);
   font-size:clamp(1.12rem,2vw,1.28rem);
@@ -151,7 +151,33 @@ header ~ article {
   letter-spacing:-.008em;
 }
 article p {margin:0 0 1em}
+.faq {margin-top:80px;border-bottom:1px solid #ffffff24}
+.faq details {border-top:1px solid #ffffff24}
+.faq summary {
+  position:relative;
+  padding:1em 1.6em 1em 0;
+  cursor:pointer;
+  list-style:none;
+  font-weight:550;
+  line-height:1.4;
+  letter-spacing:-.01em;
+  text-wrap:pretty;
+}
+.faq summary::-webkit-details-marker {display:none}
+.faq summary::after {
+  content:"";
+  position:absolute;
+  right:4px;top:1.4em;
+  width:8px;height:8px;
+  border:solid #ffe2c6;border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+.faq details[open] summary::after {transform:translateY(4px) rotate(225deg)}
+.faq summary:hover {color:#ffe2c6}
+.faq p {margin:0 0 1.2em;color:#e2d8d9;text-wrap:pretty}
+.faq code {font-size:.92em}
 footer {margin:30vh auto 0;text-align:center;padding-bottom:56px}
+.faq + footer {margin-top:15vh}
 footer svg {width:1.65em;vertical-align:-.19em;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible {outline:2px solid #ffe3c9;outline-offset:6px}
 @media(prefers-reduced-motion:no-preference) {

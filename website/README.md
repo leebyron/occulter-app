@@ -16,6 +16,8 @@ The menu preview runs when at least half of it is visible. Move the pointer into
 
 Keep the [privacy policy](public/privacy.html) in sync with app data handling and redirect counts. It is a static page with no scripts.
 
+The five questions below the homepage story use native HTML disclosures. With JavaScript disabled, check that Space and Enter toggle each question independently and that the answers fit on a narrow screen.
+
 ## What the app does
 
 Occulter suppresses idle display sleep and renders black. It lowers the backlight where hardware permits. The desktop session remains unlocked. Avoid calling the cover a system lock or promising the panel powers off.
