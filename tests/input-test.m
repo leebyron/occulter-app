@@ -3,13 +3,11 @@
 static uint32_t counts[32];
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) counts[type]
-#define main appmain
-#include "Occulter.m"
-#undef main
-
-@interface WakeTest:AppDelegate
+#import "input-fixture.h"
+@interface WakeTest:InputMonitor <InputMonitorDelegate>
 @end
 @implementation WakeTest {
+    BOOL paused;
     InputSource source;
     int wakes,queries;
 }
@@ -18,65 +16,71 @@ static uint32_t counts[32];
     queries++;
     return source;
 }
+- (void)idleExpired { assert(0); }
 - (void)requestWake { wakes++; }
+- (InputMode)inputMode { return paused?InputStopped:InputProtected; }
+- (NSTimeInterval)idleDelay { return 60; }
+- (NSTimeInterval)awakeRemaining { return INFINITY; }
+- (BOOL)inputPollAt:(NSTimeInterval)time { return YES; }
+- (void)idleProgress {}
+- (instancetype)init { return [super initWithDelegate:self]; }
 - (void)run {
-    flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
-    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
-    sample.sampledAt=now();
-    ignoreUntil=now()+.65;
+    InputMonitor *input=self;
+    [input setSampleTime:inputTime()];
+    [input beginHide];
     source=InputDevice;
     counts[kCGEventKeyDown]++;
     counts[kCGEventLeftMouseDown]++;
     counts[kCGEventScrollWheel]++;
     counts[kCGEventFlagsChanged]++;
     counts[kCGEventMouseMoved]++;
-    [self tick];
-    assert(!wakes && !sample.checking);
-    ignoreUntil=now();
-    sample.sampledAt=ignoreUntil-.05;
+    [input tick];
+    assert(!wakes && !input.checking);
+    [input setIgnoreUntil:inputTime()];
+    [input setSampleTime:inputTime()-.05];
     counts[kCGEventKeyDown]++;
-    [self tick]; // A sample spanning the deadline is consumed once.
-    [self tick];
-    assert(!wakes && !sample.checking && !queries);
+    [input tick]; // A sample spanning the deadline is consumed once.
+    [input tick];
+    assert(!wakes && !input.checking && !queries);
     for (NSNumber *type in @[@(kCGEventKeyDown),@(kCGEventLeftMouseDown),
                               @(kCGEventRightMouseDown),@(kCGEventOtherMouseDown),
                               @(kCGEventScrollWheel),@(kCGEventLeftMouseDragged)]) {
         int before=wakes;
         counts[type.intValue]++;
-        [self tick];
-        assert(wakes==before+1 && !sample.checking);
+        [input tick];
+        assert(wakes==before+1 && !input.checking);
     }
-    ignoreUntil=0;
-    [self tick];
+    [input setIgnoreUntil:0];
+    [input tick];
     assert(wakes==6);
     source=InputScripted;
     queries=0;
     for (int i=0;i<5;i++) {
         counts[kCGEventKeyDown]++;
-        [self tick];
-        assert(sample.checking && wakes==6);
+        [input tick];
+        assert(input.checking && wakes==6);
     }
     assert(queries==5);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
-    assert(!sample.checking && wakes==6 && queries==6); // Only one delayed check.
+    assert(!input.checking && wakes==6 && queries==6); // Only one delayed check.
     counts[kCGEventMouseMoved]++;
-    [self tick];
+    [input tick];
     source=InputDevice;
     counts[kCGEventLeftMouseDown]++;
-    [self tick];
-    assert(wakes==7 && !sample.checking);
+    [input tick];
+    assert(wakes==7 && !input.checking);
     int afterWake=queries;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
     assert(wakes==7 && queries==afterWake); // Superseded reply is inert.
     source=InputScripted;
     counts[kCGEventMouseMoved]++;
-    [self tick];
+    [input tick];
     source=InputDevice;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
-    assert(!sample.checking && wakes==8); // Device attribution arrived late.
+    assert(!input.checking && wakes==8); // Device attribution arrived late.
     source=InputUnknown;
     counts[kCGEventKeyDown]++;
-    [self tick];
+    [input tick];
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
     assert(wakes==9);
 
@@ -84,17 +88,17 @@ static uint32_t counts[32];
     // Only the new sample's delayed attribution should run.
     source=InputScripted;
     counts[kCGEventKeyDown]++;
-    [self tick];
-    assert(sample.checking);
+    [input tick];
+    assert(input.checking);
     [self schedule];
-    assert(!sample.checking && poller.valid);
+    assert(!input.checking && input.polling);
     counts[kCGEventKeyDown]++;
-    [self tick];
-    assert(sample.checking);
+    [input tick];
+    assert(input.checking);
     int beforeReply=queries;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.16]];
-    [poller invalidate];
-    assert(!sample.checking && queries==beforeReply+1 && wakes==9);
+    [input disableTimer];
+    assert(!input.checking && queries==beforeReply+1 && wakes==9);
 }
 @end
 

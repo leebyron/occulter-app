@@ -3,42 +3,48 @@
 static uint32_t events;
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) events
-#define main appmain
-#include "Occulter.m"
-#undef main
-@interface FilterTest:AppDelegate
+#import "input-fixture.h"
+@interface FilterTest:InputMonitor <InputMonitorDelegate>
 @end
 @implementation FilterTest {
-    BOOL scripted;
+    BOOL paused,scripted;
     int darkens,checks;
 }
 - (InputSource)sourceWithin:(double)window { checks++; return scripted?InputScripted:InputUnknown; }
-- (HideResult)dark:(int)duration { darkens++; return HideStarted; }
+- (void)idleExpired { darkens++; }
+- (void)requestWake { assert(0); }
 - (void)sample {
+    InputMonitor *input=self;
     events++;
-    [self tick];
-    [self tick];
+    [input tick];
+    [input tick];
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
 }
+- (InputMode)inputMode { return paused?InputStopped:InputIdle; }
+- (NSTimeInterval)idleDelay { return 60; }
+- (NSTimeInterval)awakeRemaining { return INFINITY; }
+- (BOOL)inputPollAt:(NSTimeInterval)time { return YES; }
+- (void)idleProgress {}
+- (instancetype)init { return [super initWithDelegate:self]; }
 - (void)run {
-    [awakeSession select:-1];
-    assert([awakeSession selectDelay:1]);
-    double old=activity=now()-58;
+    InputMonitor *input=self;
+
+    double old=input.activity=inputTime()-58;
     scripted=YES;
     [self sample];
-    assert(activity==old && !darkens && checks==1);
-    activity=now()-61;
+    assert(input.activity==old && !darkens && checks==1);
+    input.activity=inputTime()-61;
     [self sample];
     assert(darkens==1 && checks==2);
     scripted=NO;
     [self sample];
-    assert(darkens==1 && now()-activity<.3 && checks==3);
-    old=activity;
+    assert(darkens==1 && inputTime()-input.activity<.3 && checks==3);
+    old=input.activity;
     events++;
-    [self tick];
-    flow.pauses=PauseLock;
+    [input tick];
+    paused=YES;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
-    assert(activity==old && checks==3);
+    assert(input.activity==old && checks==3);
 }
 @end
 int main(){ @autoreleasepool { [[FilterTest new] run]; puts("Idle attribution, deadline and pause passed"); } }

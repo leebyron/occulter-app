@@ -5,7 +5,7 @@
 #import "Authentication/CurtainActions.h"
 #import "Session/KeepAwake.h"
 #import "Artwork/AlertEyes.h"
-#import "Input/WakeSource.h"
+#import "Input/InputMonitor.h"
 #import "Input/ShortcutRegistration.h"
 #import "Settings/Settings.h"
 #import "Automation/Commands.h"
@@ -42,7 +42,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 /// Main-thread owner of display session policy. SessionState validates transitions.
 /// Keep the opaque cover through helper restoration and native authentication.
 /// Check connection identity or session revision before acting on asynchronous replies.
-@interface AppDelegate : NSObject <NSApplicationDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     StatusMenu *statusMenu;
@@ -52,8 +52,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     BOOL blockingWarning;
     ShortcutRegistration *shortcut;
     DisplayHelperConnection *helper,*curtainGuard;
-    NSTimer *poller;
-    NSTimeInterval activity, ignoreUntil, lastWake;
+    InputMonitor *input;
     AwakeSession *awakeSession;
     BOOL failed, pending, recovering;
     unsigned recoveryAttempts;
@@ -61,8 +60,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     PrivacyCover *cover,*preparedCover;
     AuthenticationCoordinator *authentication;
     NSRect lastBarRect,lastBarScreen;
-    InputSample sample;
-    NSTimeInterval pausedIdle,lockRequestUntil;
+    NSTimeInterval lockRequestUntil;
     NSTimer *lockCheck;
     uint64_t lockObservation;
     dispatch_source_t displaySource;
@@ -77,6 +75,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 @implementation AppDelegate
 - (instancetype)init {
     if ((self=[super init])) {
+        input=[[InputMonitor alloc] initWithDelegate:self];
         authentication=[[AuthenticationCoordinator alloc] initWithDelegate:self];
         awakeSession=[AwakeSession new];
         awakeSession.delegate=self;
@@ -167,11 +166,11 @@ typedef NS_ENUM(unsigned, HideResult) {
         [self endGuard];
         [cover beginTransition];
         [cover cancelMenu];
-        activity=now();
+        [input resetIdle];
         CGFloat target=statusMenu.revealLevel;
         [cover animateTo:(EyePair){target,target} completion:^{
             if (self->flow.revision!=revision) return;
-            self->activity=now();
+            [self->input resetIdle];
             [self->statusMenu finishReveal];
             [self->cover revealDesktop:^{
                 if (self->flow.revision!=revision || ![self advance:RevealFinished]) return;
@@ -247,7 +246,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     if (![self advance:event]) return;
     if (!flow.requiresAuth) { [self restore]; return; }
     [self showCover];
-    [poller invalidate];
+    [input stop];
     // Allow the WindowServer to present the opaque windows before gamma returns.
     DisplayHelperConnection *session=helper;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,80*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
@@ -276,97 +275,30 @@ typedef NS_ENUM(unsigned, HideResult) {
     });
 #endif
 }
-- (InputSource)sourceWithin:(double)window { return recentInputSource(window); }
-- (void)checkInputSince:(double)start {
-    if (flow.pauses || cover || (helper ? !helper.controlling : !awakeSession.idleMinutes)) return;
-    DisplayHelperConnection *session=helper;
-    uint64_t generation=sample.generation;
-    double observed=now();
-    BOOL protectedWake=session && flow.requiresAuth;
-    // Limit protected wake attribution to this sample plus 10 ms of slack.
-    // Using the full 650 ms every time lets an earlier agent action mask a click.
-    if (protectedWake && [self sourceWithin:MIN(.65,observed-start+.01)]==InputDevice) {
-        // Invalidate any delayed reply before it can clear a newer check.
-        cancelInputCheck(&sample);
-        lastWake=observed;
+- (InputMode)inputMode {
+    if (flow.pauses || cover) return InputStopped;
+    if (!helper) return awakeSession.idleMinutes?InputIdle:InputStopped;
+    if (!helper.controlling) return InputStopped;
+    if (blocker) return InputBlocked;
+    return flow.requiresAuth?InputProtected:InputHidden;
+}
+- (NSTimeInterval)idleDelay { return awakeSession.idleMinutes*60; }
+- (NSTimeInterval)awakeRemaining { return awakeSession.remaining; }
+- (BOOL)inputPollAt:(NSTimeInterval)time {
+    if (helper && ![helper heartbeatAt:time]) { [self requestWake]; return NO; }
+    if (blocker && !blocker.active) {
+        blockingWarning=YES;
         [self requestWake];
-        return;
+        return NO;
     }
-    // powerd can report the source after the HID count changes. Share the
-    // first deadline across a burst, but let fresh device evidence win above.
-    if (sample.checking) return;
-    sample.checking=YES;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        if (generation!=self->sample.generation) return;
-        self->sample.checking=NO;
-        if (self->flow.pauses || self->helper!=session || self->cover) return;
-        double window=protectedWake?MIN(.65,now()-start+.01):.65;
-        if ([self sourceWithin:window]!=InputScripted) {
-            if (session) {
-                self->lastWake=now();
-                [self requestWake];
-                return;
-            }
-            self->activity=observed;
-        }
-        // Continuous synthetic input must not starve the inactivity deadline.
-        if (!session) [self evaluateIdle];
-    });
+    return YES;
 }
-- (void)evaluateIdle {
-    if (flow.pauses || helper || cover) return;
-    if (awakeSession.idleMinutes && now()-activity>=awakeSession.idleMinutes*60) {
-        [self dark:0];
-        return;
-    }
-    [statusMenu updateIcon];
-    if (poller && poller.timeInterval!=[self pollInterval]) [self schedule];
-}
-- (void)tick {
-    if (flow.pauses || cover) return;
-    double time=now();
-    if (helper && ![helper heartbeatAt:time]) {
-        [self requestWake];
-        return;
-    }
-    // The tap owns input while blocking. Keep the helper heartbeat and
-    // health check, but never let aggregate activity trigger a second wake.
-    if (blocker) {
-        if (![blocker active]) {
-            blockingWarning=YES;
-            [self requestWake];
-        }
-        return;
-    }
-    // Keep sampling protected hides so physical input can interrupt a
-    // pending automation check. Idle detection can wait for its reply.
-    if (sample.checking && !(helper && flow.requiresAuth)) return;
-    double start=sample.sampledAt;
-    if (sampleInput(&sample,time,helper?ignoreUntil:0)) [self checkInputSince:start];
-    else if (!helper) [self evaluateIdle];
-}
-- (double)pollInterval {
-    // At 50 ms, idle wakeups more than doubled in the hidden-screen benchmark.
-    if (helper) return .12;
-    double remaining=MIN(awakeSession.idleMinutes*60-(now()-activity),awakeSession.remaining);
-    // Stay within the 650 ms attribution window, including the 100 ms delay.
-    return remaining<=2?.125:remaining<=61?.25:.45;
-}
+- (void)idleExpired { [self dark:0]; }
+- (void)idleProgress { [statusMenu updateIcon]; }
 - (void)schedule {
-    // Timer setting changes must not drop in-flight wake checks.
-    if (helper.controlling && !cover && poller.valid && !flow.pauses) return;
-    cancelInputCheck(&sample);
+    [input schedule];
     [statusMenu rescheduleIcon];
-    [poller invalidate];
-    poller=nil;
-    if (flow.pauses || cover || (!helper && !awakeSession.idleMinutes)) return;
-    if (!blocker) beginInputSample(&sample,now(),helper!=nil);
-    poller=[NSTimer timerWithTimeInterval:[self pollInterval] target:self
-        selector:@selector(poll:) userInfo:nil repeats:YES];
-    poller.tolerance=helper?.01:.025;
-    [NSRunLoop.mainRunLoop addTimer:poller forMode:NSRunLoopCommonModes];
 }
-- (void)poll:(NSTimer *)timer { [self tick]; }
 - (BOOL)canPrepareAttachment {
     NSArray<NSScreen *> *screens=NSScreen.screens;
     NSNumber *d=screens.firstObject.deviceDescription[@"NSScreenNumber"];
@@ -392,7 +324,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     if (now()-lastDisplayChange<.10) { [self verifyBlack]; return; }
     if (reconnect.hasWakeCandidates) {
         displayLog("display attachment waking auth=%d",flow.requiresAuth);
-        lastWake=activity=now();
+        [input noteWake];
         // Keep the temporary windows until the authentication cover is up.
         [self wakeWithEvent:fast?WakeAttachment:WakeInput];
     } else { [self advance:PanelSettled]; [self discardPreparedCover]; [reconnect clear]; }
@@ -506,7 +438,7 @@ typedef NS_ENUM(unsigned, HideResult) {
         displayLog("attachment handing off to authentication cover");
     }
     [reconnect clear]; reconnect=nil;
-    activity=now();
+    [input resetIdle];
     if (failed) [awakeSession suspendAutomaticHide];
     recoveryAttempts=0;
     if (!flow.pauses && cover) [authentication deliverDeferredResult];
@@ -526,7 +458,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     BOOL awaitingAccess=settings.awaitingAccess;
     blockingWarning=!awaitingAccess && ![self prepareInputBlocking];
     if (awaitingAccess || blockingWarning) {
-        activity=now(); // Avoid retrying an idle hide on every poll.
+        [input resetIdle]; // Avoid retrying an idle hide on every poll.
         [self refresh];
         return awaitingAccess?HideAwaitingAccess:HideBlockingFailed;
     }
@@ -543,8 +475,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     }
     helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     BOOL animate=!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
-    [poller invalidate]; // Replace any visible idle timer with the hidden timer.
-    ignoreUntil=now()+inputSettleTime;
+    [input beginHide];
     BOOL launched=[helper launchForSeconds:duration animate:animate protect:flow.requiresAuth];
     if (!launched) {
         [self stopBlocking];
@@ -560,14 +491,14 @@ typedef NS_ENUM(unsigned, HideResult) {
 }
 - (void)toggle:(id)sender {
     if (cover) [self prompt];
-    else if (helper) { if (sender || now()>=ignoreUntil) [self requestWake]; }
-    else if (sender || now()-lastWake>1) {
+    else if (helper) { if (sender || !input.settling) [self requestWake]; }
+    else if (sender || !input.recentlyWoke) {
         if ([self dark:0]==HideBlockingFailed) { NSBeep(); [self showSettings:nil]; }
     }
 }
 - (void)selectDelay:(NSInteger)delay {
     if (flow.pauses || ![awakeSession selectDelay:delay]) return;
-    activity=now();
+    [input resetIdle];
     [self schedule];
     [self refresh];
 }
@@ -593,7 +524,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     flow.temporaryAwake=NO;
     [self syncPower];
     if (previous!=awakeSession.idleMinutes) {
-        if (awakeSession.idleMinutes) activity=now();
+        if (awakeSession.idleMinutes) [input resetIdle];
         [self schedule];
     }
     [statusMenu sessionChanged];
@@ -603,7 +534,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     return (StatusMenuState){
         .paused=flow.pauses!=0, .covered=helper || cover, .requiresAuth=flow.requiresAuth,
         .temporaryAwake=flow.temporaryAwake, .powerEnabled=power.enabled,
-        .idleRemaining=awakeSession.idleMinutes?awakeSession.idleMinutes*60-(now()-activity):INFINITY
+        .idleRemaining=input.idleRemaining
     };
 }
 - (StatusMenuWarning)statusMenuWarning {
@@ -637,8 +568,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self endGuard];
     if (flow.requiresAuth && helper.controlling) [helper endProtection];
     [self advance:SystemHandoff];
-    pausedIdle=0;
-    activity=now();
+    [input resetIdle];
     [self restore];
     [self removeCover];
     [self refresh];
@@ -653,10 +583,9 @@ typedef NS_ENUM(unsigned, HideResult) {
     os_log_info(occulterLog(),"Pause reasons %{public}lu",(unsigned long)flow.pauses);
     if (flow.pauses) {
         [awakeSession pause];
-        pausedIdle=awakeSession.idleMinutes?MAX(0,now()-activity):0;
         [authentication pause];
         [statusMenu pause];
-        [poller invalidate]; poller=nil;
+        [input pause];
         [cover cancelMenu];
         power.enabled=NO;
         if (helper && flow.requiresAuth) [self showCover];
@@ -664,7 +593,7 @@ typedef NS_ENUM(unsigned, HideResult) {
         [cover pauseClock];
         return;
     }
-    activity=now()-pausedIdle;
+    [input resume];
     [awakeSession resume];
     [self syncPower];
     if (cover) {
@@ -716,7 +645,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 }
 #import "Automation/CommandServer.h"
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
-    activity=now();
+    [input resetIdle];
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
     power=[KeepAwake new];
     item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
@@ -739,7 +668,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self refresh];
     fprintf(stderr,"Native authentication available %d\n",AuthenticationCoordinator.available);
     fprintf(stderr,"Shortcut %s, activity wake always on\n",(shortcut.unavailable?@"Unavailable":shortcut.title).UTF8String);
-    fprintf(stderr,"Aggregate counters available %d\n",inputCount()>0);
+    fprintf(stderr,"Aggregate counters available %d\n",InputMonitor.countersAvailable);
     __weak AppDelegate *owner=self;
     displaySource=observeDisplayEvents(dispatch_get_main_queue(),^(NSSet *added){
         [owner displayConfigurationChanged];

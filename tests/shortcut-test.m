@@ -63,23 +63,31 @@ static NSEvent *space(NSEventModifierFlags mods) {
         isARepeat:NO keyCode:kVK_Space];
 }
 #define CGEventSourceCounterForEventType(source,type) counts[type]
+#import "input-fixture.h"
 #define main occulterMain
 #include "Occulter.m"
 #undef main
+
+@interface ShortcutMonitor : InputMonitor
+@end
+@implementation ShortcutMonitor
+- (InputSource)sourceWithin:(double)window { return InputDevice; }
+@end
 
 @interface TestAppDelegate:AppDelegate
 @end
 @implementation TestAppDelegate {
     int wakes;
 }
-- (InputSource)sourceWithin:(double)window { return InputDevice; }
+
 - (void)requestWake { wakes++; }
 - (HideResult)dark:(int)duration {
     flow=(SessionState){.phase=HidingScreen,.requiresAuth=YES};
     helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
+    input=[[ShortcutMonitor alloc] initWithDelegate:self];
     [self schedule];
-    [poller invalidate];
-    ignoreUntil=now()+inputSettleTime;
+    [input disableTimer];
+    [input setIgnoreUntil:now()+inputSettleTime];
     return HideStarted;
 }
 - (void)run {
@@ -131,12 +139,12 @@ static NSEvent *space(NSEventModifierFlags mods) {
     assert(helper && ![shortcut clear]);
     counts[kCGEventFlagsChanged]++;
     counts[kCGEventKeyDown]++;
-    [self tick];
+    [input tick];
     [self toggle:nil];
-    assert(!wakes && !sample.checking);
-    ignoreUntil=0;
+    assert(!wakes && !input.checking);
+    [input setIgnoreUntil:0];
     counts[kCGEventKeyDown]++;
-    [self tick];
+    [input tick];
     assert(wakes==1 && registrations==1);
     [self toggle:nil];
     assert(wakes==2);
@@ -148,19 +156,19 @@ static NSEvent *space(NSEventModifierFlags mods) {
 - (void)checkHeldRelease:(CGEventType)extra {
     flags=kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskCommand;
     [self toggle:nil];
-    ignoreUntil=0;
+    [input setIgnoreUntil:0];
     flags=kCGEventFlagMaskControl;
     counts[kCGEventFlagsChanged]+=2;
-    [self tick];
+    [input tick];
     assert(!wakes);
     flags=0;
     counts[kCGEventFlagsChanged]++;
     if (extra) counts[extra]+=extra==kCGEventFlagsChanged?2:1;
-    [self tick];
+    [input tick];
     assert(wakes==(extra?1:0));
     if (!extra) {
         counts[kCGEventFlagsChanged]+=2; // Shift pressed and released between polls.
-        [self tick];
+        [input tick];
         assert(wakes==1);
     }
 }
@@ -169,13 +177,13 @@ static NSEvent *space(NSEventModifierFlags mods) {
     counts[kCGEventFlagsChanged]++;
     counts[kCGEventKeyDown]++;
     if (type) counts[type]++;
-    [self tick];
-    assert(!wakes && !sample.checking);
-    ignoreUntil=0;
-    [self tick];
+    [input tick];
+    assert(!wakes && !input.checking);
+    [input setIgnoreUntil:0];
+    [input tick];
     assert(!wakes);
     counts[kCGEventFlagsChanged]++;
-    [self tick];
+    [input tick];
     assert(wakes==1);
 }
 @end

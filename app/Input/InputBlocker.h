@@ -2,7 +2,7 @@
 #import "PreferenceKeys.h"
 #import "Input/AccessibilityPermission.h"
 
-static const NSTimeInterval inputSettleTime=.65;
+#import "Input/InputMonitor.h"
 
 // Event provenance is a compatibility heuristic, not a trust boundary.
 // Don't inspect key codes, characters, coordinates or event payloads.

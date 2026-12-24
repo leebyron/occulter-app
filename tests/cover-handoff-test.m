@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
+#import "input-fixture.h"
 #define main appmain
 #import "Occulter.m"
 #undef main
@@ -37,8 +38,8 @@ static int phase;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.08]];
     assert(!cover.blanking && (flow.phase==Reblanking) && helper.watchdog.valid);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.8]];
-    assert(!cover && flow.phase==ScreenHidden && !helper.watchdog && sample.baseline && poller.valid);
-    [poller invalidate];
+    assert(!cover && flow.phase==ScreenHidden && !helper.watchdog && input.hasBaseline && input.polling);
+    [input disableTimer];
     [self handoffToSystem];
     [child waitUntilExit];assert(child.terminationStatus==0);
 }

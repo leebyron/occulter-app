@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
+#import "input-fixture.h"
 #define main appmain
 #import "Occulter.m"
 #undef main
@@ -11,9 +12,9 @@
 @implementation TimerSample {
     unsigned ticks;
 }
-- (void)tick {
+- (BOOL)inputPollAt:(NSTimeInterval)time {
     ticks++;
-    [super tick];
+    return [super inputPollAt:time];
 }
 - (void)sample:(const char *)label seconds:(double)seconds low:(unsigned)low high:(unsigned)high {
     ticks=0;
@@ -26,10 +27,10 @@
     [self sample:"Awake (no idle timer)" seconds:1 low:0 high:0];
     [awakeSession select:-1];
     assert([awakeSession selectDelay:5]);
-    activity=now();
+    input.activity=now();
     [self sample:"Awake (idle timer enabled)" seconds:2 low:3 high:5];
     // Match dark: when switching from visible idle polling to a live connection.
-    [poller invalidate];
+    [input disableTimer];
     flow.phase=ScreenHidden;
     helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     [self sample:"Hidden" seconds:2 low:14 high:18];

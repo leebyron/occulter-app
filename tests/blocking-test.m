@@ -9,6 +9,7 @@ static BOOL trusted;
 static int counterReads;
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) (++counterReads)
+#import "input-fixture.h"
 #define main appmain
 #import "Occulter.m"
 #undef main
@@ -72,14 +73,14 @@ static int counterReads;
     flow=(SessionState){.phase=Reblanking,.requiresAuth=YES};
     helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     [self finishBlackoutHandoff];
-    assert(flow.phase==ScreenHidden && poller.valid);
-    [self tick];
-    assert(!counterReads && !wakes && !sample.checking);
+    assert(flow.phase==ScreenHidden && input.polling);
+    [input tick];
+    assert(!counterReads && !wakes && !input.checking);
     fake.enabled=NO;
     blockingWarning=NO;
-    [self tick];
+    [input tick];
     assert(wakes==1 && blockingWarning);
-    [poller invalidate];
+    [input disableTimer];
     helper=nil;
     [self restore];
     assert(!blocker && fake.stopped);

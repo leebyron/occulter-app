@@ -1,3 +1,4 @@
+#import "input-fixture.h"
 #define main appmain
 #include "Occulter.m"
 #undef main
@@ -115,9 +116,9 @@
     assert(awakeSession.idleMinutes==30 && automatic.state && [automatic.submenu itemWithTag:30].state);
     chooseMenuItem([keepAwake.submenu itemWithTag:0]);
     assert(!awakeSession.idleMinutes && !automatic.enabled);
-    activity=0;
+    input.activity=0;
     [awakeSession load];
-    assert(awakeSession.choice==-1 && awakeSession.idleMinutes==30 && now()-activity<1);
+    assert(awakeSession.choice==-1 && awakeSession.idleMinutes==30 && now()-input.activity<1);
     chooseMenuItem([keepAwake.submenu itemWithTag:5]);
     assert(!awakeSession.idleMinutes && automatic.enabled);
     chooseMenuItem([automatic.submenu itemWithTag:0]);
@@ -183,15 +184,15 @@
     [prefs setInteger:10 forKey:@"LastAwakeMinutes"];
     [statusMenu toggleParent:keepAwake];
     assert(awakeSession.choice==10);
-    activity=now()-12;
+    input.activity=now()-12;
     [self setPause:PauseLock active:YES];
     assert(!awakeSession.timer && !power.enabled && (flow.pauses!=0));
     [self setPause:PauseSleep active:YES];
     [self setPause:PauseDisplays active:YES];
     [self setPause:PauseSaver active:YES];
     [self setPause:PauseSession active:YES];
-    activity=0;
-    [self tick];
+    input.activity=0;
+    [input tick];
     [self setPause:PauseSleep active:NO];
     [self setPause:PauseLock active:NO];
     [self setPause:PauseDisplays active:NO];
@@ -199,7 +200,7 @@
     assert((flow.pauses!=0) && !power.enabled && !awakeSession.timer);
     [self setPause:PauseSaver active:NO];
     assert(!(flow.pauses!=0) && power.enabled && awakeSession.timer.valid && awakeSession.deadline.timeIntervalSinceNow>599);
-    assert(fabs(now()-activity-12)<.2);
+    assert(fabs(now()-input.activity-12)<.2);
     assert(countdownTilt(closeDuration)==0 && countdownTilt(closeDuration/2)>.06);
     // Custom automation durations and menu selections share one session.
     assert((![self handleCommand:@[@"awake",@"45m"]][@"error"]));
