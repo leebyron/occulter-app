@@ -59,6 +59,6 @@ test("the demo starts with Hide Screen available and both submenus in app order"
     ["60", "1h"], ["360", "6h"], ["until", "Until"], ["0", "Off"],
   ]);
   assert.deepEqual(options("delay"), [
-    ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"], ["0", "Off"],
+    ["away", "Walking Away"], ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"], ["0", "Off"],
   ]);
 });

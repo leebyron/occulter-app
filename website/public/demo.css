@@ -63,7 +63,11 @@
 @media(max-width:431px) {.bar .battery {display:none}}
 @media(max-width:368px) {.bar .search {display:none}}
 @media(max-width:332px) {.bar .wifi {display:none}}
-.status[aria-expanded=true],.status:enabled:hover {background:#ffffff26}
+.demo .status:focus-visible,.panel button:focus-visible {outline:none}
+.status[aria-expanded=true],.status:enabled:focus-visible {background:#ffffff26}
+@media (hover:hover) {
+  .status:enabled:hover {background:#ffffff26}
+}
 .panel {
   position:absolute;
   top:31px;
@@ -79,11 +83,12 @@
   box-shadow:0 0 0 1px #2c152b33,0 6px 24px #2f0a3144,inset 0 1px #fff9;
 }
 .panel.submenu {
-  width:159px;
-  left:min(calc(var(--menu-left) + 219px), 100% - 166px);
+  width:max-content;
+  max-width:159px;
+  left:calc(var(--menu-left) + 219px);
 }
 .screen.opens-left {--menu-left:min(var(--anchor), 100% - 231px)}
-.opens-left .submenu {left:calc(var(--menu-left) - 154px)}
+.opens-left .submenu {left:calc(var(--menu-left) + 5px);transform:translateX(-100%)}
 /* Keep both menus inside the cropped desktop on phones. */
 @media(max-width:423px) {
   .panel {zoom:.9;top:35px}
@@ -112,15 +117,21 @@
 .panel:has([aria-pressed=true]) button {padding-left:25px}
 .panel:has([aria-pressed=true]) hr {margin-left:25px}
 .panel span {color:rgb(0 0 0 / 28%)}
-.submenu button {padding-right:10px}
+.submenu button {padding-right:11px;gap:12px}
 .panel .after:disabled,.submenu button:disabled {color:rgb(0 0 0 / 28%)}
 
+/* Keep the full end of the row tappable around the narrow arrow. */
 .panel .chevron {
+  padding:7px 15px 7px 7px;
+  margin:0 -13px 0 -7px;
+  color:inherit;
+}
+.panel .chevron::before {
+  content:"";
+  display:block;
   width:6px;
   height:10px;
-  margin-right:2px;
   background:currentColor;
-  color:inherit;
   clip-path:polygon(5% 15%, 5% 6%, 14% 1%, 24% 1%, 94% 44%, 98% 50%, 94% 56%, 24% 99%, 14% 99%, 5% 94%, 5% 85%, 63% 50%);
 }
 .panel [aria-pressed=true]::before {
@@ -132,8 +143,12 @@
   background:currentColor;
   clip-path:polygon(3% 61%, 2% 51%, 10% 46%, 17% 49%, 39% 74%, 83% 7%, 90% 3%, 98% 8%, 98% 17%, 48% 94%, 40% 98%, 34% 96%);
 }
-.panel button:enabled:is(:hover,:focus-visible,.over) {background:#0064e1;color:white}
-.panel button:enabled:is(:hover,:focus-visible,.over) span {color:inherit}
+.panel button:enabled:is(:focus-visible,.over) {background:#0064e1;color:white}
+.panel button:enabled:is(:focus-visible,.over) span {color:inherit}
+@media (hover:hover) {
+  .panel button:enabled:hover {background:#0064e1;color:white}
+  .panel button:enabled:hover span {color:inherit}
+}
 .screen[data-stage="dark"] .bar,.screen[data-stage="auth"] .bar svg {opacity:0}
 .demo .auth {
   position:absolute;
