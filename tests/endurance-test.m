@@ -33,11 +33,11 @@ static int machPorts(void) {
 static void exerciseRecovery(int cycles) {
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
         [NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
-    loadControls();
+    loadBrightnessControls();
     readLevel=getBrightness; writeLevel=setBrightness; adjustable=adjustablePanel;
     connected[2]=0;
     for (int i=0;i<cycles;i++) @autoreleasepool {
-        int lock=acquire(temp);
+        int lock=acquireFileLock(temp);
         assert(lock>=0);
         NSMutableDictionary *screens=[NSMutableDictionary dictionary];
         assert(syncDisplays(screens,NO)==0 && gammaMax[1]==0 && levels[1]==0);
@@ -45,9 +45,9 @@ static void exerciseRecovery(int cycles) {
         assert(syncDisplays(screens,NO)==0 && !screens.count);
         connected[1]=1;
         assert(syncDisplays(screens,NO)==0 && screens.count==1);
-        if (i%2==0) assert(restoreConnected());
+        if (i%2==0) assert(restoreConnectedDisplays());
         close(lock);
-        if (i%2) assert(recover());  // Owner exited before restoration.
+        if (i%2) assert(recoverDisplays());  // Owner exited before restoration.
         assert(levels[1]==.65f && gammaMax[1]==1);
     }
     NSArray *files=[NSFileManager.defaultManager contentsOfDirectoryAtPath:temp.URLByDeletingLastPathComponent.path error:nil];

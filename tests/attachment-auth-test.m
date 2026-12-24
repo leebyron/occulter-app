@@ -1,3 +1,4 @@
+#import "Display/ReconnectCover.m"
 #define main oldtest
 #import "Occulter.m"
 #undef main
@@ -14,7 +15,7 @@
 @end
 @implementation TestCover
 - (void)layout {}
-- (void)hide { [self.motion invalidate]; }
+- (void)hide { [self discard]; }
 @end
 @interface WatchingHelper : DisplayHelperConnection
 @end

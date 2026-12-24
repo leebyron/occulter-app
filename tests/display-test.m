@@ -4,7 +4,7 @@
 #include <assert.h>
 static int step,writes[4],broken;
 static float endpoint[4];
-static NSString *identity(CGDirectDisplayID d) {return [@(d) stringValue];}
+static NSString *displayIdentity(CGDirectDisplayID d) {return [@(d) stringValue];}
 static CGError fakeList(uint32_t max,CGDirectDisplayID *ids,uint32_t *n) {
     ids[0]=step?2:1; ids[1]=step?1:2; ids[2]=3;
     *n=step==0?2:3;

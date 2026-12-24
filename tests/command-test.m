@@ -2,6 +2,7 @@
 #import "Occulter.m"
 #undef main
 #import "Automation/Commands.h"
+#import "Settings/CLIInstall.h"
 #import "awake-fixture.h"
 #include <assert.h>
 @interface FakePower:NSObject

@@ -28,7 +28,7 @@ static NSURL *temp;
 #define CGDisplayRestoreColorSyncSettings() abort()
 #define CGDisplayCreateUUIDFromDisplayID(d) CFUUIDCreateFromUUIDBytes(NULL,((CFUUIDBytes){.byte15=(uint8_t)d}))
 #define OCCULTER_TEST_RECORD_URL temp
-#import "Display/Recovery.h"
+#import "Display/Recovery.m"
 #import "Authentication/CurtainActions.h"
 #import "Display/CrashGuard.h"
 #import "Display/Blackout.h"

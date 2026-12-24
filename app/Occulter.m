@@ -6,6 +6,7 @@
 #import "Session/KeepAwake.h"
 #import "Artwork/AlertEyes.h"
 #import "Input/InputMonitor.h"
+#import "Input/InputBlocker.h"
 #import "Input/ShortcutRegistration.h"
 #import "Settings/Settings.h"
 #import "Automation/CommandServer.h"
@@ -30,7 +31,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 #import "Display/DisplayEvents.h"
 #import "Display/ReconnectCover.h"
 #import "Display/Blackout.h"
-#import "Authentication/EmergencyCurtain.h"
 
 #import "Session/SystemSessionMonitor.h"
 
@@ -596,7 +596,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         fprintf(stderr,"Resumed %ld min idle delay\n",(long)awakeSession.idleMinutes);
     }
 #ifndef MOCK_DISPLAY
-    recovery=[[DisplayRecovery alloc] initWithDelegate:self restore:^BOOL{ return recover(); }];
+    recovery=[[DisplayRecovery alloc] initWithDelegate:self restore:^BOOL{ return recoverDisplays(); }];
     [recovery retry];
 #endif
     [self refresh];
@@ -664,13 +664,12 @@ NSString *OcculterPerform(NSArray<NSString *> *args) {
 
 int main(int argc,char **argv) {
     @autoreleasepool {
-        prepareRecoveryCurtain=prepareEmergency;
         BOOL guard=argc==4 && !strcmp(argv[3],"--guard");
         if ((argc==3 || guard) && (!strcmp(argv[1],"--blackout") || !strcmp(argv[1],"--blackout-fade")))
             return runDisplayHelper(MAX(0,atoi(argv[2])),!strcmp(argv[1],"--blackout-fade"),guard);
 #ifndef MOCK_DISPLAY
         // The kernel releases this lock on exit, including a crash.
-        int instance=acquire([recordURL().URLByDeletingLastPathComponent URLByAppendingPathComponent:@"app"]);
+        int instance=acquireFileLock([recoveryRecordURL().URLByDeletingLastPathComponent URLByAppendingPathComponent:@"app"]);
         if (instance<0 && errno==EWOULDBLOCK) {
             os_log_info(occulterLog(),"Existing menu app already owns the session");
             return 0;

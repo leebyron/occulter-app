@@ -42,7 +42,7 @@ static NSURL *temp;
 #define CGDisplayRestoreColorSyncSettings() abort()
 #define CGDisplayCreateUUIDFromDisplayID(d) CFUUIDCreateFromUUIDBytes(NULL,((CFUUIDBytes){.byte15=(uint8_t)d}))
 #define OCCULTER_TEST_RECORD_URL temp
-#import "Display/Recovery.h"
+#import "Display/Recovery.m"
 #import "Authentication/CurtainActions.h"
 #import "Display/CrashGuard.h"
 static BOOL confirmed,masked,unavailable;
@@ -60,7 +60,7 @@ static void fakeRelease(CGDisplayFadeReservationToken t){ assert(t==123 && confi
 #import "Display/Blackout.h"
 int main(){@autoreleasepool{
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
-    loadControls();readLevel=getBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
+    loadBrightnessControls();readLevel=getBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
     int orig=dup(0),out=dup(1);
     for(int i=0;i<8;i++) {
         int f[2],r[2]; assert(!pipe(f)&&!pipe(r));

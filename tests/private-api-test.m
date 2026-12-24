@@ -22,7 +22,10 @@ static void prepare(void){ prepared++; }
 #define dlsym(handle,name) lookup(name)
 #define CGSessionCopyCurrentDictionary() CFBridgingRetain(@{})
 #import "panel-fixture.h"
-#import "Authentication/MenuClock.h"
+#import "Authentication/CurtainActions.m"
+#define prepareEmergency prepare
+#import "Display/CrashGuard.m"
+#import "Authentication/MenuClock.m"
 #import "Menu/AwakeUntil.h"
 NSDatePicker *makeUntilField(Class type);
 @interface UntilTimePicker (Fixture)
@@ -58,32 +61,32 @@ static void checkDisplay(void) {
     BOOL unavailable=!strncmp(missing,"DisplayServices",15);
     readError=!strcmp(missing,"read-error");
     writeError=!strcmp(missing,"write-error");
-    assert(loadControls()==!unavailable && lookups==3);
-    int lock=acquire(temp); assert(lock>=0);
+    assert(loadBrightnessControls()==!unavailable && lookups==3);
+    int lock=acquireFileLock(temp); assert(lock>=0);
     NSMutableDictionary *screens=[NSMutableDictionary dictionary];
     assert(!syncDisplays(screens,YES));
     fadePanels(screens,NO);
     assert(!gammaMax[1] && levels[1]==.65f);
     assert(writes==(writeError?1:0));
     close(lock);
-    assert(recover() && gammaMax[1]==1 && levels[1]==.65f);
+    assert(recoverDisplays() && gammaMax[1]==1 && levels[1]==.65f);
     // A reconnected display can have a snapshot from an earlier process.
-    lock=acquire(temp); assert(lock>=0);
-    NSURL *url=screenRecord(identity(1));
+    lock=acquireFileLock(temp); assert(lock>=0);
+    NSURL *url=screenRecord(displayIdentity(1));
     float table[]={0,1,0,1,0,1};
-    assert(saveState(url,1,table,2,2,.65f));
+    assert(saveDisplayState(url,1,table,2,2,.65f));
     levels[1]=0; writes=0;
     [screens removeAllObjects];
     assert(!syncDisplays(screens,NO) && !gammaMax[1]);
     clampForLock(screens);
     fadePanels(screens,YES);
     close(lock);
-    assert(!recover() && gammaMax[1]==1 && levels[1]==(readError?.65f:0));
+    assert(!recoverDisplays() && gammaMax[1]==1 && levels[1]==(readError?.65f:0));
     if (unavailable) assert(!writes);
     assert([[NSDictionary dictionaryWithContentsOfURL:url error:nil][@"level"] floatValue]==.65f);
     readError=writeError=NO;
     readLevel=readPanel; writeLevel=writePanel; adjustable=adjustablePanel;
-    assert(recover() && levels[1]==.65f && ![NSFileManager.defaultManager fileExistsAtPath:url.path]);
+    assert(recoverDisplays() && levels[1]==.65f && ![NSFileManager.defaultManager fileExistsAtPath:url.path]);
     [NSFileManager.defaultManager removeItemAtURL:temp.URLByDeletingLastPathComponent error:nil];
 }
 @interface NoFirstSegmentCell : NSDatePickerCell
@@ -98,7 +101,6 @@ int main(int argc,char **argv){ @autoreleasepool {
     assert(argc==2); missing=argv[1];
     if (!strcmp(missing,"SACLockScreenImmediate")) {
         assert(requestSystemAction(CurtainLock)==unimpErr);
-        prepareRecoveryCurtain=prepare;
         lockAfterCrash();
         assert(lookups==1 && prepared==1);
     } else if (!strcmp(missing,"picker")) {

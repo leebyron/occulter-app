@@ -12,13 +12,13 @@ static int lateBrightness(CGDirectDisplayID d,float *x){
 }
 int main(){@autoreleasepool{
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
-    loadControls();readLevel=lateBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
+    loadBrightnessControls();readLevel=lateBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
     connected[2]=0;
-    int lock=acquire(temp);assert(lock>=0);close(lock);
+    int lock=acquireFileLock(temp);assert(lock>=0);close(lock);
     for(phase=0;phase<5;phase++){
         resetCount=0;
         float rgb[768]={0};rgb[255]=rgb[511]=rgb[767]=1;
-        assert(saveState(screenRecord(identity(1)),1,rgb,256,256,.65));
+        assert(saveDisplayState(screenRecord(displayIdentity(1)),1,rgb,256,256,.65));
         levels[1]=gammaMax[1]=0;
         int f[2],r[2]; assert(!pipe(f)&&!pipe(r));
         dup2(f[0],0);dup2(r[1],1);close(f[0]);close(r[1]);

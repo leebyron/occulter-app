@@ -5,9 +5,9 @@ static NSString *testLink;
 #define cliTargetPath() @"/bin/echo"
 #import <ApplicationServices/ApplicationServices.h>
 #define AXIsProcessTrusted() true
-#define main appmain
-#import "Occulter.m"
-#undef main
+#import "Input/AccessibilityPermission.m"
+#import "Input/InputBlocker.h"
+#import "Settings/Settings.m"
 
 #import "shortcut-fixture.h"
 

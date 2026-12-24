@@ -9,6 +9,8 @@ static BOOL trusted;
 static int counterReads;
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) (++counterReads)
+#import "Input/AccessibilityPermission.m"
+#import "Input/InputBlocker.m"
 #import "input-fixture.h"
 #define main appmain
 #import "Occulter.m"

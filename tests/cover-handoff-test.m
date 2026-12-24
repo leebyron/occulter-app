@@ -2,6 +2,7 @@
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
 #import "input-fixture.h"
+#import "Authentication/PrivacyCover.m"
 #define main appmain
 #import "Occulter.m"
 #undef main

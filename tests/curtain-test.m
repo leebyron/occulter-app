@@ -1,3 +1,4 @@
+#import "Authentication/PrivacyCover.m"
 #define main appmain
 #include "Occulter.m"
 #undef main

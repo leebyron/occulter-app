@@ -1,5 +1,6 @@
 #ifndef MOCK_DISPLAY
 #import "Display/DisplayEvents.h"
+#import "Authentication/EmergencyCurtain.h"
 static const char *scanReason;
 static BOOL correctedPanel,checkingAttachment;
 #endif
@@ -40,10 +41,10 @@ static void fadePanelsWatching(NSDictionary<NSString *,DarkDisplay *> *screens,B
     NSMutableArray *active=[NSMutableArray array];
     for (NSString *uid in screens) {
         DarkDisplay *screen=screens[uid];
-        if (!screen->fadeReady || ![identity(screen->display) isEqual:uid]) continue;
+        if (!screen->fadeReady || ![displayIdentity(screen->display) isEqual:uid]) continue;
         [active addObject:screen];
 #ifndef MOCK_DISPLAY
-        if (opening && isfinite(screen->originalLevel) && loadControls()) writeLevel(screen->display,screen->originalLevel);
+        if (opening && isfinite(screen->originalLevel) && loadBrightnessControls()) writeBrightness(screen->display,screen->originalLevel);
 #endif
     }
     if (!active.count) return;
@@ -58,8 +59,8 @@ static void fadePanelsWatching(NSDictionary<NSString *,DarkDisplay *> *screens,B
     }
 #ifndef MOCK_DISPLAY
     if (!opening) for (DarkDisplay *screen in active)
-        if (isfinite(screen->originalLevel) && loadControls()) {
-            int result=writeLevel(screen->display,0);
+        if (isfinite(screen->originalLevel) && loadBrightnessControls()) {
+            int result=writeBrightness(screen->display,0);
             displayLog("fade backlight zero id=%u result=%d",screen->display,result);
         }
 #endif
@@ -91,7 +92,7 @@ static int darkenOne(DarkDisplay *screen,BOOL initial,BOOL deferBlack) {
 #ifndef MOCK_DISPLAY
         correctedPanel=YES;
         displayLog("nonblack id=%u source=%s saving calibration",d,scanReason?:"direct");
-        if (!saveState(screen->record,d,rgb,n,count,screen->originalLevel)) return 7;
+        if (!saveDisplayState(screen->record,d,rgb,n,count,screen->originalLevel)) return 7;
 #endif
         if (!initial) memcpy(screen->storage,rgb,3*n*sizeof(float));
         screen->count=count;
@@ -117,13 +118,13 @@ static int darkenOne(DarkDisplay *screen,BOOL initial,BOOL deferBlack) {
     // DisplayServices can block during link training. The temporary cover
     // stays up while we check the corrected transfer table independently.
     if (checkingAttachment && screen->fastUntil>now()) return 0;
-    if (isfinite(screen->originalLevel) && loadControls()) {
+    if (isfinite(screen->originalLevel) && loadBrightnessControls()) {
         float actual;
         BOOL readable=!initial && readBrightness(d,&actual);
         screen->brightnessVerified=readable && actual<=.001f;
         if (initial || (readable && actual>.001f)) {
             correctedPanel=YES;
-            int result=writeLevel(d,0);
+            int result=writeBrightness(d,0);
             if (screen->reconnectDeadline && !result) screen->sentBacklightZero=YES;
             displayLog("backlight zero id=%u result=%d",d,result);
         } else if (screen->reconnectDeadline && readable && screen->sentBacklightZero) {
@@ -153,7 +154,7 @@ static int syncDisplays(NSMutableDictionary<NSString *,DarkDisplay *> *screens,B
     NSMutableSet *present=[NSMutableSet set];
     for (uint32_t i=0;i<count;i++) {
         CGDirectDisplayID d=ids[i];
-        NSString *uid=identity(d);
+        NSString *uid=displayIdentity(d);
         if (!uid || [present containsObject:uid]) return 6;
         [present addObject:uid];
         DarkDisplay *screen=screens[uid];
@@ -216,10 +217,10 @@ static void clampForLock(NSDictionary<NSString *,DarkDisplay *> *screens) {
     // Keep zero output throughout the handoff. Never resnapshot a lock fade.
     for (NSString *uid in screens) {
         DarkDisplay *panel=screens[uid];
-        if (![identity(panel->display) isEqual:uid]) continue;
+        if (![displayIdentity(panel->display) isEqual:uid]) continue;
         float *black=panel->storage+3*panel->stride;
         if (panel->count) CGSetDisplayTransferByTable(panel->display,panel->count,black,black,black);
-        if (isfinite(panel->originalLevel) && loadControls()) writeLevel(panel->display,0);
+        if (isfinite(panel->originalLevel) && loadBrightnessControls()) writeBrightness(panel->display,0);
     }
 }
 #endif
@@ -249,7 +250,7 @@ static const double ownerLeaseSeconds=25;
 static int runDisplayHelper(int seconds,BOOL animate,BOOL protect) {
     signal(SIGPIPE,SIG_IGN);
 #ifndef MOCK_DISPLAY
-    int lock=acquire(recordURL());
+    int lock=acquireFileLock(recoveryRecordURL());
     if (lock<0) return 7;
 #endif
     NSMutableDictionary *screens=[NSMutableDictionary dictionary];
@@ -429,7 +430,7 @@ waitForDisplayEvent:;
         watcher=NULL;
     }
     if (protect) guardLog("restoring calibration");
-    if (!restoreConnected()) status=4;
+    if (!restoreConnectedDisplays()) status=4;
     close(lock);
     if (watcher) {
         if (status) guardLog("restore needs parent retry");
@@ -438,7 +439,7 @@ waitForDisplayEvent:;
         if (!sent || !disarmed) {
             // The curtain may already have come up and the original snapshot
             // been retired. Take a fresh snapshot before forcing black again.
-            int emergencyLock=acquire(recordURL());
+            int emergencyLock=acquireFileLock(recoveryRecordURL());
             if (emergencyLock>=0) {
                 NSMutableDictionary *current=[NSMutableDictionary dictionary];
                 syncDisplays(current,NO);
@@ -446,7 +447,7 @@ waitForDisplayEvent:;
             }
             lockAfterCrash();
             if (emergencyLock>=0) {
-                if (!restoreConnected()) status=4;
+                if (!restoreConnectedDisplays()) status=4;
                 close(emergencyLock);
             }
 
@@ -456,7 +457,7 @@ waitForDisplayEvent:;
         CGReleaseDisplayFadeReservation(mask);
         guardLog("solid black released");
     }
-    if (runRecoveryCurtain) runRecoveryCurtain();
+    runEmergencyIfNeeded();
 #else
     for (DarkDisplay *screen in screens.allValues) {
         float *rgb=screen->storage;

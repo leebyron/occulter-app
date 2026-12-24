@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #define CGDisplaySerialNumber(d) ((d)==7?0:123)
 #define CGDisplayIsBuiltin(d) 0
+#import "Display/ReconnectCover.m"
 #define main appmain
 #import "Occulter.m"
 #undef main

@@ -15,7 +15,7 @@ int main(void) {@autoreleasepool {
 
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
         [NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
-    loadControls();
+    loadBrightnessControls();
     readLevel=getBrightness; writeLevel=setBrightness; adjustable=adjustablePanel;
     connected[2]=0;
     for (int i=0;i<2;i++) {

@@ -2,9 +2,10 @@
 #define main previousTests
 #include "guard-panel-test.m"
 #undef main
+#import "Display/DisplayEvents.m"
 int main(){@autoreleasepool{
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
-    loadControls();readLevel=getBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
+    loadBrightnessControls();readLevel=getBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
     int f[2],r[2]; assert(!pipe(f)&&!pipe(r));
     dup2(f[0],0);dup2(r[1],1);close(f[0]);close(r[1]);
     int writer=f[1], reader=r[0];
