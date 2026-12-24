@@ -10,7 +10,6 @@ static void unexpectedLock(void){_exit(45);}
 @interface GuardIntegration : AppDelegate
 @end
 @implementation GuardIntegration
-- (void)retryRestore {}
 - (void)refresh {}
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)check {

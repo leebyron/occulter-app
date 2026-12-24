@@ -19,7 +19,6 @@ static int phase;
 @interface HandoffTest:AppDelegate
 @end
 @implementation HandoffTest { BOOL sentVerification; }
-- (void)retryRestore {}
 - (void)verifyBlack { [super verifyBlack]; sentVerification=YES; }
 - (void)schedule { assert(phase==3 && !cover); [super schedule]; }
 - (void)check {

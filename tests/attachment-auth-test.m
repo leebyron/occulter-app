@@ -32,7 +32,6 @@
 - (void)showCover {cover=[TestCover new];}
 - (void)refresh {}
 - (void)schedule {}
-- (void)retryRestore { [self prompt]; }
 - (HideResult)dark:(int)duration {
     assert(cover && flow.phase==Reblanking);
     helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
@@ -47,6 +46,7 @@
     answer(authentication.context,success,nil);
     assert(cover && helper && flow.phase==AttachmentWake && flow.requiresAuth);
     [self finishRestore:NO];
+    [self displayRecoveryFinished];
     if (success) assert(!cover && !helper && flow.phase==Awake && !flow.requiresAuth);
     else assert(cover && helper.controlling && flow.phase==Reblanking && flow.requiresAuth);
 }
@@ -80,6 +80,7 @@
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
     assert(!window.dismissed && !helper.controlling && cover && !authentication.context);
     [self finishRestore:NO];
+    [self displayRecoveryFinished];
     assert(window.dismissed && cover && authentication.context && authentication.context.reply && authentication.deadline);
     answer(authentication.context,mode!=2,nil);
     assert(!authentication.context);

@@ -9,7 +9,7 @@
     BOOL status=[op isEqual:@"status"];
     if(!status && flow.pauses) return @{@"error":@"Occulter is paused by macOS."};
     if([op isEqual:@"hide"]) {
-        if(flow.phase!=Awake || cover || helper || pending || recovering)
+        if(flow.phase!=Awake || cover || helper || recovery.incomplete)
             return @{@"error":@"The screen is already hidden or changing state."};
         HideResult result=[self dark:0];
         if(result==HideAwaitingAccess) return @{@"error":@"Finish or cancel Accessibility setup before hiding the screen."};

@@ -25,6 +25,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 #import "Diagnostics.h"
 #import "Display/CrashGuard.h"
+#import "Display/DisplayRecovery.h"
 #import "Display/DisplayHelperConnection.h"
 #import "Display/DisplayEvents.h"
 #import "Display/ReconnectCover.h"
@@ -42,7 +43,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 /// Main-thread owner of display session policy. SessionState validates transitions.
 /// Keep the opaque cover through helper restoration and native authentication.
 /// Check connection identity or session revision before acting on asynchronous replies.
-@interface AppDelegate : NSObject <NSApplicationDelegate,SystemSessionDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,SystemSessionDelegate,DisplayRecoveryDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     StatusMenu *statusMenu;
@@ -54,8 +55,8 @@ typedef NS_ENUM(unsigned, HideResult) {
     DisplayHelperConnection *helper,*curtainGuard;
     InputMonitor *input;
     AwakeSession *awakeSession;
-    BOOL failed, pending, recovering;
-    unsigned recoveryAttempts;
+    BOOL failed;
+    DisplayRecovery *recovery;
     SessionState flow;
     PrivacyCover *cover,*preparedCover;
     AuthenticationCoordinator *authentication;
@@ -141,7 +142,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     if (flow.pauses || !cover || helper || (flow.phase==Reblanking) || cover.busy) return;
     [authentication cancel];
     [cover cancelMenu];
-    if (pending || recovering) { [self retryRestore]; return; }
+    if (recovery.incomplete) { [recovery retry]; return; }
     if (![self advance:RequestBlack]) return;
     uint64_t revision=flow.revision;
     [cover beginTransition];
@@ -244,27 +245,10 @@ typedef NS_ENUM(unsigned, HideResult) {
         if (self->helper==session && self->cover && self->helper.controlling) [self restore];
     });
 }
-- (void)retryRestore {
-#ifndef MOCK_DISPLAY
-    if (helper || recovering) return;
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(retryRestore) object:nil];
-    recovering=YES;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
-        BOOL restored=recover();
-        dispatch_async(dispatch_get_main_queue(),^{
-            self->recovering=NO;
-            self->pending=!restored;
-            if (restored) self->recoveryAttempts=0;
-            else if (self->recoveryAttempts<5) {
-                NSTimeInterval delay=3*(1u<<self->recoveryAttempts++);
-                os_log_error(occulterLog(),"Display recovery retry in %{public}.0f seconds",delay);
-                [self performSelector:@selector(retryRestore) withObject:nil afterDelay:delay];
-            }
-            [self refresh];
-            [self prompt];
-        });
-    });
-#endif
+- (BOOL)canRecoverDisplays { return helper==nil; }
+- (void)displayRecoveryFinished {
+    [self refresh];
+    [self prompt];
 }
 - (InputMode)inputMode {
     if (flow.pauses || cover) return InputStopped;
@@ -431,10 +415,8 @@ typedef NS_ENUM(unsigned, HideResult) {
     [reconnect clear]; reconnect=nil;
     [input resetIdle];
     if (failed) [awakeSession suspendAutomaticHide];
-    recoveryAttempts=0;
     if (!flow.pauses && cover) [authentication deliverDeferredResult];
-    if (raiseCover) [self performSelector:@selector(retryRestore) withObject:nil afterDelay:.08];
-    else [self retryRestore];
+    [recovery restartAfter:raiseCover?.08:0];
     [self schedule];
     [self refresh];
 }
@@ -443,7 +425,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 }
 - (HideResult)dark:(int)duration {
     if (flow.pauses || helper || (flow.phase!=Awake && flow.phase!=Reblanking)) return HideUnavailable;
-    if (pending || recovering) { [self retryRestore]; return HideUnavailable; }
+    if (recovery.incomplete) { [recovery retry]; return HideUnavailable; }
     // The switch is provisional during setup. Leave the guide open even
     // when a shortcut or an idle timer requests a hide.
     BOOL awaitingAccess=settings.awaitingAccess;
@@ -529,7 +511,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     };
 }
 - (StatusMenuWarning)statusMenuWarning {
-    if (pending) return RestoringDisplay;
+    if (recovery.pending) return RestoringDisplay;
     if (blockingWarning && InputBlocker.requested) return InputBlockingFailed;
     if (failed) return HideScreenFailed;
     return shortcut.unavailable?ShortcutUnavailable:NoMenuWarning;
@@ -613,7 +595,10 @@ typedef NS_ENUM(unsigned, HideResult) {
         [self selectDelay:delay];
         fprintf(stderr,"Resumed %ld min idle delay\n",(long)awakeSession.idleMinutes);
     }
-    [self retryRestore];
+#ifndef MOCK_DISPLAY
+    recovery=[[DisplayRecovery alloc] initWithDelegate:self restore:^BOOL{ return recover(); }];
+    [recovery retry];
+#endif
     [self refresh];
     fprintf(stderr,"Native authentication available %d\n",AuthenticationCoordinator.available);
     fprintf(stderr,"Shortcut %s, activity wake always on\n",(shortcut.unavailable?@"Unavailable":shortcut.title).UTF8String);
@@ -630,8 +615,7 @@ typedef NS_ENUM(unsigned, HideResult) {
         [self coverNewDisplays:nil];
         if (existing==self->cover) [existing layout];
         if (!self->helper) {
-            self->recoveryAttempts=0;
-            [self retryRestore];
+            [self->recovery restartAfter:0];
         }
     }];
     NSDistributedNotificationCenter *distributed=NSDistributedNotificationCenter.defaultCenter;

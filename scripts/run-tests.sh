@@ -6,7 +6,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/occulter-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
-        helper-connection helper-transport recovery-record panel-recovery display display-events \
+        helper-connection helper-transport display-recovery recovery-record panel-recovery display display-events \
         reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command cli-settings accessibility-guide intents
 fi
 for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m; do
