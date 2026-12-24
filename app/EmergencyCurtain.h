@@ -1,3 +1,5 @@
+#import <LocalAuthentication/LocalAuthentication.h>
+
 // Runs in the surviving helper, only if the OS lock could not be verified.
 // Make recovery visible and actionable even if LocalAuthentication is unavailable.
 @interface EmergencyCurtain : NSObject <NSApplicationDelegate>

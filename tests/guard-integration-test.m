@@ -2,6 +2,7 @@
 #define main appmain
 #include "Occulter.m"
 #undef main
+#import "authentication-fixture.h"
 #import "connection-fixture.h"
 #include <assert.h>
 #import "guard-fixture.h"
@@ -9,11 +10,11 @@ static void unexpectedLock(void){_exit(45);}
 @interface GuardIntegration : AppDelegate
 @end
 @implementation GuardIntegration
-- (void)prompt {}
 - (void)retryRestore {}
 - (void)refresh {}
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)check {
+    authentication=[[FakeAuthentication alloc] initWithDelegate:self];
     for(int i=0;i<4;i++){
         flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES,.temporaryAwake=YES};
         helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
@@ -27,8 +28,8 @@ static void unexpectedLock(void){_exit(45);}
             [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.02]];
         if (i==1) {
             assert(!helper && curtainGuard.task.running && curtainGuard.commands && cover);
-            auth=[LAContext new];
-            [self completeAuth:auth success:YES];
+            [self prompt];
+            answer(authentication.context,YES,nil);
         }
         if (i==2) {
             assert(!helper && curtainGuard.task.running && curtainGuard.commands && cover);
@@ -41,7 +42,7 @@ static void unexpectedLock(void){_exit(45);}
         if (i>=2) {
             assert(flow.phase==Awake && !flow.temporaryAwake);
             [self setPause:PauseSleep active:NO];
-            assert(!flow.pauses && !cover && !auth);
+            assert(!flow.pauses && !cover && !authentication.context);
         }
     }
 }

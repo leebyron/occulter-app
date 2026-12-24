@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #import "PrivacyCover.h"
+#import "AuthenticationCoordinator.h"
 #import "CurtainActions.h"
 #import "KeepAwake.h"
 #import "AlertEyes.h"
@@ -65,7 +66,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
-@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate,AwakeSessionDelegate,DisplayHelperDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     KeepAwake *power;
@@ -93,15 +94,12 @@ typedef NS_ENUM(unsigned, HideResult) {
     unsigned recoveryAttempts;
     SessionState flow;
     PrivacyCover *cover,*preparedCover;
-    NSNumber *earlyAuthResult;
+    AuthenticationCoordinator *authentication;
     NSRect lastBarRect,lastBarScreen;
     NSMenu *curtainTracking;
     CurtainAction curtainChoice;
-    LAContext *auth;
-    __weak LAContext *menuAuth;
-    NSTimer *authTimeout;
     InputSample sample;
-    NSTimeInterval pausedIdle,pausedAuth,lockRequestUntil;
+    NSTimeInterval pausedIdle,lockRequestUntil;
     NSTimer *lockCheck;
     uint64_t lockObservation;
     dispatch_source_t displaySource;
@@ -126,6 +124,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 @implementation AppDelegate
 - (instancetype)init {
     if ((self=[super init])) {
+        authentication=[[AuthenticationCoordinator alloc] initWithDelegate:self];
         awakeSession=[AwakeSession new];
         awakeSession.delegate=self;
     }
@@ -158,15 +157,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [cover hide];
     cover=nil;
 }
-// The macOS authentication agent becomes frontmost while it owns the
-// dialog. Occulter's presentation options apply only when Occulter is active.
 - (void)coverFocusChanged:(NSNotification *)note {
-    if (!cover || !auth || helper || cover.busy || flow.pauses || lockRequestUntil>now()) return;
+    if (!cover || helper || cover.busy || flow.pauses || lockRequestUntil>now()) return;
     NSRunningApplication *app=note.userInfo[NSWorkspaceApplicationKey];
     if (!app || app.processIdentifier==getpid() ||
-        [app.bundleIdentifier isEqual:@"com.apple.LocalAuthentication.UIAgent"] ||
-        [app.bundleIdentifier isEqual:@"com.apple.loginwindow"]) return;
-    if (app.processIdentifier!=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) return;
+        app.processIdentifier!=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) return;
+    if (![authentication shouldCancelForActivationOfBundle:app.bundleIdentifier]) return;
     [self returnToBlack];
 }
 - (void)discardPreparedCover {
@@ -191,32 +187,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(coverFocusChanged:)
         name:NSWorkspaceDidActivateApplicationNotification object:nil];
 }
-- (void)cancelDeadline {
-    [authTimeout invalidate];
-    authTimeout=nil;
-}
-- (void)cancelPrompt {
-    [self cancelDeadline];
-    earlyAuthResult=nil;
-    LAContext *old=auth;
-    auth=nil;
-    [old invalidate];
-}
-- (void)ensureDeadline {
-    // One deadline covers the prompt, menu tracking and any replacement prompt.
-    if (authTimeout.valid || flow.pauses) return;
-    __weak AppDelegate *owner=self;
-    NSTimeInterval timeout=pausedAuth>0?pausedAuth:30;
-    pausedAuth=0;
-    authTimeout=[NSTimer timerWithTimeInterval:timeout repeats:NO block:^(NSTimer *timer) {
-        AppDelegate *app=owner;
-        if (app && app->authTimeout==timer) [app returnToBlack];
-    }];
-    [NSRunLoop.mainRunLoop addTimer:authTimeout forMode:NSRunLoopCommonModes];
-}
 - (void)returnToBlack {
     if (flow.pauses || !cover || helper || (flow.phase==Reblanking) || cover.busy) return;
-    [self cancelPrompt];
+    [authentication cancel];
     [curtainTracking cancelTracking];
     if (pending || recovering) { [self retryRestore]; return; }
     if (![self advance:RequestBlack]) return;
@@ -234,14 +207,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         }
     }];
 }
-- (void)completeAuth:(LAContext *)context success:(BOOL)success {
-    if (!context || context!=auth) return;
-    // Never reveal or start another blackout until the helper has handed off.
-    if (helper && (flow.phase==AttachmentWake)) {
-        if (!earlyAuthResult) earlyAuthResult=@(success);
-        return;
-    }
-    [self cancelPrompt];
+- (void)authenticationTimedOut { [self returnToBlack]; }
+- (void)authenticationInterruptedByMenu { [self prompt]; }
+- (void)authenticationFinished:(BOOL)success {
     if (success) {
         if (![self advance:AuthAccepted]) return;
         uint64_t revision=flow.revision;
@@ -276,10 +244,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)showCurtainMenu:(NSButton *)button {
     if (!cover || cover.busy || helper || curtainTracking || flow.pauses) return;
-    menuAuth=auth;
     curtainChoice=0;
     curtainTracking=curtainMenu(self,@selector(chooseCurtainAction:));
-    [self ensureDeadline];
+    [authentication menuWillOpen];
     [(CurtainButton *)button presentMenu:curtainTracking];
     curtainTracking=nil;
     if (!cover || cover.busy || helper || flow.pauses) return;
@@ -304,43 +271,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     // Reuse the native request if it survived tracking.
     [self prompt];
 }
-- (void)receiveAuth:(LAContext *)context success:(BOOL)success error:(NSError *)error {
-    if (!context || auth!=context) return;
-    // AppKit can deliver a focus interruption after the tracking loop returns.
-    // User cancellation and failed authentication still return to blackout.
-    if (!success && context==menuAuth && [error.domain isEqual:LAErrorDomain] &&
-        (error.code==LAErrorSystemCancel || error.code==LAErrorAppCancel)) {
-        auth=nil;
-        [context invalidate];
-        if (!curtainTracking) [self prompt];
-        return;
-    }
-    [self completeAuth:context success:success];
-}
-- (LAContext *)newAuthenticationContext { return [LAContext new]; }
 - (void)prompt {
-    if (flow.phase!=Authenticating || flow.pauses || !cover || helper || auth || cover.busy || curtainTracking) return;
-    [self beginAuthentication];
+    if (flow.phase!=Authenticating || flow.pauses || !cover || helper || cover.busy || curtainTracking) return;
+    [authentication beginPromptDeferringResult:NO];
 }
-- (void)beginAuthentication {
+- (void)authenticationWillBegin {
     displayLog("requesting native authentication");
     [cover beginPeek];
-    LAContext *context=[self newAuthenticationContext];
-    auth=context;
-    context.localizedCancelTitle=@"Hide Screen";
-    if (![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:nil]) {
-        [self completeAuth:context success:NO];
-        return;
-    }
-    __weak AppDelegate *owner=self;
-    [self ensureDeadline];
-    [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication
-        localizedReason:@"show the screen"
-        reply:^(BOOL ok,NSError *error) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [owner receiveAuth:context success:ok error:error];
-            });
-        }];
 }
 - (void)stopBlocking {
     [blocker stop];
@@ -393,8 +330,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
                 [self performSelector:@selector(retryRestore) withObject:nil afterDelay:delay];
             }
             [self refresh];
-            if (self->cover && !self->helper && self->flow.phase==Authenticating && !self->authTimeout)
-                [self prompt];
+            [self prompt];
         });
     });
 #endif
@@ -606,12 +542,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [reconnect clear]; reconnect=nil;
     }
     BOOL watching=[helper restoreWatchingCurtain:flow.requiresAuth && cover];
-    if (flow.phase==AttachmentWake && watching && cover && flow.requiresAuth && !flow.pauses && !auth) {
+    if (flow.phase==AttachmentWake && watching && cover && flow.requiresAuth && !flow.pauses) {
         // The opaque authentication windows have been presented behind the
         // temporary blackout. Restore brightness and request auth concurrently.
         displayLog("second reset verified; handing off to prepared cover");
         [reconnect clear]; reconnect=nil;
-        [self beginAuthentication];
+        [authentication beginPromptDeferringResult:YES];
     }
 }
 - (void)finishRestore:(BOOL)error {
@@ -632,8 +568,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     activity=now();
     if (failed) [awakeSession suspendAutomaticHide];
     recoveryAttempts=0;
-    if (earlyAuthResult && auth && !flow.pauses && cover)
-        [self completeAuth:auth success:earlyAuthResult.boolValue];
+    if (!flow.pauses && cover) [authentication deliverDeferredResult];
     if (raiseCover) [self performSelector:@selector(retryRestore) withObject:nil afterDelay:.08];
     else [self retryRestore];
     [self schedule];
@@ -1114,11 +1049,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (void)handoffToSystem {
     [lockCheck invalidate]; lockCheck=nil; lockRequestUntil=0;
     if (!cover && !helper && !flow.requiresAuth) return;
-    [self cancelPrompt];
+    [authentication cancel];
     [self endGuard];
     if (flow.requiresAuth && helper.controlling) [helper endProtection];
     [self advance:SystemHandoff];
-    pausedAuth=pausedIdle=0;
+    pausedIdle=0;
     activity=now();
     [self restore];
     [self removeCover];
@@ -1135,14 +1070,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (flow.pauses) {
         [awakeSession pause];
         pausedIdle=awakeSession.idleMinutes?MAX(0,now()-activity):0;
-        pausedAuth=authTimeout.valid?MAX(.01,authTimeout.fireDate.timeIntervalSinceNow):0;
+        [authentication pause];
         [poller invalidate]; poller=nil;
         [poseTimer invalidate]; poseTimer=nil;
         [eyeAnimation invalidate]; eyeAnimation=nil;
         [countdownTimer invalidate];
         [item.menu cancelTracking];
         [curtainTracking cancelTracking];
-        [self cancelPrompt];
         power.enabled=NO;
         if (helper && flow.requiresAuth) [self showCover];
         if (helper) [self restore];
@@ -1244,9 +1178,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
     [self retryRestore];
     [self refresh];
-    LAContext *check=[LAContext new];
-    fprintf(stderr,"Native authentication available %d\n",[check canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:nil]);
-    [check invalidate];
+    fprintf(stderr,"Native authentication available %d\n",AuthenticationCoordinator.available);
     fprintf(stderr,"Shortcut %s, activity wake always on\n",shortcutTitle(combination).UTF8String);
     fprintf(stderr,"Aggregate counters available %d\n",inputCount()>0);
     displaySource=observeDisplayEvents(dispatch_get_main_queue(),^(NSSet *added){

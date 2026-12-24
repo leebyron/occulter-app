@@ -1,13 +1,8 @@
 #define main appmain
 #include "Occulter.m"
 #undef main
+#import "authentication-fixture.h"
 #include <assert.h>
-@interface FakeContext : LAContext
-@end
-@implementation FakeContext
-- (BOOL)canEvaluatePolicy:(LAPolicy)policy error:(NSError **)error { return YES; }
-- (void)evaluatePolicy:(LAPolicy)policy localizedReason:(NSString *)reason reply:(void (^)(BOOL,NSError *))reply {}
-@end
 @interface FakeButton : CurtainButton
 @property(copy) void (^track)(void);
 @end
@@ -18,9 +13,9 @@
 @end
 @implementation CurtainTest
 - (BOOL)sessionIsLocked { return locked; }
-- (LAContext *)newAuthenticationContext { return [FakeContext new]; }
 - (OSStatus)performSystemAction:(CurtainAction)action { requested=action;return failLock?unimpErr:noErr; }
 - (void)run {
+    authentication=[[FakeAuthentication alloc] initWithDelegate:self];
     EyePair peek=curtainPose(),open={1,1};
     assert(peek.left==.62 && peek.right==0);
     CGFloat peak=0;
@@ -54,48 +49,48 @@
     assert(alt.alternate && alt.keyEquivalentModifierMask==NSEventModifierFlagOption);
     [self prompt];
     FakeButton *b=[FakeButton new];
-    LAContext *first=auth;
-    NSTimer *deadline=authTimeout;
-    b.track=^{ assert(self->auth==first && self->curtainTracking); };
+    FakeContext *first=authentication.context;
+    NSTimer *deadline=authentication.deadline;
+    b.track=^{ assert(self->authentication.context==first && self->curtainTracking); };
     [self showCurtainMenu:b];
-    assert(auth==first && authTimeout==deadline);
+    assert(authentication.context==first && authentication.deadline==deadline);
     NSError *interruption=[NSError errorWithDomain:LAErrorDomain code:LAErrorSystemCancel userInfo:nil];
     b.track=^{
-        [self receiveAuth:first success:NO error:interruption];
-        assert(!self->auth && self->cover);
+        answer(first,NO,interruption);
+        assert(!self->authentication.context && self->cover);
     };
     [self showCurtainMenu:b];
-    assert(auth && auth!=first && authTimeout==deadline);
-    [self receiveAuth:first success:YES error:nil];
+    assert(authentication.context && authentication.context!=first && authentication.deadline==deadline);
+    answer(first,YES,nil);
     assert(cover && flow.requiresAuth);
-    LAContext *second=auth;
+    FakeContext *second=authentication.context;
     b.track=^{};
     [self showCurtainMenu:b];
-    [self receiveAuth:second success:NO error:interruption];
-    assert(auth && auth!=second && authTimeout==deadline);
+    answer(second,NO,interruption);
+    assert(authentication.context && authentication.context!=second && authentication.deadline==deadline);
     for (NSMenuItem *entry in m.itemArray) {
         if (entry.tag<CurtainLock) continue;
         [self chooseCurtainAction:entry];
         assert(curtainChoice==entry.tag);
         [self handleCurtainChoice:curtainChoice];
-        assert(requested==entry.tag && cover && flow.requiresAuth && authTimeout.valid);
+        assert(requested==entry.tag && cover && flow.requiresAuth && authentication.deadline.valid);
     }
     failLock=YES;
     [self handleCurtainChoice:CurtainLock];
-    assert(cover && flow.requiresAuth && auth && !lockCheck);
+    assert(cover && flow.requiresAuth && authentication.context && !lockCheck);
     failLock=NO;
     [self setPause:PauseLock active:YES];
-    assert(!auth && !authTimeout && cover && flow.requiresAuth);
+    assert(!authentication.context && !authentication.deadline && cover && flow.requiresAuth);
     [self setPause:PauseLock active:NO];
-    assert(auth && authTimeout && cover && flow.requiresAuth);
+    assert(authentication.context && authentication.deadline && cover && flow.requiresAuth);
     [self handleCurtainChoice:CurtainLock];
     assert(cover && lockCheck);
     locked=YES;
     [self checkLockHandoff:lockCheck];
-    assert((flow.pauses!=0) && !cover && !auth && !authTimeout && !flow.requiresAuth && !lockCheck);
+    assert((flow.pauses!=0) && !cover && !authentication.context && !authentication.deadline && !flow.requiresAuth && !lockCheck);
     locked=NO;
     [self setPause:PauseLock active:NO];
-    assert(!cover && !auth && !(flow.pauses!=0));
+    assert(!cover && !authentication.context && !(flow.pauses!=0));
     // Unlock notification can arrive before the system flag is cleared.
     locked=YES;
     [self setPause:PauseLock active:YES];
@@ -109,18 +104,18 @@
         flow=(SessionState){.phase=Authenticating,.requiresAuth=YES};
         cover=[PrivacyCover new];
         [self prompt];
-        LAContext *stale=auth;
+        FakeContext *stale=authentication.context;
         [self setPause:PauseDisplays active:YES];
-        assert(cover && !auth && flow.requiresAuth);
+        assert(cover && !authentication.context && flow.requiresAuth);
         locked=reason.integerValue==PauseLock;
         [self setPause:reason.integerValue active:YES];
-        assert(!cover && !auth && !flow.requiresAuth);
+        assert(!cover && !authentication.context && !flow.requiresAuth);
         [self setPause:PauseDisplays active:NO];
         locked=NO;
         [self setPause:reason.integerValue active:NO];
-        [self completeAuth:stale success:YES];
+        answer(stale,YES,nil);
         assert(flow.phase==Awake);
-        assert(!(flow.pauses!=0) && !cover && !auth && !authTimeout);
+        assert(!(flow.pauses!=0) && !cover && !authentication.context && !authentication.deadline);
     }
 }
 @end
