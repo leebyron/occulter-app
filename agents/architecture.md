@@ -4,6 +4,10 @@ See scripts/build.sh for the Objective-C sources linked with app/Automation/Occu
 
 Source folders group Session (timers and power), Display (helper and recovery), Authentication (covers and prompts), Input (monitoring and shortcuts), Menu, Settings, Automation and Artwork. Imports use paths relative to app/. Artwork is also compiled independently for the website.
 
+## Launch
+
+On the first launch of each CFBundleShortVersionString, show Settings after attaching the status menu. Record successful presentations in SettingsShownVersions independently of Launch at Login and Restore Defaults. Ignore outside clicks and deactivation during this presentation, including across permission prompts. The eyes and Escape still dismiss it. Hiding the screen still closes Settings. Normal dismissal rules below apply to subsequent presentations.
+
 ## Session lifecycle
 
 - AwakeSession.m owns the explicit Stay Awake choice, saved preferences, deadline, expiration timer and Hide Screen After eligibility. Fixed timers freeze across pauses. Until keeps its wall-clock deadline. The original duration determines which automatic hide delays remain selectable. Preserve the preferred delay when temporarily unavailable. Choosing Off resets the next toggle to Always. Stopping or expiring preserves the last choice.

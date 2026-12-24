@@ -74,7 +74,7 @@
 - (void)endGuide {
     [accessTimer invalidate]; accessTimer=nil;
     [guide orderOut:nil]; guide=nil;
-    if (!deferredClose) popover.behavior=NSPopoverBehaviorTransient;
+    if (!deferredClose && !host.ignoresOutsideClicks) popover.behavior=NSPopoverBehaviorTransient;
     trackedWindow=kCGNullWindowID;
 }
 - (void)finishGuide:(BOOL)granted {
@@ -101,7 +101,13 @@
     if (AccessibilityPermission.granted) { [self finishGuide:YES]; return; }
     // Wait for the initial handoff to System Settings before treating
     // another foreground app as a click outside the permission flow.
-    if (trackedWindow && [self guideLostFocus]) { [host close]; return; }
+    if (trackedWindow && [self guideLostFocus]) {
+        if (host.ignoresOutsideClicks) {
+            [self endGuide];
+            [self refresh];
+        } else [host close];
+        return;
+    }
     NSRect frame=[self permissionWindowFrame];
     if (!NSIsEmptyRect(frame)) {
         [guide positionBy:frame];

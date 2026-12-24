@@ -47,7 +47,16 @@ static const CGFloat pickerHeight=24;
 }
 @end
 
+// Application-defined popovers leave Escape handling to the app.
+@interface SettingsController : NSViewController
+@property(weak) OcculterSettings *settings;
+@end
+@implementation SettingsController
+- (void)cancelOperation:(id)sender { [self.settings close]; }
+@end
+
 @interface OcculterSettings () <NSPopoverDelegate,InputBlockingHost>
+@property BOOL ignoresOutsideClicks;
 @end
 
 @implementation OcculterSettings {
@@ -214,7 +223,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 - (void)finishBluetoothPrompt {
     if (!awaitingBluetooth) return;
     awaitingBluetooth=NO;
-    if (!blocking.awaitingAccess) popover.behavior=NSPopoverBehaviorTransient;
+    if (!self.ignoresOutsideClicks && !blocking.awaitingAccess) popover.behavior=NSPopoverBehaviorTransient;
 }
 - (void)chooseWalkingDeviceFrom:(NSStatusItem *)item {
     selectWalkingAway=YES;
@@ -377,7 +386,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     statusItem.button.action=@selector(closeFromStatusItem:);
 }
 - (void)dismissForOutsideClick:(NSNotification *)note {
-    if (popover.shown && !awaitingBluetooth && !blocking.awaitingAccess) [self close];
+    if (popover.shown && !self.ignoresOutsideClicks && !awaitingBluetooth && !blocking.awaitingAccess) [self close];
 }
 - (void)cancelDeviceSetup {
     [self finishBluetoothPrompt];
@@ -387,6 +396,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 }
 - (void)closeFromStatusItem:(id)sender { [self close]; }
 - (void)popoverDidClose:(NSNotification *)note {
+    self.ignoresOutsideClicks=NO;
     statusItem.button.action=NULL;
     statusItem.button.target=nil;
     statusItem.menu=savedMenu;
@@ -424,12 +434,12 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 #endif
 - (InputBlockingSettings *)newBlockingSettings { return [InputBlockingSettings new]; }
 - (void)buildPopover {
-    NSViewController *controller=[NSViewController new];
+    SettingsController *controller=[SettingsController new];
+    controller.settings=self;
     controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,settingsWidth,348+cliRowHeight)];
     controller.view.clipsToBounds=YES;
     popover=[NSPopover new];
     popover.contentViewController=controller;
-    popover.behavior=NSPopoverBehaviorTransient;
     popover.delegate=self;
 
     NSTextField *shortcutLabel=[NSTextField labelWithString:@"Hide Screen"];
@@ -594,11 +604,21 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     [self refreshDevices];
     [self syncLaunchPreference];
 }
+- (void)showFrom:(NSStatusItem *)item onFirstLaunchOfVersion:(NSString *)version {
+    NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
+    NSArray *shown=[defaults stringArrayForKey:settingsShownVersionsKey]?:@[];
+    if (!version.length || [shown containsObject:version] || popover.shown) return;
+    self.ignoresOutsideClicks=YES;
+    [self showFrom:item];
+    if (popover.shown) [defaults setObject:[shown arrayByAddingObject:version] forKey:settingsShownVersionsKey];
+    else self.ignoresOutsideClicks=NO;
+}
 - (void)showFrom:(NSStatusItem *)item {
     if (popover.shown) { [self close]; return; }
     statusItem=item;
     NSStatusBarButton *anchor=item.button;
     if (!popover) [self buildPopover];
+    popover.behavior=self.ignoresOutsideClicks?NSPopoverBehaviorApplicationDefined:NSPopoverBehaviorTransient;
 #ifndef OCCULTER_APP_STORE
     [self syncCLI];
 #endif

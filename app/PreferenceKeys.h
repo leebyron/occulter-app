@@ -5,6 +5,7 @@
 static NSString *const authenticateOnRestoreKey=@"AuthenticateOnRestore";
 static NSString *const blockInputWhileHiddenKey=@"BlockInputWhileHidden";
 static NSString *const toggleShortcutKey=@"ToggleShortcut";
+static NSString *const settingsShownVersionsKey=@"SettingsShownVersions";
 static NSString *const loginDefaultAppliedKey=@"LoginDefaultApplied";
 
 static NSString *const stayAwakeOnLaunchKey=@"StayAwakeOnLaunch";

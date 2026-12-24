@@ -11,6 +11,7 @@
 @property(nonatomic,copy) void (^walkingDeviceChosen)(void);
 - (void)chooseWalkingDeviceFrom:(NSStatusItem *)item;
 - (void)firstLaunch;
+- (void)showFrom:(NSStatusItem *)item onFirstLaunchOfVersion:(NSString *)version;
 - (void)refreshShortcut;
 - (void)showFrom:(NSStatusItem *)item;
 - (void)close;

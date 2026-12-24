@@ -719,6 +719,19 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         }];
     [systemSession start];
     [commands start];
+    [self showLaunchSettingsWithRetries:40];
+}
+- (void)showLaunchSettingsWithRetries:(NSUInteger)remaining {
+    if (helper || cover) return;
+    // AppKit can give the status item a zero-height window until the menu
+    // bar lays it out. Showing a popover against that window silently fails.
+    if (!item.button.window.screen || NSIsEmptyRect(item.button.window.frame)) {
+        if (remaining) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,50*NSEC_PER_MSEC),
+            dispatch_get_main_queue(), ^{ [self showLaunchSettingsWithRetries:remaining-1]; });
+        return;
+    }
+    NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    [settings showFrom:item onFirstLaunchOfVersion:version];
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     // App Intents can send a quit after its background launch lease expires.

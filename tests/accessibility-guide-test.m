@@ -58,6 +58,51 @@ static int trustReads,prompts;
     return rowSettings;
 }
 - (void)close { closes++; [super close]; }
+- (void)testLaunch {
+    NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
+    [defaults removeObjectForKey:settingsShownVersionsKey];
+    self.shortcut=[TestShortcutSelection new];
+    [self buildPopover];
+    popover.animates=NO;
+    TestStatusItem *anchor=[TestStatusItem new];
+    anchor.button=[NSButton new];
+    NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(400,500,24,24)
+        styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    window.contentView=anchor.button;
+    [window orderFront:nil];
+    NSStatusItem *item=(id)anchor;
+    NSMenu *menu=[NSMenu new];
+    item.menu=menu;
+    [self showFrom:item onFirstLaunchOfVersion:@"1"];
+    assert(popover.shown);
+    assert(popover.behavior==NSPopoverBehaviorApplicationDefined);
+    assert(!item.menu);
+    [self dismissForOutsideClick:nil];
+    awaitingBluetooth=YES;
+    [self finishBluetoothPrompt];
+    [rowSettings toggle:YES];
+    [rowSettings trackWindow];
+    rowSettings->lostFocus=YES;
+    [rowSettings checkAccess];
+    assert(!rowSettings.panel && !rowSettings.tracking && !closes);
+    assert(popover.shown && popover.behavior==NSPopoverBehaviorApplicationDefined);
+    [item.button sendAction:item.button.action to:item.button.target];
+    assert(!popover.shown && item.menu==menu);
+    [self showFrom:item onFirstLaunchOfVersion:@"1"];
+    assert(!popover.shown);
+    [self showFrom:item];
+    assert(popover.shown && popover.behavior==NSPopoverBehaviorTransient);
+    [self dismissForOutsideClick:nil];
+    assert(!popover.shown);
+    [self showFrom:item onFirstLaunchOfVersion:@"2"];
+    assert(popover.shown && popover.behavior==NSPopoverBehaviorApplicationDefined);
+    [popover.contentViewController cancelOperation:nil];
+    assert(!popover.shown);
+    [self showFrom:item onFirstLaunchOfVersion:@"1"];
+    assert(!popover.shown);
+    [window orderOut:nil];
+    [defaults removeObjectForKey:settingsShownVersionsKey];
+}
 - (void)run {
     self.shortcut=[TestShortcutSelection new];
     [self buildPopover];
@@ -258,6 +303,8 @@ int main(void) { @autoreleasepool {
     assert(NSEqualRects(NSOffsetRect(panel,20,10),guideFrame(NSOffsetRect(window,20,10),visible)));
     assert(NSContainsRect(visible,guideFrame(NSMakeRect(-500,8,736,625),visible)));
     [[GuideTest new] run];
+    trusted=NO;
+    [[GuideTest new] testLaunch];
     testPermissionObservation();
     puts("Permission observation, prompt-free checks, guide cancellation, retry and grant passed");
 }}

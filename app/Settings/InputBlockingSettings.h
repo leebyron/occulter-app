@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
 @protocol InputBlockingHost
+@property(readonly) BOOL ignoresOutsideClicks;
 - (void)stopRecording;
 - (void)updateLayout;
 - (void)message:(NSString *)text;
