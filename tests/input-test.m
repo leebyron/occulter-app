@@ -4,10 +4,10 @@ static uint32_t counts[32];
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) counts[type]
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
 
-@interface WakeTest:Shade
+@interface WakeTest:AppDelegate
 @end
 @implementation WakeTest {
     InputSource source;
@@ -20,7 +20,7 @@ static uint32_t counts[32];
 }
 - (void)requestWake { wakes++; }
 - (void)run {
-    flow=(ShadeState){.phase=Shaded,.requiresAuth=YES};
+    flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
     helper=[NSTask new]; pipe=[NSPipe pipe];
     sample.sampledAt=now();
     ignoreUntil=now()+.65;

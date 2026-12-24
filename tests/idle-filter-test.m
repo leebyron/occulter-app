@@ -4,9 +4,9 @@ static uint32_t events;
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) events
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
-@interface FilterTest:Shade
+@interface FilterTest:AppDelegate
 @end
 @implementation FilterTest {
     BOOL scripted;

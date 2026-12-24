@@ -2,11 +2,11 @@
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 #include <assert.h>
 
-@interface TimerSample:Shade
+@interface TimerSample:AppDelegate
 @end
 @implementation TimerSample {
     unsigned ticks;
@@ -27,21 +27,21 @@
     minutes=5;
     activity=now();
     [self sample:"Awake (idle timer enabled)" seconds:2 low:3 high:5];
-    flow.phase=Shaded;
+    flow.phase=ScreenHidden;
     helper=[NSTask new];
-    [self sample:"Shaded" seconds:2 low:14 high:18];
+    [self sample:"Hidden" seconds:2 low:14 high:18];
     flow.requiresAuth=YES;
-    [self sample:"Shaded with authentication" seconds:2 low:14 high:18];
+    [self sample:"Hidden with authentication" seconds:2 low:14 high:18];
     helper=nil;
     flow.phase=Authenticating;
     cover=[PrivacyCover new];
     [self sample:"Authentication cover" seconds:1 low:0 high:0];
     flow.pauses=PauseLock;
     [self sample:"OS lock" seconds:1 low:0 high:0];
-    cover.clock=[[ShadeClock alloc] initWithPreferences:@{} locale:NSLocale.currentLocale useSystem:NO];
+    cover.clock=[[MenuClock alloc] initWithPreferences:@{} locale:NSLocale.currentLocale useSystem:NO];
     [cover scheduleClock];
     assert(cover.clockTimer.timeInterval==60);
-    cover.clock=[[ShadeClock alloc] initWithPreferences:@{@"ShowSeconds":@YES} locale:NSLocale.currentLocale useSystem:NO];
+    cover.clock=[[MenuClock alloc] initWithPreferences:@{@"ShowSeconds":@YES} locale:NSLocale.currentLocale useSystem:NO];
     [cover scheduleClock];
     assert(cover.clockTimer.timeInterval==1);
     [cover.clockTimer invalidate];

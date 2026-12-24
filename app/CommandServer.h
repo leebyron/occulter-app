@@ -1,4 +1,4 @@
-// Included inside Shade's implementation. Handle each command on the
+// Included inside AppDelegate's implementation. Handle each command on the
 // main run loop so menu actions and automation share one session.
 - (NSDictionary *)handleCommand:(NSArray *)args {
     NSString *error=commandError(args);
@@ -15,9 +15,9 @@
         if(result==HideBlockingFailed) return @{@"error":@"Could not block input. Check Accessibility access for Occulter."};
         if(result!=HideStarted) return @{@"error":@"Could not hide the screen."};
     } else if([op isEqual:@"show"]) {
-        if(flow.phase==Shaded) {
+        if(flow.phase==ScreenHidden) {
             [self requestWake];
-            if(flow.phase==Shaded) return @{@"error":@"Could not wake the display. Try again."};
+            if(flow.phase==ScreenHidden) return @{@"error":@"Could not wake the display. Try again."};
         } else if(flow.phase!=Awake && flow.phase!=Authenticating && flow.phase!=Waking && flow.phase!=Revealing) {
             return @{@"error":@"The display is changing state. Try again."};
         }
@@ -45,7 +45,7 @@
     NSString *label=flow.temporaryAwake?@"Stay Awake · While hidden":!awakeMinutes?@"Stay Awake off":awakeUntil?
         [@"Stay Awake · " stringByAppendingString:countdownText(remaining)]:@"Stay Awake · Forever";
     if(flow.pauses) label=[label stringByAppendingString:@" (paused)"];
-    if(flow.phase!=Awake) label=[label stringByAppendingString:flow.phase==Shading?@" · Hiding screen":@" · Screen covered"];
+    if(flow.phase!=Awake) label=[label stringByAppendingString:flow.phase==HidingScreen?@" · Hiding screen":@" · Screen covered"];
     if([op isEqual:@"show"]) {
         if(flow.phase==Awake) label=@"Screen visible";
         else if(flow.requiresAuth && flow.phase!=Revealing) label=@"Authenticate on your Mac to show the screen";
@@ -63,7 +63,7 @@ static CFDataRef commandReceived(CFMessagePortRef port,SInt32 msg,CFDataRef data
         id args=nil;
         if(msg==1 && data && CFDataGetLength(data)<=1024)
             args=[NSJSONSerialization JSONObjectWithData:(__bridge NSData *)data options:0 error:nil];
-        NSDictionary *reply=[(__bridge Shade *)info handleCommand:args];
+        NSDictionary *reply=[(__bridge AppDelegate *)info handleCommand:args];
         return CFBridgingRetain([NSJSONSerialization dataWithJSONObject:reply options:0 error:nil]);
     }
 }

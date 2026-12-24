@@ -2,7 +2,7 @@
 # Production state, helper, and UI fixtures. No real display writes or OS lock.
 set -eu
 cd "$(dirname "$0")/.."
-work=$(mktemp -d "${TMPDIR:-/tmp}/shade-tests.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/occulter-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \

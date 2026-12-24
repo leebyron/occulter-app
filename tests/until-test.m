@@ -1,5 +1,5 @@
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 #include <assert.h>
 
@@ -7,7 +7,7 @@ static NSDate *date(NSString *iso) {
     return [[NSISO8601DateFormatter new] dateFromString:iso];
 }
 
-@interface UntilTest:Shade
+@interface UntilTest:AppDelegate
 @end
 @implementation UntilTest
 - (void)run {

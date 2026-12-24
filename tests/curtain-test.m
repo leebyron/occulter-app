@@ -1,5 +1,5 @@
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
 #include <assert.h>
 @interface FakeContext : LAContext
@@ -14,7 +14,7 @@
 @implementation FakeButton
 - (void)presentMenu:(NSMenu *)menu { self.track(); }
 @end
-@interface CurtainTest:Shade { NSInteger requested; BOOL locked,failLock; }
+@interface CurtainTest:AppDelegate { NSInteger requested; BOOL locked,failLock; }
 @end
 @implementation CurtainTest
 - (BOOL)sessionIsLocked { return locked; }
@@ -43,7 +43,7 @@
     EyePair settled=moveEyes(peek,open,.38,NO);
     assert(spring && settled.left==1 && settled.right==1);
     cover=[PrivacyCover new];
-    flow=(ShadeState){.phase=Authenticating,.requiresAuth=YES};
+    flow=(SessionState){.phase=Authenticating,.requiresAuth=YES};
     NSMenu *m=curtainMenu(self,@selector(chooseCurtainAction:));
     assert([m.appearance.name isEqual:NSAppearanceNameDarkAqua]);
     assert(m.numberOfItems==5 && ![m itemWithTitle:@"Quit"] && ![m itemWithTitle:@"Settings…"]);
@@ -106,7 +106,7 @@
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.35]];
     assert(!(flow.pauses&PauseLock));
     for (NSNumber *reason in @[@(PauseSleep),@(PauseLock)]) {
-        flow=(ShadeState){.phase=Authenticating,.requiresAuth=YES};
+        flow=(SessionState){.phase=Authenticating,.requiresAuth=YES};
         cover=[PrivacyCover new];
         [self prompt];
         LAContext *stale=auth;

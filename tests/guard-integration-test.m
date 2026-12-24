@@ -1,11 +1,11 @@
 // Real child task and both pipes, with a simulated display and lock target.
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
 #include <assert.h>
 #import "guard-fixture.h"
 static void unexpectedLock(void){_exit(45);}
-@interface GuardIntegration : Shade
+@interface GuardIntegration : AppDelegate
 @end
 @implementation GuardIntegration
 - (void)prompt {}
@@ -14,7 +14,7 @@ static void unexpectedLock(void){_exit(45);}
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)check {
     for(int i=0;i<4;i++){
-        flow=(ShadeState){.phase=Shaded,.requiresAuth=YES,.temporaryAwake=YES};
+        flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES,.temporaryAwake=YES};
         helper=[NSTask new];
         helper.launchPath=NSBundle.mainBundle.executablePath;
         helper.arguments=@[@"guard"];

@@ -6,4 +6,4 @@ Start with the [user guide](README.md). The macOS app and website share this rep
 - [Building and testing](agents/testing.md) covers local validation, signing and live checks.
 - [Website operations](agents/website.md) covers the Worker, DNS and redirect counts.
 
-Keep user-facing language consistent with the menu. Internal Shade names predate Occulter. Preserve the lowercase bundle identifier and the existing preference keys. Update docs and tests with behavior changes. Keep credentials, signed bundles, local logs, recovery records and screenshots of real desktops out of Git.
+Keep user-facing language consistent with the menu. Preserve the lowercase bundle identifier and the existing preference keys. Update docs and tests with behavior changes. Keep credentials, signed bundles, local logs, recovery records and screenshots of real desktops out of Git.

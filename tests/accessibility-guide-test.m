@@ -42,7 +42,7 @@ static int trustReads,prompts;
 - (BOOL)closing { return deferredClose.valid; }
 @end
 
-@interface GuideTest : ShadeSettings
+@interface GuideTest : OcculterSettings
 @end
 @implementation GuideTest {
     TestBlocking *rowSettings;

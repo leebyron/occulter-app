@@ -1,13 +1,13 @@
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
 #include <assert.h>
-@interface FrozenChildTest:Shade
+@interface FrozenChildTest:AppDelegate
 @end
 @implementation FrozenChildTest
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)start:(BOOL)starting {
-    flow=(ShadeState){.phase=Shaded,.requiresAuth=YES};
+    flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
     helper=[NSTask new];
     helper.launchPath=@"/bin/sleep";
     helper.arguments=@[@"60"];

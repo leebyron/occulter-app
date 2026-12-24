@@ -21,19 +21,19 @@ static OSStatus unreg(EventHotKeyRef ref){
 #define UnregisterEventHotKey unreg
 #define GetApplicationEventTarget() NULL
 #define CGEventSourceCounterForEventType(source,type) counts[type]
-#define main shadeMain
-#include "Shade.m"
+#define main occulterMain
+#include "Occulter.m"
 #undef main
 
-@interface TestShade:Shade
+@interface TestAppDelegate:AppDelegate
 @end
-@implementation TestShade {
+@implementation TestAppDelegate {
     int wakes;
 }
 - (InputSource)sourceWithin:(double)window { return InputDevice; }
 - (void)requestWake { wakes++; }
 - (HideResult)dark:(int)duration {
-    flow=(ShadeState){.phase=Shading,.requiresAuth=YES};
+    flow=(SessionState){.phase=HidingScreen,.requiresAuth=YES};
     helper=[NSTask new]; pipe=[NSPipe pipe];
     [self schedule];
     [poller invalidate];
@@ -98,13 +98,13 @@ static OSStatus unreg(EventHotKeyRef ref){
 }
 @end
 int main(){@autoreleasepool{
-    [[TestShade new] run];
-    [[TestShade new] checkHeldRelease:0];
-    [[TestShade new] checkHeldRelease:kCGEventLeftMouseDown];
-    [[TestShade new] checkHeldRelease:kCGEventFlagsChanged];
-    [[TestShade new] checkSettlingInput:0 fromMenu:YES];
-    [[TestShade new] checkSettlingInput:kCGEventLeftMouseDown fromMenu:NO];
-    [[TestShade new] checkSettlingInput:kCGEventScrollWheel fromMenu:NO];
-    [[TestShade new] checkSettlingInput:kCGEventKeyDown fromMenu:NO];
+    [[TestAppDelegate new] run];
+    [[TestAppDelegate new] checkHeldRelease:0];
+    [[TestAppDelegate new] checkHeldRelease:kCGEventLeftMouseDown];
+    [[TestAppDelegate new] checkHeldRelease:kCGEventFlagsChanged];
+    [[TestAppDelegate new] checkSettlingInput:0 fromMenu:YES];
+    [[TestAppDelegate new] checkSettlingInput:kCGEventLeftMouseDown fromMenu:NO];
+    [[TestAppDelegate new] checkSettlingInput:kCGEventScrollWheel fromMenu:NO];
+    [[TestAppDelegate new] checkSettlingInput:kCGEventKeyDown fromMenu:NO];
     puts("Hide shortcut registration, release and settling input passed");
 }}

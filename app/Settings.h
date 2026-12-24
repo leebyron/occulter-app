@@ -75,7 +75,7 @@ static const CGFloat pickerHeight=24;
 }
 @end
 
-@interface ShadeSettings : NSObject <NSPopoverDelegate,InputBlockingHost> {
+@interface OcculterSettings : NSObject <NSPopoverDelegate,InputBlockingHost> {
     NSPopover *popover;
     NSStatusItem *statusItem;
     NSMenu *savedMenu;
@@ -94,7 +94,7 @@ static const CGFloat pickerHeight=24;
 @property(readonly) BOOL awaitingAccess;
 @end
 
-@implementation ShadeSettings
+@implementation OcculterSettings
 - (void)updateLayout {
     if (!hint) return;
     BOOL defaults=[self.current isEqual:shortcutTitle(defaultShortcut())] &&
@@ -114,9 +114,9 @@ static const CGFloat pickerHeight=24;
     // All rows stay pinned to the top while the bottom edge reveals the button.
     reset.hidden=NO;
     double began=NSProcessInfo.processInfo.systemUptime;
-    __weak ShadeSettings *owner=self;
+    __weak OcculterSettings *owner=self;
     resizeTimer=[NSTimer timerWithTimeInterval:1./60 repeats:YES block:^(NSTimer *timer) {
-        ShadeSettings *s=owner;
+        OcculterSettings *s=owner;
         if (!s) { [timer invalidate]; return; }
         double t=fmin(1,(NSProcessInfo.processInfo.systemUptime-began)/.18);
         CGFloat h=round(start+(height-start)*t*t*(3-2*t));
@@ -234,9 +234,9 @@ static const CGFloat pickerHeight=24;
     record.title=@"Press keys…";
     clearButton.hidden=YES;
     [self message:nil];
-    __weak ShadeSettings *owner=self;
+    __weak OcculterSettings *owner=self;
     monitor=[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *event){
-        ShadeSettings *s=owner;
+        OcculterSettings *s=owner;
         if (!s || !s->popover.shown || event.window!=s->record.window) return event;
         if (event.keyCode==kVK_Escape) [s stopRecording];
         else if (!event.isARepeat) {

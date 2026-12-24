@@ -6,10 +6,10 @@ static NSString *testLink;
 #import <ApplicationServices/ApplicationServices.h>
 #define AXIsProcessTrusted() true
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 
-@interface CLISettingsTest : ShadeSettings
+@interface CLISettingsTest : OcculterSettings
 @end
 @implementation CLISettingsTest
 - (void)restoreLoginDefault {}

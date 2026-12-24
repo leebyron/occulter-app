@@ -2,7 +2,7 @@
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 #include <assert.h>
 @interface TestCurtain:PrivacyCover
@@ -14,12 +14,12 @@ static int phase;
 - (void)prepareForBlackout { self.blanking=YES; }
 - (void)hide { assert(self.blanking && phase==2); self.blanking=NO; phase++; }
 @end
-@interface HandoffTest:Shade
+@interface HandoffTest:AppDelegate
 @end
 @implementation HandoffTest
 - (void)schedule { assert(phase==3 && !cover); [super schedule]; }
 - (void)check {
-    flow=(ShadeState){.phase=Reblanking,.requiresAuth=YES};
+    flow=(SessionState){.phase=Reblanking,.requiresAuth=YES};
     cover=[TestCurtain new];
     helper=[NSTask new];
     helper.launchPath=NSBundle.mainBundle.executablePath;
@@ -35,7 +35,7 @@ static int phase;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.08]];
     assert(!cover.blanking && (flow.phase==Reblanking) && !acknowledged);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.8]];
-    assert(!cover && flow.phase==Shaded && acknowledged && sample.baseline && poller.valid);
+    assert(!cover && flow.phase==ScreenHidden && acknowledged && sample.baseline && poller.valid);
     [poller invalidate];
     assert(sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,EndProtection));
     [helper waitUntilExit];assert(helper.terminationStatus==0);

@@ -1,5 +1,5 @@
 #define main oldtest
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 #include <assert.h>
 @interface SimulatedPanel:NSObject
@@ -24,7 +24,7 @@
 - (void)layout {}
 - (void)hide { [self.motion invalidate]; }
 @end
-@interface AttachmentAuthTest:Shade
+@interface AttachmentAuthTest:AppDelegate
 @end
 @implementation AttachmentAuthTest
 - (BOOL)canPrepareAttachment {return NO;}
@@ -43,7 +43,7 @@
     reconnect=[ReconnectCover new];
     SimulatedPanel *window=[SimulatedPanel new];
     reconnect.windows[@3]=(id)window;
-    flow=(ShadeState){.phase=Shaded,.requiresAuth=mode>0};
+    flow=(SessionState){.phase=ScreenHidden,.requiresAuth=mode>0};
     if(mode!=4) [reconnect.wakeCandidates addObject:@3];
     lastDisplayChange=now();
     [self displayCoverCreated];

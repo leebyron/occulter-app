@@ -10,7 +10,7 @@ static int counterReads;
 #define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) (++counterReads)
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 
 @interface FakeBlocker:InputBlocker
@@ -21,19 +21,19 @@ static int counterReads;
 - (void)stop { self.stopped=YES; }
 @end
 
-@interface PendingSettings:ShadeSettings
+@interface PendingSettings:OcculterSettings
 @end
 @implementation PendingSettings
 - (BOOL)awaitingAccess { return YES; }
 @end
 
-@interface BlockingTest:Shade
+@interface BlockingTest:AppDelegate
 @end
 @implementation BlockingTest {
     int wakes, starts;
 }
-- (BOOL)advance:(ShadeEvent)event {
-    if (event==StartShade || event==StartProtectedShade) {
+- (BOOL)advance:(SessionEvent)event {
+    if (event==StartHide || event==StartProtectedHide) {
         starts++;
         return NO; // Stop before the display helper launches.
     }
@@ -69,11 +69,11 @@ static int counterReads;
     FakeBlocker *fake=[FakeBlocker new];
     blocker=fake;
     fake.enabled=YES;
-    flow=(ShadeState){.phase=Reblanking,.requiresAuth=YES};
+    flow=(SessionState){.phase=Reblanking,.requiresAuth=YES};
     helper=[NSTask new];
     pipe=[NSPipe pipe];
     [self finishBlackoutHandoff];
-    assert(flow.phase==Shaded && poller.valid);
+    assert(flow.phase==ScreenHidden && poller.valid);
     [self tick];
     assert(!counterReads && !wakes && !sample.checking);
     fake.enabled=NO;

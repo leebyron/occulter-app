@@ -31,7 +31,7 @@ static NSString *countdownText(NSTimeInterval remaining) {
 #import "Recovery.h"
 #endif
 
-#import "ShadeDiagnostics.h"
+#import "Diagnostics.h"
 #import "CrashGuard.h"
 #import "DisplayEvents.h"
 #import "ReconnectCover.h"
@@ -40,11 +40,11 @@ static NSString *countdownText(NSTimeInterval remaining) {
 
 // Native submenu tracking consumes events before sendEvent: or local
 // monitors. Observe releases as AppKit dequeues them, only for our menu.
-@interface ShadeApplication : NSApplication
+@interface OcculterApplication : NSApplication
 @property(copy) void (^menuRelease)(NSEvent *);
 @property(copy) BOOL (^menuInput)(NSEvent *);
 @end
-@implementation ShadeApplication
+@implementation OcculterApplication
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)limit
                            inMode:(NSRunLoopMode)mode dequeue:(BOOL)dequeue {
     NSEvent *event=[super nextEventMatchingMask:mask untilDate:limit inMode:mode dequeue:dequeue];
@@ -56,7 +56,7 @@ static NSString *countdownText(NSTimeInterval remaining) {
 }
 @end
 
-#import "ShadeState.h"
+#import "SessionState.h"
 
 // A hide request has a synchronous result. The menu can also report a
 // filter that stopped later, after the helper successfully launched.
@@ -64,7 +64,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
-@interface Shade : NSObject <NSApplicationDelegate,NSMenuDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     KeepAwake *power;
@@ -73,7 +73,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     UntilTimePicker *untilPicker;
     NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem;
     ShortcutRow *shortcutRow;
-    ShadeSettings *settings;
+    OcculterSettings *settings;
     InputBlocker *blocker;
     BOOL blockingWarning;
     NSDictionary *combination;
@@ -94,7 +94,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     CGFloat eyeLevel, rightEyeLevel, eyeTilt;
     BOOL failed, pending, recovering;
     unsigned recoveryAttempts;
-    ShadeState flow;
+    SessionState flow;
     PrivacyCover *cover,*preparedCover;
     NSNumber *earlyAuthResult;
     NSRect lastBarRect,lastBarScreen;
@@ -121,14 +121,14 @@ typedef NS_ENUM(unsigned, HideResult) {
 static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     EventHotKeyID ident={0};
     if (GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,NULL,
-                          sizeof(ident),NULL,&ident)!=noErr || ident.signature!='Shde' || ident.id!=1)
+                          sizeof(ident),NULL,&ident)!=noErr || ident.signature!='Occl' || ident.id!=1)
         return eventNotHandledErr;
-    Shade *app=(__bridge Shade *)ctx;
+    AppDelegate *app=(__bridge AppDelegate *)ctx;
     [app toggle:nil];
     return noErr;
 }
 
-@implementation Shade
+@implementation AppDelegate
 - (BOOL)stayAwakeActive {
     return awakeMinutes!=0 || flow.temporaryAwake;
 }
@@ -136,11 +136,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     BOOL enabled=!flow.pauses && [self stayAwakeActive];
     if (power.enabled!=enabled) power.enabled=enabled;
 }
-- (BOOL)advance:(ShadeEvent)event {
-    ShadePhase previous=flow.phase;
+- (BOOL)advance:(SessionEvent)event {
+    SessionPhase previous=flow.phase;
     if (!advanceState(&flow,event,awakeMinutes!=0)) return NO;
     [self syncPower];
-    os_log(shadeLog(),"Shade event %{public}u moved from %{public}s to %{public}s",
+    os_log(occulterLog(),"Session event %{public}u moved from %{public}s to %{public}s",
         event,phaseName(previous),phaseName(flow.phase));
     return YES;
 }
@@ -161,7 +161,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     cover=nil;
 }
 // The macOS authentication agent becomes frontmost while it owns the
-// dialog. Shade's presentation options apply only when Shade is active.
+// dialog. Occulter's presentation options apply only when Occulter is active.
 - (void)coverFocusChanged:(NSNotification *)note {
     if (!cover || !auth || helper || cover.busy || flow.pauses || lockRequestUntil>now()) return;
     NSRunningApplication *app=note.userInfo[NSWorkspaceApplicationKey];
@@ -178,7 +178,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (PrivacyCover *)newCover {
     PrivacyCover *result=[PrivacyCover new];
     result.anchor=item.button;
-    // Use the pre-shade position if the status item is still in the
+    // Use the position from before hiding if the status item is still in the
     // temporary headless display's coordinate system during reconnect.
     [result acceptBarRect:lastBarRect screenFrame:lastBarScreen];
     return result;
@@ -187,7 +187,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (cover) return;
     cover=preparedCover?:[self newCover];
     preparedCover=nil;
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     cover.openMenu=^(NSButton *button){ [owner showCurtainMenu:button]; };
     [cover show];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(coverFocusChanged:)
@@ -207,11 +207,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (void)ensureDeadline {
     // One deadline covers the prompt, menu tracking and any replacement prompt.
     if (authTimeout.valid || flow.pauses) return;
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     NSTimeInterval timeout=pausedAuth>0?pausedAuth:30;
     pausedAuth=0;
     authTimeout=[NSTimer timerWithTimeInterval:timeout repeats:NO block:^(NSTimer *timer) {
-        Shade *app=owner;
+        AppDelegate *app=owner;
         if (app && app->authTimeout==timer) [app returnToBlack];
     }];
     [NSRunLoop.mainRunLoop addTimer:authTimeout forMode:NSRunLoopCommonModes];
@@ -334,7 +334,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [self completeAuth:context success:NO];
         return;
     }
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     [self ensureDeadline];
     [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication
         localizedReason:@"show the screen"
@@ -349,9 +349,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     blocker=nil;
 }
 - (InputBlocker *)newBlocker {
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     return [[InputBlocker alloc] initWithWake:^(InputBlocker *source){
-        Shade *app=owner;
+        AppDelegate *app=owner;
         // A deferred wake may belong to a previous hide or reblank.
         if (!app || app->blocker!=source) return;
         if (![source active]) app->blockingWarning=YES;
@@ -366,7 +366,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     return blocker!=nil;
 }
 - (void)requestWake { [self wakeWithEvent:WakeInput]; }
-- (void)wakeWithEvent:(ShadeEvent)event {
+- (void)wakeWithEvent:(SessionEvent)event {
     if (flow.pauses || !helper || !pipe || cover) return;
     if (![self advance:event]) return;
     if (!flow.requiresAuth) { [self restore]; return; }
@@ -391,7 +391,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
             if (restored) self->recoveryAttempts=0;
             else if (self->recoveryAttempts<5) {
                 NSTimeInterval delay=3*(1u<<self->recoveryAttempts++);
-                os_log_error(shadeLog(),"Display recovery retry in %{public}.0f seconds",delay);
+                os_log_error(occulterLog(),"Display recovery retry in %{public}.0f seconds",delay);
                 [self performSelector:@selector(retryRestore) withObject:nil afterDelay:delay];
             }
             [self refresh];
@@ -530,7 +530,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)waitForBlackout:(NSTask *)task output:(NSPipe *)output {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
-        // A second message signals that an attached display could not be shaded.
+        // A second message signals that an attached display could not be hidden.
         for (;;) {
             NSData *ready=[output.fileHandleForReading readDataOfLength:1];
             if (!ready.length) return;
@@ -573,7 +573,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
                     return;
                 }
                 if (message!='1' && message!=BlackConfirmed) return;
-                if (message=='1' && self->flow.phase==Shading) [self advance:PanelReady];
+                if (message=='1' && self->flow.phase==HidingScreen) [self advance:PanelReady];
                 if (message==BlackConfirmed && self->flow.phase!=Reblanking) {
                     [self connectedDisplaysSettled];
                     return;
@@ -627,9 +627,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (void)watchHelper:(NSTask *)task starting:(BOOL)starting {
     if (!task.running) return;
     [helperWatchdog invalidate];
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     helperWatchdog=[NSTimer timerWithTimeInterval:15 repeats:NO block:^(NSTimer *timer){
-        Shade *app=owner;
+        AppDelegate *app=owner;
         if (!app || app->helper!=task || !task.running) return;
         app->helperWatchdog=nil;
         if (starting && (app->acknowledged || !app->pipe)) return;
@@ -637,7 +637,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         guardLog("display helper stalled; recovering snapshot");
         [task terminate];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-            Shade *current=owner;
+            AppDelegate *current=owner;
             if (current && current->helper==task && task.running) kill(task.processIdentifier,SIGKILL);
         });
     }];
@@ -716,14 +716,14 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         lastBarScreen=bar.screen.frame;
     }
     failed=NO;
-    if (flow.phase!=Reblanking && ![self advance:[self requiresAuthentication]?StartProtectedShade:StartShade]) {
+    if (flow.phase!=Reblanking && ![self advance:[self requiresAuthentication]?StartProtectedHide:StartHide]) {
         [self stopBlocking];
         return HideUnavailable;
     }
     helper=[NSTask new];
     helper.executableURL=NSBundle.mainBundle.executableURL;
     BOOL animate=!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
-    NSString *mode=animate?@"--shade-fade":@"--shade";
+    NSString *mode=animate?@"--blackout-fade":@"--blackout";
     helper.arguments=flow.requiresAuth?@[mode,@(duration).stringValue,@"--guard"]:@[mode,@(duration).stringValue];
     acknowledged=NO;
     lastHelperReply=now();
@@ -732,10 +732,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     helper.standardInput=pipe;
     NSPipe *ready=[NSPipe pipe];
     helper.standardOutput=ready;
-    __weak Shade *weakSelf=self;
+    __weak AppDelegate *weakSelf=self;
     helper.terminationHandler=^(NSTask *task){
         dispatch_async(dispatch_get_main_queue(), ^{
-            Shade *self=weakSelf;
+            AppDelegate *self=weakSelf;
             if (!self) return;
             if (self->curtainGuard==task) {
                 [self endGuard];
@@ -794,7 +794,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     EventHotKeyRef next=NULL;
     // Register only the configured shortcut. Global registrations for
     // ordinary keys also swallow System Events keystrokes intended for apps.
-    EventHotKeyID ident={'Shde',1};
+    EventHotKeyID ident={'Occl',1};
     if (RegisterEventHotKey(keyCode.unsignedIntValue,mods.unsignedIntValue,ident,
                             GetApplicationEventTarget(),kEventHotKeyExclusive,&next)!=noErr) return NO;
     if (hotkey && UnregisterEventHotKey(hotkey)!=noErr) {
@@ -849,12 +849,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!animate) { [self renderEyes:target right:target tilt:0]; return; }
     double start=now()-phase;
     CGFloat from=eyeLevel, rightFrom=rightEyeLevel, startTilt=eyeTilt;
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     BOOL closing=pose==0;
     CGFloat (*closeEyes)(CGFloat,double)=timedClose?closingLevel:manualClosingLevel;
     double lag=power.enabled?0:manualLag;
     eyeAnimation=[NSTimer timerWithTimeInterval:1.0/60 repeats:YES block:^(NSTimer *timer) {
-        Shade *app=owner;
+        AppDelegate *app=owner;
         if (!app) { [timer invalidate]; return; }
         double elapsed=now()-start;
         CGFloat goal=poseLevel((int)app->eyePose);
@@ -872,14 +872,14 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSRunLoop.mainRunLoop addTimer:eyeAnimation forMode:NSRunLoopCommonModes];
 }
 // The idle poll already tracks activity. Wake only at pose boundaries for the
-// absolute awake deadline, including when automatic shading is disabled.
+// absolute awake deadline, including when automatic hiding is disabled.
 - (void)scheduleAwakePose {
     [poseTimer invalidate]; poseTimer=nil;
     if (flow.pauses || !awakeUntil || minutes || helper || cover) return;
     int pose=alertPose(awakeUntil.timeIntervalSinceNow,INFINITY);
     if (pose<=1) return;
     NSDate *boundary=[awakeUntil dateByAddingTimeInterval:-(pose-1)/4.0+.001];
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     poseTimer=[[NSTimer alloc] initWithFireDate:boundary interval:0 repeats:NO block:^(NSTimer *timer) {
         [owner updateIcon];
         [owner scheduleAwakePose];
@@ -1148,7 +1148,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     untilRow.autoresizingMask=NSViewWidthSizable;
     untilRow.accessibilityRole=NSAccessibilityMenuItemRole;
     untilRow.accessibilityLabel=@"Until";
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     untilRow.select=^{ [owner activateUntil]; };
     untilRow.edit=^{ [owner editUntil]; };
     untilRow.accessibilityCustomActions=@[[[NSAccessibilityCustomAction alloc] initWithName:@"Edit time"
@@ -1192,10 +1192,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
     [self refresh];
     if (menu!=keepAwake.menu || flow.pauses) return;
-    __weak Shade *weakSelf=self;
-    if ([NSApp isKindOfClass:ShadeApplication.class]) {
-        ((ShadeApplication *)NSApp).menuInput=^BOOL(NSEvent *event){ return [weakSelf handleUntilEvent:event]; };
-        ((ShadeApplication *)NSApp).menuRelease=^(NSEvent *event){ [weakSelf handleMenuRelease:event]; };
+    __weak AppDelegate *weakSelf=self;
+    if ([NSApp isKindOfClass:OcculterApplication.class]) {
+        ((OcculterApplication *)NSApp).menuInput=^BOOL(NSEvent *event){ return [weakSelf handleUntilEvent:event]; };
+        ((OcculterApplication *)NSApp).menuRelease=^(NSEvent *event){ [weakSelf handleMenuRelease:event]; };
     }
     shortcutRow.didAttach=^{ [weakSelf updateCountdown]; };
     menuTracking=YES;
@@ -1208,7 +1208,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (remaining<=0) return;
     double period=remaining>900?60:1;
     double delay=remaining-(ceil(remaining/period)-1)*period+.01;
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     countdownTimer=[NSTimer timerWithTimeInterval:delay repeats:NO block:^(NSTimer *timer){
         [owner updateCountdown];
         [owner scheduleCountdown];
@@ -1239,9 +1239,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
     if (menu!=keepAwake.menu) return;
     [untilPicker dismiss];
-    if ([NSApp isKindOfClass:ShadeApplication.class]) {
-        ((ShadeApplication *)NSApp).menuRelease=nil;
-        ((ShadeApplication *)NSApp).menuInput=nil;
+    if ([NSApp isKindOfClass:OcculterApplication.class]) {
+        ((OcculterApplication *)NSApp).menuRelease=nil;
+        ((OcculterApplication *)NSApp).menuInput=nil;
     }
     awakeHighlighted=durationHasFocus=menuTracking=NO;
     [countdownTimer invalidate];
@@ -1283,7 +1283,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (active && (reason==PauseSleep || (reason==PauseLock && [self sessionIsLocked])))
         [self handoffToSystem];
     if (!changed) return;
-    os_log_info(shadeLog(),"Pause reasons %{public}lu",(unsigned long)flow.pauses);
+    os_log_info(occulterLog(),"Pause reasons %{public}lu",(unsigned long)flow.pauses);
     if (flow.pauses) {
         pausedAwake=MAX(0,awakeUntil.timeIntervalSinceNow);
         pausedIdle=minutes?MAX(0,now()-activity):0;
@@ -1326,7 +1326,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     BOOL locked=[self sessionIsLocked];
     if (locked==expected) { [self setPause:PauseLock active:locked]; return; }
     if (!attempts) return;
-    __weak Shade *owner=self;
+    __weak AppDelegate *owner=self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
         [owner reconcileLockEvent:observation expected:expected attempts:attempts-1];
     });
@@ -1370,10 +1370,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self loadAwake];
     EventTypeSpec type={kEventClassKeyboard,kEventHotKeyPressed};
     InstallApplicationEventHandler(key,1,&type,(__bridge void *)self,NULL);
-    settings=[ShadeSettings new];
-    __weak Shade *owner=self;
+    settings=[OcculterSettings new];
+    __weak AppDelegate *owner=self;
     settings.apply=^BOOL(NSDictionary *choice){
-        Shade *app=owner;
+        AppDelegate *app=owner;
         if (![app installShortcut:choice]) return NO;
         [NSUserDefaults.standardUserDefaults setObject:choice forKey:@"ToggleShortcut"];
         [app refresh];
@@ -1385,7 +1385,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!combination) {
         __block int retries=20;
         [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
-            Shade *app=owner;
+            AppDelegate *app=owner;
             if (!app || app->combination || --retries<=0) { [timer invalidate]; return; }
             if ([app installShortcut:saved?:defaultShortcut()]) {
                 [timer invalidate];
@@ -1472,8 +1472,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 
 #import "IntentBridge.h"
 NSString *OcculterPerform(NSArray<NSString *> *args) {
-    Shade *owner=(Shade *)NSApp.delegate;
-    if (![owner isKindOfClass:Shade.class]) return @"Occulter is starting. Try again.";
+    AppDelegate *owner=(AppDelegate *)NSApp.delegate;
+    if (![owner isKindOfClass:AppDelegate.class]) return @"Occulter is starting. Try again.";
     return [owner handleCommand:args][@"error"];
 }
 
@@ -1481,19 +1481,19 @@ int main(int argc,char **argv) {
     @autoreleasepool {
         prepareRecoveryCurtain=prepareEmergency;
         BOOL guard=argc==4 && !strcmp(argv[3],"--guard");
-        if ((argc==3 || guard) && (!strcmp(argv[1],"--shade") || !strcmp(argv[1],"--shade-fade")))
-            return shade(MAX(0,atoi(argv[2])),!strcmp(argv[1],"--shade-fade"),guard);
+        if ((argc==3 || guard) && (!strcmp(argv[1],"--blackout") || !strcmp(argv[1],"--blackout-fade")))
+            return runDisplayHelper(MAX(0,atoi(argv[2])),!strcmp(argv[1],"--blackout-fade"),guard);
 #ifndef MOCK_DISPLAY
         // The kernel releases this lock on exit, including a crash.
         int instance=acquire([recordURL().URLByDeletingLastPathComponent URLByAppendingPathComponent:@"app"]);
         if (instance<0 && errno==EWOULDBLOCK) {
-            os_log_info(shadeLog(),"Existing menu app already owns the session");
+            os_log_info(occulterLog(),"Existing menu app already owns the session");
             return 0;
         }
-        if (instance<0) os_log_error(shadeLog(),"Menu app could not acquire the instance lock");
+        if (instance<0) os_log_error(occulterLog(),"Menu app could not acquire the instance lock");
 #endif
-        NSApplication *app=ShadeApplication.sharedApplication;
-        __attribute__((objc_precise_lifetime)) Shade *delegate=[Shade new];
+        NSApplication *app=OcculterApplication.sharedApplication;
+        __attribute__((objc_precise_lifetime)) AppDelegate *delegate=[AppDelegate new];
         app.delegate=delegate;
         [app run];
 #ifndef MOCK_DISPLAY

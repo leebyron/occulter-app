@@ -4,47 +4,47 @@
 typedef NS_OPTIONS(NSUInteger, PauseReason) {
     PauseLock=1, PauseSleep=2, PauseSession=4, PauseSaver=8, PauseDisplays=16
 };
-typedef NS_ENUM(unsigned, ShadePhase) {
-    Awake, Shading, Shaded, Reconnecting, Waking, AttachmentWake,
+typedef NS_ENUM(unsigned, SessionPhase) {
+    Awake, HidingScreen, ScreenHidden, Reconnecting, Waking, AttachmentWake,
     Authenticating, Reblanking, Revealing, PhaseCount
 };
-typedef NS_ENUM(unsigned, ShadeEvent) {
-    StartShade, StartProtectedShade, PanelReady, PanelChanged, PanelSettled,
+typedef NS_ENUM(unsigned, SessionEvent) {
+    StartHide, StartProtectedHide, PanelReady, PanelChanged, PanelSettled,
     WakeInput, WakeAttachment, RestoreFinished, RequestBlack, AuthAccepted,
     RevealFinished, SystemHandoff, EventCount
 };
 typedef struct {
-    ShadePhase phase;
+    SessionPhase phase;
     PauseReason pauses;
     BOOL requiresAuth;
     BOOL temporaryAwake; // Owned by this hide until reveal, handoff or an explicit choice.
     uint64_t revision;
-} ShadeState;
+} SessionState;
 
-static const char *phaseName(ShadePhase phase) {
-    static const char *names[]={"awake","shading","shaded","reconnecting","waking",
+static const char *phaseName(SessionPhase phase) {
+    static const char *names[]={"awake","hiding","hidden","reconnecting","waking",
         "attachment wake","authenticating","reblanking","revealing"};
     return phase<PhaseCount?names[phase]:"unknown";
 }
-static BOOL advanceState(ShadeState *s, ShadeEvent event, BOOL awakeConfigured) {
-    ShadePhase p=s->phase, next=p;
+static BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigured) {
+    SessionPhase p=s->phase, next=p;
     switch (event) {
-        case StartShade: case StartProtectedShade:
+        case StartHide: case StartProtectedHide:
             if (p!=Awake || s->pauses) return NO;
-            s->requiresAuth=event==StartProtectedShade;
+            s->requiresAuth=event==StartProtectedHide;
             s->temporaryAwake=!awakeConfigured;
-            next=Shading; break;
+            next=HidingScreen; break;
         case PanelReady:
-            if (p!=Shading && p!=Reblanking) return NO;
-            next=Shaded; break;
+            if (p!=HidingScreen && p!=Reblanking) return NO;
+            next=ScreenHidden; break;
         case PanelChanged:
-            if (p!=Shaded && p!=Shading) return NO;
+            if (p!=ScreenHidden && p!=HidingScreen) return NO;
             next=Reconnecting; break;
         case PanelSettled:
             if (p!=Reconnecting) return NO;
-            next=Shaded; break;
+            next=ScreenHidden; break;
         case WakeInput: case WakeAttachment:
-            if (s->pauses || (p!=Shaded && p!=Shading && p!=Reconnecting)) return NO;
+            if (s->pauses || (p!=ScreenHidden && p!=HidingScreen && p!=Reconnecting)) return NO;
             if (event==WakeAttachment && (p!=Reconnecting || !s->requiresAuth)) return NO;
             next=event==WakeAttachment?AttachmentWake:Waking; break;
         case RestoreFinished:
@@ -66,7 +66,7 @@ static BOOL advanceState(ShadeState *s, ShadeEvent event, BOOL awakeConfigured) 
     s->revision++;
     return YES;
 }
-static BOOL setPauseReason(ShadeState *s,PauseReason reason,BOOL active) {
+static BOOL setPauseReason(SessionState *s,PauseReason reason,BOOL active) {
     BOOL paused=s->pauses!=0;
     if (active) s->pauses|=reason;
     else s->pauses&=~reason;

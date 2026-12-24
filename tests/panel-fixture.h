@@ -27,7 +27,7 @@ static NSURL *temp;
 #define CGGetDisplayTransferByTable getTable
 #define CGDisplayRestoreColorSyncSettings() abort()
 #define CGDisplayCreateUUIDFromDisplayID(d) CFUUIDCreateFromUUIDBytes(NULL,((CFUUIDBytes){.byte15=(uint8_t)d}))
-#define SHADE_TEST_RECORD_URL temp
+#define OCCULTER_TEST_RECORD_URL temp
 #import "Recovery.h"
 #import "CurtainActions.h"
 #import "CrashGuard.h"

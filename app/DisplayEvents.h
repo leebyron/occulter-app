@@ -2,7 +2,7 @@
 #import <fcntl.h>
 #import <unistd.h>
 #import <errno.h>
-#import "ShadeDiagnostics.h"
+#import "Diagnostics.h"
 
 // Both processes use the same monotonic clock. Record the callback time even
 // if the display worker is still inside a slow WindowServer operation.
@@ -15,8 +15,8 @@ static void displayLog(const char *format,...) {
     vsnprintf(message,sizeof(message),format,args);
     va_end(args);
     double timestamp=displayTime();
-    os_log_info(shadeLog(),"Display %{public}.6f %{public}s",timestamp,message);
-    if (isatty(STDERR_FILENO) || getenv("SHADE_STDERR"))
+    os_log_info(occulterLog(),"Display %{public}.6f %{public}s",timestamp,message);
+    if (isatty(STDERR_FILENO) || getenv("OCCULTER_STDERR"))
         fprintf(stderr,"Display %.6f %s\n",timestamp,message);
 }
 
@@ -53,7 +53,7 @@ static BOOL makeDisplayChannel(void) {
 }
 static int startDisplayEvents(void) {
     if (!makeDisplayChannel()) { displayLog("channel unavailable"); return -1; }
-#ifdef SHADE_TEST_RECORD_URL
+#ifdef OCCULTER_TEST_RECORD_URL
     return displayEvents[0];
 #else
     CGError error=CGDisplayRegisterReconfigurationCallback(displayChanged,NULL);
@@ -62,7 +62,7 @@ static int startDisplayEvents(void) {
 #endif
 }
 static void stopDisplayEvents(int fd) {
-#ifndef SHADE_TEST_RECORD_URL
+#ifndef OCCULTER_TEST_RECORD_URL
     if (fd>=0) CGDisplayRemoveReconfigurationCallback(displayChanged,NULL);
 #endif
 }

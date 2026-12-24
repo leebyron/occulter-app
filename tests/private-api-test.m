@@ -108,7 +108,7 @@ int main(int argc,char **argv){ @autoreleasepool {
         }
         assert(p.committed);
     } else if (!strcmp(missing,"time") || !strcmp(missing,"ControlCenterCopyClockDateFormatter")) {
-        ShadeClock *clock=[[ShadeClock alloc] initWithPreferences:@{@"ShowSeconds":@YES}
+        MenuClock *clock=[[MenuClock alloc] initWithPreferences:@{@"ShowSeconds":@YES}
             locale:[NSLocale localeWithLocaleIdentifier:@"en_GB"] useSystem:YES];
         BOOL missingTime=!strcmp(missing,"time");
         assert(lookups==2 && clock.systemFormat==missingTime);

@@ -35,9 +35,9 @@
 
 // This is an app-level privacy curtain. Only macOS draws the authentication
 // dialog and receives credentials. The panels have no editable controls.
-@interface ShadeCoverWindow : NSWindow
+@interface PrivacyCoverWindow : NSWindow
 @end
-@implementation ShadeCoverWindow
+@implementation PrivacyCoverWindow
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return YES; }
 @end
@@ -47,7 +47,7 @@
 @property(weak) NSStatusBarButton *anchor;
 @property(copy) void (^openMenu)(NSButton *);
 @property(strong) NSTimer *clockTimer,*motion;
-@property(strong) ShadeClock *clock;
+@property(strong) MenuClock *clock;
 @property EyePair pose;
 @property CGFloat rightInset,barHeight,buttonWidth,topInset;
 @property BOOL busy,peekStarted,blanking,needsBarMeasurement;
@@ -102,10 +102,10 @@
     }
     NSDictionary *prefs=[NSUserDefaults.standardUserDefaults persistentDomainForName:@"com.apple.menuextra.clock"]?:@{};
     if (![self.clock.preferences isEqual:prefs])
-        self.clock=[[ShadeClock alloc] initWithPreferences:prefs locale:NSLocale.currentLocale useSystem:YES];
+        self.clock=[[MenuClock alloc] initWithPreferences:prefs locale:NSLocale.currentLocale useSystem:YES];
     NSDate *date=NSDate.date;
     for (NSWindow *w in self.windows)
-        [(ShadeClockField *)[w.contentView viewWithTag:2] updateWithClock:self.clock atDate:date];
+        [(MenuClockField *)[w.contentView viewWithTag:2] updateWithClock:self.clock atDate:date];
 }
 - (void)render:(EyePair)pose {
     self.pose=pose;
@@ -167,7 +167,7 @@
     [NSRunLoop.mainRunLoop addTimer:self.motion forMode:NSRunLoopCommonModes];
 }
 - (NSTextField *)clockFieldInBounds:(NSRect)bounds after:(CGFloat)start centerY:(CGFloat)y {
-    ShadeClockField *clock=[ShadeClockField labelWithString:@""];
+    MenuClockField *clock=[MenuClockField labelWithString:@""];
     clock.tag=2;
     clock.font=[NSFont monospacedDigitSystemFontOfSize:[NSFont menuBarFontOfSize:0].pointSize weight:NSFontWeightRegular];
     clock.textColor=[NSColor colorWithWhite:1 alpha:.9];
@@ -182,7 +182,7 @@
     [self measureBar];
     NSMutableArray *next=[NSMutableArray array];
     for (NSScreen *screen in NSScreen.screens) {
-        ShadeCoverWindow *w=[[ShadeCoverWindow alloc] initWithContentRect:screen.frame
+        PrivacyCoverWindow *w=[[PrivacyCoverWindow alloc] initWithContentRect:screen.frame
             styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
         w.releasedWhenClosed=NO;
         w.opaque=YES;

@@ -2,7 +2,7 @@
 #define CGDisplaySerialNumber(d) ((d)==7?0:123)
 #define CGDisplayIsBuiltin(d) 0
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 #import <assert.h>
 @interface SimulatedPanel:NSObject
@@ -21,7 +21,7 @@
     return (id)panel;
 }
 @end
-@interface ReconnectTest:Shade
+@interface ReconnectTest:AppDelegate
 @end
 @implementation ReconnectTest
 - (void)showCover { cover=[PrivacyCover new]; }
@@ -44,7 +44,7 @@
     [self restore];
     assert(mask.dismissed && !reconnect && !pipe);
     for (int mode=0;mode<2;mode++) {
-        flow=(ShadeState){.phase=Shaded,.requiresAuth=mode};
+        flow=(SessionState){.phase=ScreenHidden,.requiresAuth=mode};
         helper=[NSTask new];
         pipe=[NSPipe pipe];
         reconnect=[SimulatedReconnect new];

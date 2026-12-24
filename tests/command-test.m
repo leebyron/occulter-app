@@ -1,5 +1,5 @@
 #define main appmain
-#import "Shade.m"
+#import "Occulter.m"
 #undef main
 #include <assert.h>
 @interface FakePower:NSObject
@@ -7,13 +7,13 @@
 @end
 @implementation FakePower
 @end
-@interface CommandTest:Shade
+@interface CommandTest:AppDelegate
 @end
 @implementation CommandTest
 - (void)schedule {}
 // Exercise the production transitions without launching a display helper.
 - (HideResult)dark:(int)duration {
-    assert([self advance:StartProtectedShade]);
+    assert([self advance:StartProtectedHide]);
     helper=[NSTask new];
     assert([self advance:PanelReady]);
     return HideStarted;
@@ -69,7 +69,7 @@
     [self toggle:toggle];
     assert(flow.temporaryAwake && power.enabled);
     [self handleCommand:@[@"toggle"]];
-    assert(!power.enabled && !flow.temporaryAwake && flow.phase==Shaded);
+    assert(!power.enabled && !flow.temporaryAwake && flow.phase==ScreenHidden);
     [self handleCommand:@[@"toggle"]];
     assert(awakeMinutes==30 && minutes==5);
     NSDate *end=awakeUntil;
@@ -78,7 +78,7 @@
     [self handleCommand:@[@"hide"]];
     assert(!flow.temporaryAwake && awakeUntil==end);
     [self expireAwake:awakeTimer];
-    assert(!power.enabled && flow.phase==Shaded);
+    assert(!power.enabled && flow.phase==ScreenHidden);
     [self showAndAuthenticate];
     assert(!power.enabled);
 
@@ -89,13 +89,13 @@
     [self handleCommand:@[@"stop"]];
     [self handleCommand:@[@"hide"]];
     [self handleCommand:@[@"stop"]];
-    assert(!power.enabled && flow.phase==Shaded && flow.requiresAuth);
+    assert(!power.enabled && flow.phase==ScreenHidden && flow.requiresAuth);
     [self showAndAuthenticate];
     assert(!power.enabled);
 
-    assert([self advance:StartShade] && power.enabled);
+    assert([self advance:StartHide] && power.enabled);
     assert([self advance:RestoreFinished] && !power.enabled);
-    assert([self advance:StartProtectedShade] && power.enabled);
+    assert([self advance:StartProtectedHide] && power.enabled);
     assert([self advance:SystemHandoff] && !power.enabled);
 }
 - (void)run {
@@ -119,12 +119,12 @@
     [self handleCommand:@[@"toggle"]]; assert(awakeMinutes==90);
     [self handleCommand:@[@"until",@"5pm"]]; assert(awakeMinutes==AwakeUntilTime);
     [self handleCommand:@[@"awake"]]; assert(awakeMinutes==-1);
-    flow.requiresAuth=YES; flow.phase=Shaded;
+    flow.requiresAuth=YES; flow.phase=ScreenHidden;
     assert([self handleCommand:@[@"hide"]][@"error"]);
     [self handleCommand:@[@"stop"]];
-    assert(!awakeMinutes && flow.phase==Shaded && flow.requiresAuth);
+    assert(!awakeMinutes && flow.phase==ScreenHidden && flow.requiresAuth);
     flow.pauses=PauseLock;
-    assert([self handleCommand:@[@"show"]][@"error"] && flow.phase==Shaded);
+    assert([self handleCommand:@[@"show"]][@"error"] && flow.phase==ScreenHidden);
     flow.pauses=0;
     assert(![self handleCommand:@[@"show"]][@"error"] && flow.phase==Waking && flow.requiresAuth);
     assert([self advance:RestoreFinished] && flow.phase==Authenticating);

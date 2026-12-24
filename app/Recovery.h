@@ -3,7 +3,7 @@
 #import <dlfcn.h>
 #import <fcntl.h>
 #import <sys/file.h>
-#import "ShadeDiagnostics.h"
+#import "Diagnostics.h"
 
 static int (*readLevel)(CGDirectDisplayID,float *);
 static int (*writeLevel)(CGDirectDisplayID,float);
@@ -39,8 +39,8 @@ static NSString *identity(CGDirectDisplayID d) {
 }
 
 static NSURL *recordURL(void) {
-#ifdef SHADE_TEST_RECORD_URL
-    return SHADE_TEST_RECORD_URL;
+#ifdef OCCULTER_TEST_RECORD_URL
+    return OCCULTER_TEST_RECORD_URL;
 #else
     NSURL *base=[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
         inDomains:NSUserDomainMask].firstObject;
@@ -123,7 +123,7 @@ static BOOL restoreState(NSURL *url) {
     if (![NSFileManager.defaultManager fileExistsAtPath:url.path]) return YES;
     NSDictionary *s=[NSDictionary dictionaryWithContentsOfURL:url error:nil];
     if (!validDisplayRecord(s)) {
-        os_log_error(shadeLog(),"Invalid display recovery record preserved");
+        os_log_error(occulterLog(),"Invalid display recovery record preserved");
         return NO;
     }
     CGDirectDisplayID ids[64]; uint32_t num=0;

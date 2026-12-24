@@ -3,17 +3,17 @@
 
 // The macOS 27 menu extra uses Control Center's date and time formatters.
 // Resolve at runtime so a missing private framework never blocks the curtain.
-typedef NSDateFormatter *(*ShadeClockCopy)(void) __attribute__((ns_returns_retained));
-typedef NSDateFormatter *(*ShadeClockPart)(void) __attribute__((swiftcall,ns_returns_retained));
+typedef NSDateFormatter *(*MenuClockCopy)(void) __attribute__((ns_returns_retained));
+typedef NSDateFormatter *(*MenuClockPart)(void) __attribute__((swiftcall,ns_returns_retained));
 
-@interface ShadeClock : NSObject
+@interface MenuClock : NSObject
 @property(strong) NSDateFormatter *full,*time;
 @property(copy) NSDictionary *preferences;
 @property BOOL analog,flash,automaticDate,systemFormat;
 - (instancetype)initWithPreferences:(NSDictionary *)prefs locale:(NSLocale *)locale useSystem:(BOOL)system;
 @end
 
-@implementation ShadeClock
+@implementation MenuClock
 - (instancetype)initWithPreferences:(NSDictionary *)prefs locale:(NSLocale *)locale useSystem:(BOOL)system {
     if (!(self=[super init])) return nil;
     _preferences=[prefs copy];
@@ -21,8 +21,8 @@ typedef NSDateFormatter *(*ShadeClockPart)(void) __attribute__((swiftcall,ns_ret
     _flash=!_analog && [prefs[@"FlashDateSeparators"] boolValue];
     _automaticDate=[prefs[@"ShowDate"] integerValue]==0;
     if (system) {
-        static ShadeClockCopy copyClock;
-        static ShadeClockPart copyTime;
+        static MenuClockCopy copyClock;
+        static MenuClockPart copyTime;
         static dispatch_once_t once;
         dispatch_once(&once,^{
             void *framework=dlopen("/System/Library/PrivateFrameworks/ControlCenter.framework/ControlCenter",RTLD_LOCAL|RTLD_LAZY);
@@ -64,12 +64,12 @@ typedef NSDateFormatter *(*ShadeClockPart)(void) __attribute__((swiftcall,ns_ret
 }
 @end
 
-@interface ShadeClockField : NSTextField
+@interface MenuClockField : NSTextField
 @property(strong) NSDate *dialDate;
-- (void)updateWithClock:(ShadeClock *)clock atDate:(NSDate *)date;
+- (void)updateWithClock:(MenuClock *)clock atDate:(NSDate *)date;
 @end
-@implementation ShadeClockField
-- (void)updateWithClock:(ShadeClock *)clock atDate:(NSDate *)date {
+@implementation MenuClockField
+- (void)updateWithClock:(MenuClock *)clock atDate:(NSDate *)date {
     self.dialDate=clock.analog?date:nil;
     self.accessibilityLabel=[clock.full stringFromDate:date];
     self.needsDisplay=YES;

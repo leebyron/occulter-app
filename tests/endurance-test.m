@@ -2,7 +2,7 @@
 #define main guardPanelTests
 #include "guard-panel-test.m"
 #undef main
-#import "ShadeState.h"
+#import "SessionState.h"
 #import <libproc.h>
 #import <mach/mach.h>
 
@@ -10,7 +10,7 @@ static unsigned randomNumber(unsigned *seed) {
     *seed = *seed * 1664525u + 1013904223u;
     return *seed >> 8;
 }
-static void transition(ShadeState *state,ShadeEvent event,ShadePhase phase) {
+static void transition(SessionState *state,SessionEvent event,SessionPhase phase) {
     assert(advanceState(state,event,NO) && state->phase==phase);
 }
 static struct proc_taskinfo resources(void) {
@@ -61,15 +61,15 @@ static void runBatch(int multiplier) {@autoreleasepool {
     int cancels=0,reconnects=0,pauses=0,crashes=0;
     unsigned seed=42;
     for (int i=0;i<rounds;i++) @autoreleasepool {
-        ShadeState state={0};
-        transition(&state,StartProtectedShade,Shading);
+        SessionState state={0};
+        transition(&state,StartProtectedHide,HidingScreen);
         if (i%20==0) {
-            if (randomNumber(&seed)%2) transition(&state,PanelReady,Shaded);
-            if (state.phase==Shaded && randomNumber(&seed)%2) transition(&state,WakeInput,Waking);
+            if (randomNumber(&seed)%2) transition(&state,PanelReady,ScreenHidden);
+            if (state.phase==ScreenHidden && randomNumber(&seed)%2) transition(&state,WakeInput,Waking);
             transition(&state,RestoreFinished,Authenticating);
             crashes++;
         } else {
-            transition(&state,PanelReady,Shaded);
+            transition(&state,PanelReady,ScreenHidden);
             if (i%9==0) {
                 transition(&state,PanelChanged,Reconnecting);
                 transition(&state,WakeAttachment,AttachmentWake);
@@ -79,7 +79,7 @@ static void runBatch(int multiplier) {@autoreleasepool {
         }
         if (i%9==1) {
             transition(&state,RequestBlack,Reblanking);
-            transition(&state,PanelReady,Shaded);
+            transition(&state,PanelReady,ScreenHidden);
             transition(&state,WakeInput,Waking);
             transition(&state,RestoreFinished,Authenticating);
             cancels++;

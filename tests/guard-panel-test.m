@@ -41,7 +41,7 @@ static NSURL *temp;
 #define CGGetDisplayTransferByTable getTable
 #define CGDisplayRestoreColorSyncSettings() abort()
 #define CGDisplayCreateUUIDFromDisplayID(d) CFUUIDCreateFromUUIDBytes(NULL,((CFUUIDBytes){.byte15=(uint8_t)d}))
-#define SHADE_TEST_RECORD_URL temp
+#define OCCULTER_TEST_RECORD_URL temp
 #import "Recovery.h"
 #import "CurtainActions.h"
 #import "CrashGuard.h"
@@ -81,7 +81,7 @@ int main(){@autoreleasepool{
                 close(writer);
             });
         }
-        assert(shade(0,i>=5,i!=4)==0);
+        assert(runDisplayHelper(0,i>=5,i!=4)==0);
         assert(!masked && confirmed==(i==0||i==2||i==5||i==6));
         assert(gammaMax[1]==1 && levels[1]==.65f && gammaMax[2]==.85f && levels[2]==.75f);
         dup2(orig,0);dup2(out,1);close(r[0]);
@@ -94,7 +94,7 @@ int main(){@autoreleasepool{
         assert(sendGuardCommand(f[1],OwnerAlive));
         if(protect) assert(sendGuardCommand(f[1],EndProtection));
         close(f[1]);
-        assert(shade(0,NO,protect)==0 && locks==4);
+        assert(runDisplayHelper(0,NO,protect)==0 && locks==4);
         assert(attachStep>7 && gammaMax[3]==.68f && levels[3]==.42f);
         dup2(orig,0);
     }
@@ -104,7 +104,7 @@ int main(){@autoreleasepool{
     assert(awaitCurtain(0,.03,NO)==-1);
     assert(sendGuardCommand(stuck[1],OwnerAlive));
     double start=now();
-    assert(shade(0,NO,YES)==0 && locks==5);
+    assert(runDisplayHelper(0,NO,YES)==0 && locks==5);
     assert(now()-start>=25 && now()-start<29 && gammaMax[1]==1 && levels[1]==.65f);
     close(stuck[1]);dup2(orig,0);
     puts("Transient attach, reconnect, both auth modes and frozen owner passed");

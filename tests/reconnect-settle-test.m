@@ -48,7 +48,7 @@ int main(){@autoreleasepool{
             assert(sendGuardCommand(writer,EndProtection));
             close(writer);
         });
-        assert(shade(0,NO,YES)==0 && !locks && levels[1]==.65f && gammaMax[1]==1);
+        assert(runDisplayHelper(0,NO,YES)==0 && !locks && levels[1]==.65f && gammaMax[1]==1);
         close(reader);
     }
     [NSFileManager.defaultManager removeItemAtURL:temp.URLByDeletingLastPathComponent error:nil];

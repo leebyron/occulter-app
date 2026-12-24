@@ -1,7 +1,7 @@
 #import <unistd.h>
 #import <errno.h>
 #import <fcntl.h>
-#import "ShadeDiagnostics.h"
+#import "Diagnostics.h"
 
 // Read one command from the private, inherited pipe. EOF is never approval.
 enum { VerifyAttachment='A', SecondReset='S', VerifyBlack='V', BlackConfirmed='B', OwnerAlive='H', HelperAlive='P', DisplayChanged='C', ShowCurtain='W', EndProtection='D', WatchingCurtain='R' };
@@ -24,8 +24,8 @@ static BOOL guardSessionLocked(void) {
     return [s[@"CGSSessionScreenIsLocked"] boolValue];
 }
 static void guardLog(const char *event) {
-    os_log(shadeLog(),"Guard %{public}.6f %{public}s",NSProcessInfo.processInfo.systemUptime,event);
-    if (isatty(STDERR_FILENO) || getenv("SHADE_STDERR"))
+    os_log(occulterLog(),"Guard %{public}.6f %{public}s",NSProcessInfo.processInfo.systemUptime,event);
+    if (isatty(STDERR_FILENO) || getenv("OCCULTER_STDERR"))
         fprintf(stderr,"Guard %.6f %s\n",NSProcessInfo.processInfo.systemUptime,event);
 }
 

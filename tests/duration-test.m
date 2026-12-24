@@ -1,5 +1,5 @@
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
 #include <assert.h>
 @interface FakePower:NSObject
@@ -7,7 +7,7 @@
 @end
 @implementation FakePower
 @end
-@interface DurationTest:Shade
+@interface DurationTest:AppDelegate
 @end
 @implementation DurationTest
 - (void)schedule {}

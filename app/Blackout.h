@@ -242,7 +242,7 @@ static int awaitCurtain(int fd,double seconds,BOOL renewable) {
 #endif
 
 static const double ownerLeaseSeconds=25;
-static int shade(int seconds,BOOL animate,BOOL protect) {
+static int runDisplayHelper(int seconds,BOOL animate,BOOL protect) {
     signal(SIGPIPE,SIG_IGN);
 #ifndef MOCK_DISPLAY
     int lock=acquire(recordURL());

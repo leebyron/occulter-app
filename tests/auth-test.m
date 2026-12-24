@@ -1,5 +1,5 @@
 #define main appmain
-#include "Shade.m"
+#include "Occulter.m"
 #undef main
 #include <assert.h>
 @interface MockCover:PrivacyCover
@@ -8,7 +8,7 @@
 - (void)show {}
 - (void)hide {}
 @end
-@interface AuthTest:Shade
+@interface AuthTest:AppDelegate
 @end
 @implementation AuthTest
 - (void)showCover {cover=[MockCover new];}
@@ -19,11 +19,11 @@
     return HideStarted;
 }
 - (void)run {
-    flow.phase=Shaded;
+    flow.phase=ScreenHidden;
     helper=[NSTask new];pipe=[NSPipe pipe];
     [self requestWake];
     assert(!cover && !pipe && !auth);
-    flow=(ShadeState){.phase=Shaded,.requiresAuth=YES};
+    flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
     helper=[NSTask new];pipe=[NSPipe pipe];
     [self requestWake];
     assert(cover && pipe);
@@ -35,14 +35,14 @@
     [self completeAuth:auth success:YES];
     assert(!authTimeout);
     assert(!auth && !cover && !helper);
-    flow=(ShadeState){.phase=Authenticating,.requiresAuth=YES}; [self showCover];auth=[LAContext new];
+    flow=(SessionState){.phase=Authenticating,.requiresAuth=YES}; [self showCover];auth=[LAContext new];
     [self completeAuth:auth success:NO];
     assert(cover && !auth && helper && pipe && (flow.phase==Reblanking));
     [self toggle:nil];
     assert(cover && pipe && (flow.phase==Reblanking));
-    flow=(ShadeState){0}; pipe=nil; [self removeCover];
+    flow=(SessionState){0}; pipe=nil; [self removeCover];
     helper=nil;
-    flow=(ShadeState){.phase=Authenticating,.requiresAuth=YES}; [self showCover];
+    flow=(SessionState){.phase=Authenticating,.requiresAuth=YES}; [self showCover];
     LAContext *old=auth=[LAContext new];
     [self ensureDeadline];
     [self toggle:nil];
@@ -51,7 +51,7 @@
     [self completeAuth:old success:YES];
     assert(!auth && cover && !helper);
     [self removeCover];
-    flow=(ShadeState){.phase=Shaded,.requiresAuth=YES};
+    flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
     helper=[NSTask new]; pipe=[NSPipe pipe];
     [self toggle:nil];
     assert(flow.requiresAuth && pipe && cover);
