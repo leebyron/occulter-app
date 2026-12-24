@@ -8,7 +8,7 @@
 #import "Input/InputMonitor.h"
 #import "Input/ShortcutRegistration.h"
 #import "Settings/Settings.h"
-#import "Automation/Commands.h"
+#import "Automation/CommandServer.h"
 #import "Menu/StatusMenu.h"
 #import "Session/AwakeSession.h"
 #import <math.h>
@@ -34,17 +34,11 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 #import "Session/SystemSessionMonitor.h"
 
-// A hide request has a synchronous result. The menu can also report a
-// filter that stopped later, after the helper successfully launched.
-typedef NS_ENUM(unsigned, HideResult) {
-    HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
-};
-
 /// Main-thread owner of display session policy. SessionState validates transitions.
 /// Keep the opaque cover through helper restoration and native authentication.
 /// Check connection identity or session revision before acting on asynchronous replies.
-@interface AppDelegate : NSObject <NSApplicationDelegate,SystemSessionDelegate,DisplayRecoveryDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
-    CFMessagePortRef commandPort;
+@interface AppDelegate : NSObject <NSApplicationDelegate,CommandDelegate,SystemSessionDelegate,DisplayRecoveryDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+    CommandServer *commands;
     NSStatusItem *item;
     StatusMenu *statusMenu;
     KeepAwake *power;
@@ -79,6 +73,7 @@ typedef NS_ENUM(unsigned, HideResult) {
         authentication=[[AuthenticationCoordinator alloc] initWithDelegate:self];
         awakeSession=[AwakeSession new];
         awakeSession.delegate=self;
+        commands=[[CommandServer alloc] initWithSession:awakeSession delegate:self];
     }
     return self;
 }
@@ -574,7 +569,12 @@ typedef NS_ENUM(unsigned, HideResult) {
     lastDisplayChange=now();
     [helper displayChanged];
 }
-#import "Automation/CommandServer.h"
+- (SessionState)commandState { return flow; }
+- (BOOL)canHideFromCommand {
+    return flow.phase==Awake && !cover && !helper && !recovery.incomplete;
+}
+- (HideResult)hideFromCommand { return [self dark:0]; }
+- (NSDictionary *)handleCommand:(NSArray *)args { return [commands handleCommand:args]; }
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     [input resetIdle];
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
@@ -629,7 +629,7 @@ typedef NS_ENUM(unsigned, HideResult) {
             }
         }];
     [systemSession start];
-    [self startCommands];
+    [commands start];
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     // App Intents can send a quit after its background launch lease expires.
@@ -648,7 +648,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 - (void)applicationWillTerminate:(NSNotification *)note {
     [systemSession stop];
     [shortcut stop];
-    if(commandPort){ CFMessagePortInvalidate(commandPort); CFRelease(commandPort); commandPort=NULL; }
+    [commands stop];
     cancelDisplayObservation(displaySource);
     power.enabled=NO;
     [self restore];

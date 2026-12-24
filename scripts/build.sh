@@ -27,7 +27,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/occulter-intents.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 target="$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET"
 clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -Iapp -c app/Occulter.m -o "$tmp/OcculterApp.o"
-for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m; do
+for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m app/Automation/*.m; do
     clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c -Iapp "$source" -o "$tmp/${source##*/}.o"
 done
 printf '%s\n' '["AppIntent","AppShortcutsProvider","AppEnum","AppEntity","AppShortcut","AppIntentsPackage"]' > "$tmp/protocols.json"
