@@ -40,26 +40,25 @@
     [reconnect update:(id)@[a] added:[NSSet setWithObject:@3]];
     SimulatedPanel *mask=(id)reconnect.windows[@3];
     assert(mask && !mask.dismissed);
-    pipe=[NSPipe pipe];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     [self restore];
-    assert(mask.dismissed && !reconnect && !pipe);
+    assert(mask.dismissed && !reconnect && !helper.controlling);
     for (int mode=0;mode<2;mode++) {
         flow=(SessionState){.phase=ScreenHidden,.requiresAuth=mode};
-        helper=[NSTask new];
-        pipe=[NSPipe pipe];
+        helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
         reconnect=[SimulatedReconnect new];
         reconnect.originalDisplays=reconnect.known=[NSSet setWithObject:@3];
         b.deviceDescription=@{@"NSScreenNumber":@7};
         assert([reconnect update:(id)@[b] added:nil]);
         [self connectedDisplaysSettled];
-        assert(pipe && !cover && !reconnect.windows.count);
+        assert(helper.controlling && !cover && !reconnect.windows.count);
         assert([reconnect update:(id)@[a] added:nil]);
         [self connectedDisplaysSettled];
         if (mode) {
-            assert(cover && pipe && reconnect.windows.count==1);
+            assert(cover && helper.controlling && reconnect.windows.count==1);
             [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
         }
-        assert(!pipe && (!!cover)==mode);
+        assert(!helper.controlling && (!!cover)==mode);
         if (mode) assert(reconnect.windows.count==1);
         else assert(!reconnect);
         [reconnect clear]; reconnect=nil;

@@ -6,10 +6,11 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/occulter-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
-        helper-transport recovery-record panel-recovery display display-events \
+        helper-connection helper-transport recovery-record panel-recovery display display-events \
         reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain awake-session duration until command cli-settings accessibility-guide intents
 fi
 clang -O2 -fobjc-arc -Wall -c app/AwakeSession.m -o "$work/AwakeSession.o"
+clang -O2 -fobjc-arc -Wall -c app/DisplayHelperConnection.m -o "$work/DisplayHelperConnection.o"
 for test in "$@"; do
     case "$test" in
         *[!a-z-]*|'') exit 2 ;;
@@ -25,7 +26,7 @@ for test in "$@"; do
         continue
     fi
     clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
-        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/AwakeSession.o" -o "$work/$test"
+        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/AwakeSession.o" "$work/DisplayHelperConnection.o" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do

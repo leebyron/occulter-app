@@ -34,7 +34,7 @@ static OSStatus unreg(EventHotKeyRef ref){
 - (void)requestWake { wakes++; }
 - (HideResult)dark:(int)duration {
     flow=(SessionState){.phase=HidingScreen,.requiresAuth=YES};
-    helper=[NSTask new]; pipe=[NSPipe pipe];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     [self schedule];
     [poller invalidate];
     ignoreUntil=now()+inputSettleTime;
@@ -60,7 +60,7 @@ static OSStatus unreg(EventHotKeyRef ref){
     assert(wakes==1 && registrations==1);
     [self toggle:nil];
     assert(wakes==2);
-    helper=nil; pipe=nil;
+    helper=nil;
     assert([self installShortcut:@{}] && !registrations);
 }
 - (void)checkHeldRelease:(CGEventType)extra {

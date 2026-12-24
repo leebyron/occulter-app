@@ -33,6 +33,7 @@ static NSString *countdownText(NSTimeInterval remaining) {
 
 #import "Diagnostics.h"
 #import "CrashGuard.h"
+#import "DisplayHelperConnection.h"
 #import "DisplayEvents.h"
 #import "ReconnectCover.h"
 #import "Blackout.h"
@@ -64,7 +65,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
-@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate,AwakeSessionDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate,AwakeSessionDelegate,DisplayHelperDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     KeepAwake *power;
@@ -77,10 +78,8 @@ typedef NS_ENUM(unsigned, HideResult) {
     InputBlocker *blocker;
     BOOL blockingWarning;
     NSDictionary *combination;
-    NSTask *helper;
-    NSPipe *pipe,*restoringPipe,*curtainPipe;
-    NSTask *curtainGuard;
-    NSTimer *poller,*curtainHeartbeat,*helperWatchdog;
+    DisplayHelperConnection *helper,*curtainGuard;
+    NSTimer *poller;
     EventHotKeyRef hotkey;
     NSTimeInterval activity, ignoreUntil, lastWake;
     AwakeSession *awakeSession;
@@ -105,8 +104,6 @@ typedef NS_ENUM(unsigned, HideResult) {
     NSTimeInterval pausedIdle,pausedAuth,lockRequestUntil;
     NSTimer *lockCheck;
     uint64_t lockObservation;
-    double nextHeartbeat, lastHelperReply;
-    BOOL acknowledged;
     dispatch_source_t displaySource;
     double lastDisplayChange;
     ReconnectCover *reconnect;
@@ -150,11 +147,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     return YES;
 }
 - (void)endGuard {
-    [curtainHeartbeat invalidate]; curtainHeartbeat=nil;
-    if (!curtainPipe) return;
-    sendGuardCommand(curtainPipe.fileHandleForWriting.fileDescriptor,EndProtection);
-    [curtainPipe.fileHandleForWriting closeFile];
-    curtainPipe=nil;
+    [curtainGuard endProtection];
     curtainGuard=nil;
 }
 - (void)removeCover {
@@ -372,15 +365,15 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)requestWake { [self wakeWithEvent:WakeInput]; }
 - (void)wakeWithEvent:(SessionEvent)event {
-    if (flow.pauses || !helper || !pipe || cover) return;
+    if (flow.pauses || !helper.controlling || cover) return;
     if (![self advance:event]) return;
     if (!flow.requiresAuth) { [self restore]; return; }
     [self showCover];
     [poller invalidate];
     // Allow the WindowServer to present the opaque windows before gamma returns.
-    NSTask *session=helper;
+    DisplayHelperConnection *session=helper;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,80*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        if (self->helper==session && self->cover && self->pipe) [self restore];
+        if (self->helper==session && self->cover && self->helper.controlling) [self restore];
     });
 }
 - (void)retryRestore {
@@ -408,8 +401,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (InputSource)sourceWithin:(double)window { return recentInputSource(window); }
 - (void)checkInputSince:(double)start {
-    if (flow.pauses || cover || (helper ? !pipe : !awakeSession.idleMinutes)) return;
-    NSTask *session=helper;
+    if (flow.pauses || cover || (helper ? !helper.controlling : !awakeSession.idleMinutes)) return;
+    DisplayHelperConnection *session=helper;
     uint64_t generation=sample.generation;
     double observed=now();
     BOOL protectedWake=session && flow.requiresAuth;
@@ -455,14 +448,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (void)tick {
     if (flow.pauses || cover) return;
     double time=now();
-    if (pipe && nextHeartbeat && time>=nextHeartbeat) {
-        if (time-lastHelperReply>=20) {
-            guardLog("display helper missed heartbeats");
-            [self requestWake];
-            return;
-        }
-        nextHeartbeat=time+5;
-        sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,OwnerAlive);
+    if (helper && ![helper heartbeatAt:time]) {
+        [self requestWake];
+        return;
     }
     // The tap owns input while blocking. Keep the helper heartbeat and
     // health check, but never let aggregate activity trigger a second wake.
@@ -489,7 +477,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)schedule {
     // Timer setting changes must not drop in-flight wake checks.
-    if (helper && pipe && !cover && poller.valid && !flow.pauses) return;
+    if (helper.controlling && !cover && poller.valid && !flow.pauses) return;
     cancelInputCheck(&sample);
     [self updateIcon];
     [self scheduleAwakePose];
@@ -509,7 +497,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     return screens.count==1 && d && reconnect.windows[d] && [reconnect.wakeCandidates containsObject:d];
 }
 - (void)displayCoverCreated {
-    if (!pipe || !helper || cover || flow.pauses || (flow.phase==Reblanking)) return;
+    if (!helper.controlling || cover || flow.pauses || (flow.phase==Reblanking)) return;
     if (flow.phase!=Reconnecting && ![self advance:PanelChanged]) return;
     if (flow.requiresAuth && [self canPrepareAttachment]) {
         [self discardPreparedCover];
@@ -517,14 +505,14 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [preparedCover configureClock];
         [preparedCover layout];
         displayLog("prepared authentication cover under reconnect window");
-        if (sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,VerifyAttachment)) return;
+        if ([helper verifyAttachment]) return;
     }
     displayLog("attachment waiting for black readback");
     [self verifyBlack];
 }
 - (void)connectedDisplaysSettled { [self displaysSettled:NO]; }
 - (void)displaysSettled:(BOOL)fast {
-    if (!reconnect.windows.count || !pipe || cover || flow.pauses) return;
+    if (!reconnect.windows.count || !helper.controlling || cover || flow.pauses) return;
     if (now()-lastDisplayChange<.10) { [self verifyBlack]; return; }
     if (reconnect.wakeCandidates.count) {
         displayLog("display attachment waking auth=%d",flow.requiresAuth);
@@ -533,120 +521,81 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [self wakeWithEvent:fast?WakeAttachment:WakeInput];
     } else { [self advance:PanelSettled]; [self discardPreparedCover]; [reconnect clear]; }
 }
-- (void)waitForBlackout:(NSTask *)task output:(NSPipe *)output {
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
-        // A second message signals that an attached display could not be hidden.
-        for (;;) {
-            NSData *ready=[output.fileHandleForReading readDataOfLength:1];
-            if (!ready.length) return;
-            unsigned char message=*(const unsigned char *)ready.bytes;
-            BOOL error=message=='!';
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (self->helper!=task || !task.running) return;
-                self->lastHelperReply=now();
-                if (message==HelperAlive) return;
-                if (self->flow.phase!=Reblanking || message!='1') self->acknowledged=YES;
-                if (message==WatchingCurtain) {
-                    [self endGuard];
-                    self->curtainPipe=self->restoringPipe;
-                    self->restoringPipe=nil;
-                    self->curtainGuard=task;
-                    self->curtainHeartbeat=[NSTimer timerWithTimeInterval:5 repeats:YES block:^(NSTimer *timer){
-                        if (self->curtainGuard==task && self->curtainPipe)
-                            sendGuardCommand(self->curtainPipe.fileHandleForWriting.fileDescriptor,OwnerAlive);
-                    }];
-                    [NSRunLoop.mainRunLoop addTimer:self->curtainHeartbeat forMode:NSRunLoopCommonModes];
-                    if (!self->flow.requiresAuth) [self endGuard];
-                    [self finishRestore:NO];
-                    return;
-                }
-                if (!self->pipe) return;
-                if (error) {
-                    if (self->flow.requiresAuth && !self->cover && !self->flow.pauses) [self requestWake];
-                    else [self restore];
-                    return;
-                }
-                if (message==SecondReset) {
-                    if (self->cover || self->flow.pauses || !self->reconnect.windows.count) return;
-                    if (self->flow.phase!=Reconnecting || !self->flow.requiresAuth ||
-                        !self->preparedCover || ![self canPrepareAttachment] ||
-                        now()-self->lastDisplayChange<.10) {
-                        [self verifyBlack];
-                        return;
-                    }
-                    [self displaysSettled:YES];
-                    return;
-                }
-                if (message!='1' && message!=BlackConfirmed) return;
-                if (message=='1' && self->flow.phase==HidingScreen) [self advance:PanelReady];
-                if (message==BlackConfirmed && self->flow.phase!=Reblanking) {
-                    [self connectedDisplaysSettled];
-                    return;
-                }
-                // The new helper owns crash recovery throughout the handoff.
-                [self endGuard];
-                if (self->flow.phase==Reblanking) {
-                    if (message=='1') {
-                        self->handoffStage=VerifyingFade;
-                        displayLog("checking fade with controls hidden");
-                    } else if (now()-self->lastDisplayChange>=.10) {
-                        if (self->handoffStage==VerifyingFade) {
-                            displayLog("raising blank authentication cover");
-                            [self->cover prepareForBlackout];
-                            self->handoffStage=RaisingCover;
-                        } else if (self->handoffStage==RaisingCover) {
-                            displayLog("restoring menu behind raised cover");
-                            [self->cover restoreMenu];
-                            self->handoffStage=RestoringMenu;
-                        } else if (self->handoffStage==RestoringMenu) {
-                            displayLog("reactivating previous app behind raised cover");
-                            [self->cover reactivatePrevious];
-                            self->handoffStage=ActivatingApp;
-                        } else {
-                            displayLog("removing raised cover");
-                            [self finishBlackoutHandoff];
-                            return;
-                        }
-                    }
-                    self->acknowledged=NO;
-                    [self verifyBlack];
-                    return;
-                }
-                [self->helperWatchdog invalidate]; self->helperWatchdog=nil;
-            });
-            if (error || message==WatchingCurtain) return;
+- (void)helperExited:(DisplayHelperConnection *)connection failed:(BOOL)error {
+    if (connection==curtainGuard) {
+        curtainGuard=nil;
+        if (flow.requiresAuth && !helper) [self handleCurtainChoice:CurtainLock];
+    } else if (connection==helper) {
+        [self finishRestore:error];
+    }
+}
+- (void)helperWillTerminateStalledTask:(DisplayHelperConnection *)connection {
+    if (connection==helper && flow.requiresAuth) [self showCover];
+}
+- (void)helperWatchingCurtain:(DisplayHelperConnection *)connection {
+    if (connection!=helper) return;
+    [self endGuard];
+    curtainGuard=connection;
+    if (!flow.requiresAuth) [self endGuard];
+    [self finishRestore:NO];
+}
+- (void)helperFailedToHide:(DisplayHelperConnection *)connection {
+    if (connection!=helper) return;
+    if (flow.requiresAuth && !cover && !flow.pauses) [self requestWake];
+    else [self restore];
+}
+- (void)helperDetectedSecondReset:(DisplayHelperConnection *)connection {
+    if (connection!=helper || cover || flow.pauses || !reconnect.windows.count) return;
+    if (flow.phase!=Reconnecting || !flow.requiresAuth || !preparedCover ||
+        ![self canPrepareAttachment] || now()-lastDisplayChange<.10) {
+        [self verifyBlack];
+        return;
+    }
+    [self displaysSettled:YES];
+}
+- (void)helperReady:(DisplayHelperConnection *)connection {
+    if (connection!=helper) return;
+    if (flow.phase==HidingScreen) [self advance:PanelReady];
+    // The new helper now owns crash recovery. During reblanking keep its
+    // startup watchdog armed until every cover transition is confirmed.
+    [self endGuard];
+    if (flow.phase!=Reblanking) { [helper completeStartup]; return; }
+    handoffStage=VerifyingFade;
+    displayLog("checking fade with controls hidden");
+    [self verifyBlack];
+}
+- (void)helperConfirmedBlack:(DisplayHelperConnection *)connection {
+    if (connection!=helper) return;
+    if (flow.phase!=Reblanking) { [self connectedDisplaysSettled]; return; }
+    if (now()-lastDisplayChange>=.10) {
+        if (handoffStage==VerifyingFade) {
+            displayLog("raising blank authentication cover");
+            [cover prepareForBlackout];
+            handoffStage=RaisingCover;
+        } else if (handoffStage==RaisingCover) {
+            displayLog("restoring menu behind raised cover");
+            [cover restoreMenu];
+            handoffStage=RestoringMenu;
+        } else if (handoffStage==RestoringMenu) {
+            displayLog("reactivating previous app behind raised cover");
+            [cover reactivatePrevious];
+            handoffStage=ActivatingApp;
+        } else {
+            displayLog("removing raised cover");
+            [self finishBlackoutHandoff];
+            return;
         }
-    });
+    }
+    [self verifyBlack];
 }
 - (void)verifyBlack {
-    if (pipe && !sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,VerifyBlack)) [self restore];
+    if (helper.controlling && ![helper verifyBlack]) [self restore];
 }
 - (void)finishBlackoutHandoff {
-    [helperWatchdog invalidate]; helperWatchdog=nil;
+    [helper completeStartup];
     if (![self advance:PanelReady]) return;
     [self removeCover];
     [self schedule];
-}
-// Bound both the initial blackout handshake and the restoration handshake.
-// The parent remains responsible for the on-disk snapshot if the child stalls.
-- (void)watchHelper:(NSTask *)task starting:(BOOL)starting {
-    if (!task.running) return;
-    [helperWatchdog invalidate];
-    __weak AppDelegate *owner=self;
-    helperWatchdog=[NSTimer timerWithTimeInterval:15 repeats:NO block:^(NSTimer *timer){
-        AppDelegate *app=owner;
-        if (!app || app->helper!=task || !task.running) return;
-        app->helperWatchdog=nil;
-        if (starting && (app->acknowledged || !app->pipe)) return;
-        if (app->flow.requiresAuth) [app showCover];
-        guardLog("display helper stalled; recovering snapshot");
-        [task terminate];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-            AppDelegate *current=owner;
-            if (current && current->helper==task && task.running) kill(task.processIdentifier,SIGKILL);
-        });
-    }];
-    [NSRunLoop.mainRunLoop addTimer:helperWatchdog forMode:NSRunLoopCommonModes];
 }
 - (void)restore {
     [self stopBlocking];
@@ -656,16 +605,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!(flow.requiresAuth && cover && reconnect.windows.count)) {
         [reconnect clear]; reconnect=nil;
     }
-    if (!pipe) return;
-    if (flow.requiresAuth && cover && helper.running &&
-        sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,ShowCurtain)) {
-        restoringPipe=pipe;
-    } else {
-        [pipe.fileHandleForWriting closeFile];
-    }
-    pipe=nil;
-    [self watchHelper:helper starting:NO];
-    if ((flow.phase==AttachmentWake) && restoringPipe && cover && flow.requiresAuth && !flow.pauses && !auth) {
+    BOOL watching=[helper restoreWatchingCurtain:flow.requiresAuth && cover];
+    if (flow.phase==AttachmentWake && watching && cover && flow.requiresAuth && !flow.pauses && !auth) {
         // The opaque authentication windows have been presented behind the
         // temporary blackout. Restore brightness and request auth concurrently.
         displayLog("second reset verified; handing off to prepared cover");
@@ -675,11 +616,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)finishRestore:(BOOL)error {
     [self stopBlocking];
-    [helperWatchdog invalidate]; helperWatchdog=nil;
     [self discardPreparedCover];
     [self advance:RestoreFinished];
     failed=error;
-    helper=nil; pipe=nil; restoringPipe=nil;
+    helper=nil;
     [cover cancelBlackout];
     cover.busy=NO;
     BOOL raiseCover=flow.requiresAuth && !cover;
@@ -725,43 +665,18 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [self stopBlocking];
         return HideUnavailable;
     }
-    helper=[NSTask new];
-    helper.executableURL=NSBundle.mainBundle.executableURL;
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     BOOL animate=!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
-    NSString *mode=animate?@"--blackout-fade":@"--blackout";
-    helper.arguments=flow.requiresAuth?@[mode,@(duration).stringValue,@"--guard"]:@[mode,@(duration).stringValue];
-    acknowledged=NO;
-    lastHelperReply=now();
-    nextHeartbeat=lastHelperReply+5;
-    pipe=[NSPipe pipe];
-    helper.standardInput=pipe;
-    NSPipe *ready=[NSPipe pipe];
-    helper.standardOutput=ready;
-    __weak AppDelegate *weakSelf=self;
-    helper.terminationHandler=^(NSTask *task){
-        dispatch_async(dispatch_get_main_queue(), ^{
-            AppDelegate *self=weakSelf;
-            if (!self) return;
-            if (self->curtainGuard==task) {
-                [self endGuard];
-                if (self->flow.requiresAuth && !self->helper) [self handleCurtainChoice:CurtainLock];
-            } else if (self->helper==task) {
-                [self finishRestore:task.terminationStatus!=0];
-            }
-        });
-    };
     [poller invalidate]; // Replace any visible idle timer with the hidden timer.
     ignoreUntil=now()+inputSettleTime;
-    BOOL launched=[helper launchAndReturnError:nil];
+    BOOL launched=[helper launchForSeconds:duration animate:animate protect:flow.requiresAuth];
     if (!launched) {
         [self stopBlocking];
         [self advance:RestoreFinished];
-        failed=YES; helper=nil; pipe=nil; [awakeSession suspendAutomaticHide];
+        failed=YES; helper=nil; [awakeSession suspendAutomaticHide];
         if (flow.requiresAuth && !cover) { [self showCover]; [self prompt]; }
     } else {
         reconnect=[ReconnectCover new];
-        [self watchHelper:helper starting:YES];
-        [self waitForBlackout:helper output:ready];
     }
     [self schedule];
     [self refresh];
@@ -1201,8 +1116,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!cover && !helper && !flow.requiresAuth) return;
     [self cancelPrompt];
     [self endGuard];
-    if (flow.requiresAuth && pipe)
-        sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,EndProtection);
+    if (flow.requiresAuth && helper.controlling) [helper endProtection];
     [self advance:SystemHandoff];
     pausedAuth=pausedIdle=0;
     activity=now();
@@ -1276,15 +1190,15 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
 }
 - (void)coverNewDisplays:(NSSet<NSNumber *> *)added {
-    if (!pipe || cover || !reconnect || flow.pauses) return;
+    if (!helper.controlling || cover || !reconnect || flow.pauses) return;
     if ([reconnect update:NSScreen.screens added:added]) [self displayCoverCreated];
     else if (preparedCover && ![self canPrepareAttachment]) [self discardPreparedCover];
     else if (preparedCover) [preparedCover layout];
 }
 - (void)displayConfigurationChanged {
-    if (!pipe) return;
+    if (!helper.controlling) return;
     lastDisplayChange=now();
-    sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,DisplayChanged);
+    [helper displayChanged];
 }
 #import "CommandServer.h"
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
@@ -1340,7 +1254,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         [owner coverNewDisplays:added];
     });
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){
-        if (self->pipe) displayLog("AppKit screen parameters");
+        if (self->helper.controlling) displayLog("AppKit screen parameters");
         [self displayConfigurationChanged];
         PrivacyCover *existing=self->cover;
         [self coverNewDisplays:nil];
@@ -1356,7 +1270,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     // a display being added or removed.
     [distributed addObserverForName:@"com.apple.ColorSync.DisplayProfileNotification" object:nil
         queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
-            if (self->pipe) {
+            if (self->helper.controlling) {
                 displayLog("ColorSync profile");
                 [self displayConfigurationChanged];
             }

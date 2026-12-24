@@ -6,11 +6,12 @@ Run from the repository root on a Mac with a desktop session and full Xcode. The
 ./scripts/build.sh
 ./scripts/run-tests.sh
 ./scripts/run-tests.sh awake-session command intents duration until
+./scripts/run-tests.sh helper-connection helper-timeout helper-transport guard-integration cover-handoff
 codesign --verify --deep --strict build/Occulter.app
 build/Occulter.app/Contents/Helpers/occulter --help
 ```
 
-The second command runs the full suite. The third is a focused alternative. The tests compile the same app source into isolated fixtures. The awake-session fixture runs with Foundation alone. The command fixture exercises automation without constructing a menu. The authentication fixture waits for the real 30-second deadline. Inspect mocked display, crash and wake coverage before doing anything to a live desktop.
+The second command runs the full suite. The next two commands run focused subsets. The tests compile the same app source into isolated fixtures. The awake-session fixture runs with Foundation alone. The command fixture exercises automation without constructing a menu. The helper-connection fixture launches itself as a stand-in child to check both argument forms, heartbeat traffic, overlapping connections and failure handling. The authentication fixture waits for the real 30-second deadline. Inspect mocked display, crash and wake coverage before doing anything to a live desktop.
 
 ## Live checks
 

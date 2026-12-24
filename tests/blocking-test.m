@@ -70,8 +70,7 @@ static int counterReads;
     blocker=fake;
     fake.enabled=YES;
     flow=(SessionState){.phase=Reblanking,.requiresAuth=YES};
-    helper=[NSTask new];
-    pipe=[NSPipe pipe];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     [self finishBlackoutHandoff];
     assert(flow.phase==ScreenHidden && poller.valid);
     [self tick];
@@ -81,7 +80,7 @@ static int counterReads;
     [self tick];
     assert(wakes==1 && blockingWarning);
     [poller invalidate];
-    pipe=nil;
+    helper=nil;
     [self restore];
     assert(!blocker && fake.stopped);
 }

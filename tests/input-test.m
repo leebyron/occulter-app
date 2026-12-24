@@ -21,7 +21,7 @@ static uint32_t counts[32];
 - (void)requestWake { wakes++; }
 - (void)run {
     flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
-    helper=[NSTask new]; pipe=[NSPipe pipe];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     sample.sampledAt=now();
     ignoreUntil=now()+.65;
     source=InputDevice;

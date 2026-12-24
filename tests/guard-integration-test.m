@@ -2,6 +2,7 @@
 #define main appmain
 #include "Occulter.m"
 #undef main
+#import "connection-fixture.h"
 #include <assert.h>
 #import "guard-fixture.h"
 static void unexpectedLock(void){_exit(45);}
@@ -15,32 +16,28 @@ static void unexpectedLock(void){_exit(45);}
 - (void)check {
     for(int i=0;i<4;i++){
         flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES,.temporaryAwake=YES};
-        helper=[NSTask new];
-        helper.launchPath=NSBundle.mainBundle.executablePath;
-        helper.arguments=@[@"guard"];
-        pipe=[NSPipe pipe];helper.standardInput=pipe;
-        NSPipe *output=[NSPipe pipe];helper.standardOutput=output;
-        NSTask *child=helper;
-        [child launch];
-        [self waitForBlackout:helper output:output];
+        helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
+        NSTask *child=[NSTask new];
+        child.executableURL=NSBundle.mainBundle.executableURL;
+        child.arguments=@[@"guard"];
+        assert([helper launchTask:child]);
         if(i==3) [self setPause:PauseSleep active:YES]; else [self requestWake];
         if (i==0) [self handoffToSystem];
         for(int j=0;j<50 && (i==1 || i==2) && helper;j++)
             [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.02]];
         if (i==1) {
-            assert(!helper && curtainGuard.running && curtainPipe && cover);
+            assert(!helper && curtainGuard.task.running && curtainGuard.commands && cover);
             auth=[LAContext new];
             [self completeAuth:auth success:YES];
         }
         if (i==2) {
-            assert(!helper && curtainGuard.running && curtainPipe && cover);
+            assert(!helper && curtainGuard.task.running && curtainGuard.commands && cover);
             [self setPause:PauseSleep active:YES];
         }
-        assert(!curtainPipe && !flow.requiresAuth && !cover && !pipe);
-        for(int j=0;j<100 && child.running;j++) usleep(10000);
-        assert(!child.running && child.terminationStatus==0);
-        // This fixture launches the child without the app's termination handler.
-        if (helper==child) [self finishRestore:NO];
+        assert(!curtainGuard && !flow.requiresAuth && !cover && !helper.controlling);
+        for(int j=0;j<100 && (helper || child.running);j++)
+            [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.01]];
+        assert(!helper && !child.running && child.terminationStatus==0);
         if (i>=2) {
             assert(flow.phase==Awake && !flow.temporaryAwake);
             [self setPause:PauseSleep active:NO];

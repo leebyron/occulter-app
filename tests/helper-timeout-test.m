@@ -1,22 +1,27 @@
 #define main appmain
 #include "Occulter.m"
 #undef main
+#import "connection-fixture.h"
 #include <assert.h>
 @interface FrozenChildTest:AppDelegate
 @end
-@implementation FrozenChildTest
+@implementation FrozenChildTest {
+    NSTask *child;
+    BOOL failed;
+}
+- (void)finishRestore:(BOOL)error { failed=error; helper=nil; }
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)start:(BOOL)starting {
     flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES};
-    helper=[NSTask new];
-    helper.launchPath=@"/bin/sleep";
-    helper.arguments=@[@"60"];
-    [helper launch];
-    if (starting) pipe=[NSPipe pipe];
-    [self watchHelper:helper starting:starting];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
+    child=[NSTask new];
+    child.launchPath=@"/bin/sleep";
+    child.arguments=@[@"60"];
+    assert([helper launchTask:child]);
+    if (!starting) [helper restoreWatchingCurtain:NO];
 }
 - (void)verify {
-    assert(cover && !helper.running && helper.terminationReason==NSTaskTerminationReasonUncaughtSignal);
+    assert(cover && failed && !helper && !child.running && child.terminationReason==NSTaskTerminationReasonUncaughtSignal);
 }
 @end
 int main(){@autoreleasepool{

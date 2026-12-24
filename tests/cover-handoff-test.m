@@ -4,6 +4,7 @@
 #define main appmain
 #import "Occulter.m"
 #undef main
+#import "connection-fixture.h"
 #include <assert.h>
 @interface TestCurtain:PrivacyCover
 @end
@@ -16,29 +17,30 @@ static int phase;
 @end
 @interface HandoffTest:AppDelegate
 @end
-@implementation HandoffTest
+@implementation HandoffTest { BOOL sentVerification; }
+- (void)retryRestore {}
+- (void)verifyBlack { [super verifyBlack]; sentVerification=YES; }
 - (void)schedule { assert(phase==3 && !cover); [super schedule]; }
 - (void)check {
     flow=(SessionState){.phase=Reblanking,.requiresAuth=YES};
     cover=[TestCurtain new];
-    helper=[NSTask new];
-    helper.launchPath=NSBundle.mainBundle.executablePath;
-    helper.arguments=@[@"test"];
-    pipe=[NSPipe pipe];helper.standardInput=pipe;
-    NSPipe *output=[NSPipe pipe];helper.standardOutput=output;
-    [helper launch];
-    [self waitForBlackout:helper output:output];
-    for(int i=0;i<3;i++)
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
+    NSTask *child=[NSTask new];
+    child.executableURL=NSBundle.mainBundle.executableURL;
+    child.arguments=@[@"test"];
+    assert([helper launchTask:child]);
+    for(int i=0;i<100 && !sentVerification;i++)
         [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.01]];
-    assert(!cover.blanking && (flow.phase==Reblanking) && !acknowledged);
+    assert(!cover.blanking && (flow.phase==Reblanking) && helper.watchdog.valid);
+    assert(sentVerification);
     [self displayConfigurationChanged];
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.08]];
-    assert(!cover.blanking && (flow.phase==Reblanking) && !acknowledged);
+    assert(!cover.blanking && (flow.phase==Reblanking) && helper.watchdog.valid);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.8]];
-    assert(!cover && flow.phase==ScreenHidden && acknowledged && sample.baseline && poller.valid);
+    assert(!cover && flow.phase==ScreenHidden && !helper.watchdog && sample.baseline && poller.valid);
     [poller invalidate];
-    assert(sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,EndProtection));
-    [helper waitUntilExit];assert(helper.terminationStatus==0);
+    [self handoffToSystem];
+    [child waitUntilExit];assert(child.terminationStatus==0);
 }
 @end
 int main(int argc,char **argv){@autoreleasepool{

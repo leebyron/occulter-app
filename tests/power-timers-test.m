@@ -28,8 +28,10 @@
     assert([awakeSession selectDelay:5]);
     activity=now();
     [self sample:"Awake (idle timer enabled)" seconds:2 low:3 high:5];
+    // Match dark: when switching from visible idle polling to a live connection.
+    [poller invalidate];
     flow.phase=ScreenHidden;
-    helper=[NSTask new];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     [self sample:"Hidden" seconds:2 low:14 high:18];
     flow.requiresAuth=YES;
     [self sample:"Hidden with authentication" seconds:2 low:14 high:18];

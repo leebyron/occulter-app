@@ -15,7 +15,7 @@
 // Exercise the production transitions without launching a display helper.
 - (HideResult)dark:(int)duration {
     assert([self advance:StartProtectedHide]);
-    helper=[NSTask new];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     assert([self advance:PanelReady]);
     return HideStarted;
 }

@@ -1,6 +1,7 @@
 #define main oldtest
 #import "Occulter.m"
 #undef main
+#import "connection-fixture.h"
 #include <assert.h>
 @interface SimulatedPanel:NSObject
 @property BOOL dismissed;
@@ -35,11 +36,11 @@
 - (void)retryRestore { [self prompt]; }
 - (HideResult)dark:(int)duration {
     assert(cover && flow.phase==Reblanking);
-    helper=[NSTask new];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     return HideStarted;
 }
 - (void)run:(int)mode {
-    helper=[NSTask new]; pipe=[NSPipe pipe];
+    helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
     reconnect=[ReconnectCover new];
     SimulatedPanel *window=[SimulatedPanel new];
     reconnect.windows[@3]=(id)window;
@@ -47,25 +48,25 @@
     if(mode!=4) [reconnect.wakeCandidates addObject:@3];
     lastDisplayChange=now();
     [self displayCoverCreated];
-    assert(!auth && !cover && pipe && !window.dismissed);
-    assert(guardCommand(pipe.fileHandleForReading.fileDescriptor)==VerifyBlack);
+    assert(!auth && !cover && helper.controlling && !window.dismissed);
+    assert(guardCommand(helper.commands.fileHandleForReading.fileDescriptor)==VerifyBlack);
     [self connectedDisplaysSettled];
-    assert(!auth && !cover && pipe && !window.dismissed);
-    assert(guardCommand(pipe.fileHandleForReading.fileDescriptor)==VerifyBlack);
+    assert(!auth && !cover && helper.controlling && !window.dismissed);
+    assert(guardCommand(helper.commands.fileHandleForReading.fileDescriptor)==VerifyBlack);
     lastDisplayChange=now()-1;
     [self connectedDisplaysSettled];
     if (!mode || mode==4) {
-        assert(!auth && !cover && window.dismissed && (!!pipe)==(mode==4));
+        assert(!auth && !cover && window.dismissed && (helper.controlling)==(mode==4));
         return;
     }
-    assert(!auth && cover && pipe && !window.dismissed);
+    assert(!auth && cover && helper.controlling && !window.dismissed);
     if (mode==3) {
         [self handoffToSystem];
         assert(window.dismissed && !auth && !cover && !flow.requiresAuth);
         return;
     }
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
-    assert(!window.dismissed && !pipe && cover && !auth);
+    assert(!window.dismissed && !helper.controlling && cover && !auth);
     [self finishRestore:NO];
     assert(window.dismissed && cover && auth && ((InstantContext *)auth).requested && authTimeout);
     [self receiveAuth:auth success:mode!=2 error:nil];
