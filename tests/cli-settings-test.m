@@ -11,10 +11,15 @@ static NSString *testLink;
 
 #import "shortcut-fixture.h"
 
+@interface EnabledLoginItem : LoginItem
+@end
+@implementation EnabledLoginItem
+- (LoginState)state { return LoginOn; }
+@end
+
 @interface CLISettingsTest : OcculterSettings
 @end
 @implementation CLISettingsTest
-- (void)restoreLoginDefault {}
 - (void)checkCLIRow {
     NSView *pane=popover.contentViewController.view;
     pane.frameSize=popover.contentSize;
@@ -38,7 +43,8 @@ static NSString *testLink;
     NSWindow *window=[[NSWindow alloc] initWithContentRect:popover.contentViewController.view.bounds
         styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     window.contentView=popover.contentViewController.view;
-    [self displayLoginStatus:SMAppServiceStatusEnabled];
+    loginItem=[EnabledLoginItem new];
+    [self syncLogin];
     [self stopRecording];
     assert(reset.hidden && cliSwitch.state==NSControlStateValueOff);
     assert([record.title isEqual:@"⌃⌥⌘S"] && !clearButton.hidden);

@@ -7,9 +7,9 @@ trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-connection helper-transport display-recovery recovery-record panel-recovery display display-events \
-        reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command cli-settings accessibility-guide intents
+        reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command login-item cli-settings accessibility-guide intents
 fi
-for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m app/Automation/*.m; do
+for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m app/Automation/*.m app/Settings/*.m; do
     clang -O2 -fobjc-arc -Wall -c -Iapp "$source" -o "$work/${source##*/}.o"
 done
 # Fixtures that compile a component with mocked system calls supply their own implementation.

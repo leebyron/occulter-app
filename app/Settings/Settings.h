@@ -1,7 +1,7 @@
 #import "Settings/InputBlockingSettings.h"
 #import "PreferenceKeys.h"
 #import "Settings/CLIInstall.h"
-#import <ServiceManagement/ServiceManagement.h>
+#import "Settings/LoginItem.h"
 
 #import "Input/ShortcutRegistration.h"
 #import <Carbon/Carbon.h>
@@ -58,7 +58,7 @@ static const CGFloat pickerHeight=24;
     InputBlockingSettings *blocking;
     CGFloat targetHeight;
     id monitor;
-    NSString *loginError;
+    LoginItem *loginItem;
 }
 @property(nonatomic,strong) id<ShortcutSelection> shortcut;
 @property(readonly) BOOL awaitingAccess;
@@ -116,45 +116,24 @@ static const CGFloat pickerHeight=24;
     [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:authenticateOnRestoreKey];
     [self syncAuthentication];
 }
-- (void)syncLogin {
-    [self displayLoginStatus:SMAppService.mainAppService.status];
+- (instancetype)init {
+    if ((self=[super init])) loginItem=[LoginItem new];
+    return self;
 }
-- (void)displayLoginStatus:(SMAppServiceStatus)state {
-    BOOL pending=state==SMAppServiceStatusRequiresApproval;
-    BOOL enabled=state==SMAppServiceStatusEnabled;
-    if ((login.state==NSControlStateValueOn)!=enabled)
-        login.state=enabled?NSControlStateValueOn:NSControlStateValueOff;
-    login.hidden=pending;
-    approval.hidden=!pending;
-    if (loginError) { login.hidden=YES; approval.hidden=NO; }
-    approval.accessibilityHelp=loginError?:@"Allow Occulter in System Settings";
+- (void)syncLogin {
+    LoginState state=loginItem.state;
+    login.state=state==LoginOn?NSControlStateValueOn:NSControlStateValueOff;
+    login.hidden=state==LoginNeedsApproval || loginItem.errorMessage!=nil;
+    approval.hidden=!login.hidden;
+    approval.accessibilityHelp=loginItem.errorMessage?:@"Allow Occulter in System Settings";
     [self updateLayout];
 }
-- (void)setLogin:(BOOL)enabled {
-    SMAppService *service=SMAppService.mainAppService;
-    NSError *error=nil;
-    BOOL ok=enabled?[service registerAndReturnError:&error]:[service unregisterAndReturnError:&error];
-    loginError=ok?nil:error.localizedDescription;
-    if (!ok) NSLog(@"Login item: %@",error);
-    [self syncLogin];
-}
-- (void)firstLaunch {
-    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    if (![prefs boolForKey:loginDefaultAppliedKey]) {
-        SMAppServiceStatus status=SMAppService.mainAppService.status;
-        if (status==SMAppServiceStatusNotRegistered || status==SMAppServiceStatusNotFound)
-            [self setLogin:YES];
-        [prefs setBool:YES forKey:loginDefaultAppliedKey];
-    }
-    fprintf(stderr,"Login item status %ld\n",(long)SMAppService.mainAppService.status);
-}
-- (void)openLogin:(id)sender { [SMAppService openSystemSettingsLoginItems]; }
+- (void)firstLaunch { [loginItem applyFirstLaunchDefault]; }
+- (void)openLogin:(id)sender { [loginItem openLoginItems]; }
 - (void)toggleLogin:(NSSwitch *)sender {
     [self stopRecording];
-    if (SMAppService.mainAppService.status==SMAppServiceStatusRequiresApproval) {
-        [self openLogin:nil]; [self syncLogin]; return;
-    }
-    [self setLogin:sender.state==NSControlStateValueOn];
+    [loginItem setEnabled:sender.state==NSControlStateValueOn];
+    [self syncLogin];
 }
 - (void)message:(NSString *)text {
     hint.stringValue=text?:@"";
@@ -184,14 +163,6 @@ static const CGFloat pickerHeight=24;
     if (!ok) [self message:@"Try a different keyboard shortcut."];
 }
 - (void)clearShortcut:(id)sender { [self finishRecording:[self.shortcut clear]]; }
-- (void)restoreLoginDefault {
-    loginError=nil;
-    SMAppServiceStatus state=SMAppService.mainAppService.status;
-    if (state==SMAppServiceStatusEnabled || state==SMAppServiceStatusRequiresApproval)
-        [self syncLogin];
-    else
-        [self setLogin:YES];
-}
 - (void)reset:(id)sender {
     [self stopRecording];
     [blocking reset];
@@ -199,7 +170,8 @@ static const CGFloat pickerHeight=24;
     [self syncAuthentication];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:stayAwakeOnLaunchKey];
     [self syncLaunchPreference];
-    [self restoreLoginDefault];
+    [loginItem restoreDefault];
+    [self syncLogin];
     [self finishRecording:[self.shortcut restoreDefault]];
 }
 - (void)capture:(id)sender {
@@ -407,7 +379,7 @@ static const CGFloat pickerHeight=24;
     [self stopRecording];
     [self syncAuthentication];
     [self syncLaunchPreference];
-    loginError=nil;
+    [loginItem clearError];
     [self syncLogin];
     [blocking refresh];
     [NSApp activateIgnoringOtherApps:YES];
