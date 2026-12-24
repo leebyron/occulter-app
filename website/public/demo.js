@@ -31,20 +31,38 @@
   }
   new ResizeObserver(alignMenu).observe(get("time"));
   new ResizeObserver(alignMenu).observe(screen);
-  let closeTimer, untilTime, activeRow;
+  let closeTimer, untilTime, activeRow, flash;
   function submenu(row) {
     clearTimeout(closeTimer);
+    if (flash && row !== activeRow) {
+      flash.effect.target.classList.remove("over");
+      flash.onfinish = null;
+      flash.cancel();
+      flash = null;
+    }
     activeRow = row;
     for (const [button, list] of submenus) {
       list.hidden = button !== row;
       button.setAttribute("aria-expanded", button === row);
     }
-    hour.classList.remove("over");
+    if (!flash) hour.classList.remove("over");
     if (row === stay && selection !== "until") {
       untilTime = new Date();
       untilTime.setHours(untilTime.getHours()+1, 0, 0, 0);
       until.querySelector("span").textContent = time.format(untilTime).replace(/\s/, "\u202f");
     }
+  }
+  function dismissChoice(choice, row, restoreFocus = false) {
+    function dismiss() {
+      submenu();
+      if (restoreFocus) row.focus();
+    }
+    if (reduce.matches) return dismiss();
+    // Drop the highlight for one beat, then show it again before closing.
+    choice.classList.add("over");
+    const unlit = {backgroundColor:"transparent", color:"inherit"};
+    flash = choice.animate([unlit, unlit], {duration:65, endDelay:65});
+    flash.onfinish = dismiss;
   }
   function menu(open) {
     submenu();
@@ -168,7 +186,7 @@
     [500, () => submenu(stay)],
     [650, () => { stay.classList.remove("over"); pointAt(hour, 58); }],
     [530, () => hour.classList.add("over")],
-    [750, () => { awake("60"); submenu(); }],
+    [750, () => { awake("60"); dismissChoice(hour, stay); }],
     [500, () => { stay.classList.remove("over"); pointAt(hide, 115); }],
     [680, () => hide.classList.add("over")],
     [1650, () => stage("dark")],
@@ -255,13 +273,13 @@
       if (row === stay) awake(selection === "0" ? last : "0");
       else if (row.getAttribute("aria-pressed") === "true") chooseDelay("0");
       else chooseDelay(delays.querySelector(`[data-delay="${lastDelay}"]:enabled`) ? lastDelay : "1");
-      submenu();
+      if (activeRow && activeRow !== row) submenu();
     };
     for (const choice of list.children) choice.onclick = event => {
+      if (flash) return;
       if (row === stay) awake(choice.dataset.duration);
       else chooseDelay(choice.dataset.delay);
-      submenu();
-      if (!event.detail) row.focus();
+      dismissChoice(choice, row, !event.detail);
     };
   }
   hide.onclick = event => { stage("dark"); if (!event.detail) black.focus(); };
