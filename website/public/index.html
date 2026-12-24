@@ -10,6 +10,7 @@
   <link rel="preload" href="/corona.webp" as="image" type="image/webp" fetchpriority="high">
   <link rel="icon" href="/favicon.png" sizes="64x64">
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/download.js"></script>
   <script defer src="/eyes.js"></script>
   <link rel="stylesheet" href="/demo.css">
   <script defer src="/demo.js"></script>
@@ -24,10 +25,16 @@
     <h1>Occulter</h1>
     <p class="tag">Keep your Mac awake with the screen dark</p>
     <div class="actions">
-    <a class="download" href="/download" type="application/zip">
-      <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2q0 2 2 2h10q2 0 2-2v-2"/></svg>
-      <span>Download</span>
-    </a>
+    <details class="downloads">
+      <summary class="download">
+        <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2q0 2 2 2h10q2 0 2-2v-2"/></svg>
+        <span>Download</span>
+      </summary>
+      <div class="choices">
+        <a href="/download/arm64">Apple silicon</a>
+        <a href="/download/x86_64">Intel</a>
+      </div>
+    </details>
     <a href="/github" class="source" target="_blank" rel="noopener">GitHub<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7"/></svg></a>
     </div>
   </header>

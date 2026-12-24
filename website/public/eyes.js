@@ -72,14 +72,3 @@ function settle() {
 motion.addEventListener("change", settle);
 document.addEventListener("visibilitychange", settle);
 syncScroll();
-
-// A Mac user agent doesn't reliably distinguish Apple silicon from Intel.
-// Keep the direct link usable without JS.
-const mac = /Macintosh|Mac OS X/.test(navigator.userAgent) &&
-  !/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
-if (!mac) {
-  const link = document.querySelector(".download");
-  link.href = "/release";
-  link.removeAttribute("type");
-  link.querySelector("span").textContent = "Releases";
-}

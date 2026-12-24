@@ -6,40 +6,64 @@ import worker, { destinations } from "./worker.mjs";
 const page = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
 const req = (path, method = "GET") => new Request("https://occulter.app" + path, { method });
 for (const [path, url] of destinations) {
-  test(path + " has a fixed target and counts only GET by path", () => {
+  if (path.startsWith("/download/")) continue;
+  test(path + " has a fixed target and counts only GET by path", async () => {
     const points = [];
     const env = { REDIRECTS: { writeDataPoint: point => points.push(point) } };
-    const response = worker.fetch(req(path + "?next=https://example.org"), env);
+    const response = await worker.fetch(req(path + "?next=https://example.org"), env);
     assert.equal(response.status, 307);
     assert.equal(response.headers.get("location"), url);
     assert.equal(new URL(url).hostname, "github.com");
     assert.equal(response.headers.get("cache-control"), "no-store");
-    assert.equal(worker.fetch(req(path,"HEAD"), env).status, 307);
-    assert.equal(worker.fetch(req(path,"POST"), env).status, 405);
+    assert.equal((await worker.fetch(req(path,"HEAD"), env)).status, 307);
+    assert.equal((await worker.fetch(req(path,"POST"), env)).status, 405);
     assert.deepEqual(points,[{ indexes: [path], blobs: [path] }]);
-    assert.equal(worker.fetch(req(path), {}).status, 307);
+    assert.equal((await worker.fetch(req(path), {})).status, 307);
   });
 }
-test("other paths use static assets", () => {
+test("other paths use static assets", async () => {
   const request = req("/missing");
-  assert.equal(worker.fetch(request, { ASSETS: { fetch: r => r } }), request);
+  assert.equal(await worker.fetch(request, { ASSETS: { fetch: r => r } }), request);
 });
 
-test("Mac download leads directly to the versioned ZIP even with an Intel-style UA", () => {
-  const request = new Request("https://occulter.app/download", {
-    headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" },
+test("each architecture uses the latest final ZIP and counts GET only", async t => {
+  const repo = "https://github.com/leebyron/occulter-app";
+  let tag = "v1.2.3";
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([url, options.method, options.redirect]);
+    if (!tag) throw new Error("offline");
+    return Response.redirect(repo + "/releases/tag/" + tag);
   });
-  const response = worker.fetch(request, { REDIRECTS: {writeDataPoint() {}} });
-  assert.equal(response.headers.get("Location"), "https://github.com/leebyron/occulter-app/releases/download/v0.113/Occulter-0.113-arm64.zip");
-  assert.match(page, /href="\/download"/);
+  const points = [];
+  const env = { REDIRECTS: { writeDataPoint: point => points.push(point) } };
+  const get = async (arch, method = "GET") =>
+    (await worker.fetch(req("/download/" + arch + "?ignored", method), env)).headers.get("location");
+  for (const arch of ["arm64", "x86_64"]) {
+    const path = "/download/" + arch;
+    assert.ok(page.includes(`href="${path}"`));
+    const url = repo + "/releases/download/v1.2.3/Occulter-1.2.3-" + arch + ".zip";
+    assert.equal(await get(arch), url);
+    assert.equal(await get(arch, "HEAD"), url);
+    assert.equal(await get(arch, "POST"), null);
+    assert.deepEqual(points.shift(), { indexes: [path], blobs: [path] });
+    assert.equal(points.length, 0);
+  }
+  assert.deepEqual(calls, Array(4).fill([repo + "/releases/latest", "HEAD", "manual"]));
+  tag = "v0.113";
+  assert.equal(await get("arm64"), repo + "/releases/download/v0.113/Occulter-0.113-arm64.zip");
+  assert.equal(await get("x86_64"), repo + "#intel-macs");
+  for (tag of ["v1.2-rc", "v1.2/other", ""]) {
+    assert.equal(await get("arm64"), repo + "/releases/latest");
+  }
 });
 
-test("the static asset router passes every redirect through the Worker", () => {
+test("the static asset router passes every redirect through the Worker", async () => {
   const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
   assert.deepEqual(new Set(config.assets.run_worker_first), new Set(destinations.keys()));
 });
 
-test("homepage links resolve to known redirects or the privacy page", () => {
+test("homepage links resolve to known redirects or the privacy page", async () => {
   for (const [, path] of page.matchAll(/<a [^>]*href="(\/[^"]+)"/g)) {
     assert.ok(path === "/privacy" || destinations.has(path), path);
   }

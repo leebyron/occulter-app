@@ -13,6 +13,7 @@ header {
   --space: calc(50svh - var(--size) / 2);
   position: relative;
   isolation: isolate;
+  z-index:1;
   text-align: center;
   padding: var(--space) 16px 0;
 }
@@ -100,7 +101,7 @@ h1 {
 a {color:inherit;text-underline-offset:.2em;text-decoration-color:#ffffff4d}
 a:hover {color:#fff4dd;text-decoration-color:currentColor}
 .actions {display:flex;justify-content:center;gap:12px}
-.actions a {
+.actions :is(.download,.source) {
   display:inline-flex;
   align-items:center;
   gap:9px;
@@ -114,6 +115,24 @@ a:hover {color:#fff4dd;text-decoration-color:currentColor}
   text-decoration:none;
   box-shadow:0 1px 0 #fffbec inset,0 3px 12px #07051266;
 }
+.downloads {position:relative}
+.download {cursor:pointer;list-style:none}
+.download::-webkit-details-marker {display:none}
+summary.download::after {
+  content:"";
+  width:6px;height:6px;
+  border:solid currentColor;border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.downloads[open] summary::after {transform:translateY(2px) rotate(225deg)}
+.choices {
+  position:absolute;top:calc(100% + 8px);left:0;width:100%;
+  padding:5px;border-radius:16px;background:#302439;
+  border:1px solid #ffffff30;box-shadow:0 8px 24px #07051277;
+  text-align:left;font-size:16px;font-weight:520;
+}
+.choices a {display:block;padding:7px 12px;border-radius:10px;text-decoration:none}
+.choices a:is(:hover,:focus-visible) {background:#ffffff18;outline-offset:0}
 .actions .source {background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff3d;color:inherit;gap:4px}
 .source:hover {background:#ffffff20}
 .download:hover {background:#ffefde;color:#1e1124}
@@ -142,7 +161,7 @@ footer svg {width:1.65em;vertical-align:-.19em;stroke:currentColor;stroke-width:
   @keyframes nod {50% {transform:translateY(2px)}}
 }
 @media (max-width: 400px) {
-  .actions a {padding-inline:16px}
+  .actions :is(.download,.source) {padding-inline:16px}
   .sky i:nth-child(odd) {display:none}
 }
 

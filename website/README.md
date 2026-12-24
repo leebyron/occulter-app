@@ -1,6 +1,6 @@
 # occulter.app
 
-The [homepage](https://occulter.app) is plain HTML and CSS. A small script animates the eyes and points non-Mac visitors to the release notes. The Mac download also works with JavaScript off.
+The [homepage](https://occulter.app) is plain HTML and CSS. The native Download menu works with JavaScript off. A separate script turns it into a direct link for macOS browsers that explicitly report arm or x86 through User-Agent Client Hints. MacIntel alone leaves both options visible. Known non-Mac visitors get Releases instead. Test both choices with the keyboard and Escape, denied hints, and iPad desktop mode.
 
 Cloudflare Workers Builds publishes pushes to `main` that change files under `website/` after the website tests pass. Check the Cloudflare build status on the GitHub commit before assuming the change is live.
 

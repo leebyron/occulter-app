@@ -4,11 +4,11 @@ Occulter keeps your Mac awake while the screen is dark. It lives in the menu bar
 
 I built it so I could leave a computer-use agent working on my Mac without having the whole room lit up by what it was doing. Locking the Mac interrupted the work. Occulter lets the desktop keep running while the physical display goes black.
 
-[Download for Apple silicon](https://occulter.app/download) · [Website](https://occulter.app) · [Shortcuts and CLI](Automation.md) · [Report a problem](https://github.com/leebyron/occulter-app/issues)
+[Apple silicon](https://occulter.app/download/arm64) · [Intel](https://occulter.app/download/x86_64) · [Website](https://occulter.app) · [Shortcuts and CLI](Automation.md) · [Report a problem](https://github.com/leebyron/occulter-app/issues)
 
 ## Using Occulter
 
-Unzip the download and drag Occulter into Applications. The current release is for Apple silicon Macs running macOS 13 or later.
+Unzip the download and drag Occulter into Applications. Occulter requires macOS 13 or later. Choose the ZIP for your Mac. In About This Mac, look for an Apple chip or an Intel processor.
 
 Click the eyes in the menu bar and choose **Hide Screen** (⌃⌥⌘S). If **Stay Awake** is off, Occulter keeps your Mac awake until you show the screen again or the Mac sleeps. If you already have a timer running, it keeps its original deadline.
 
@@ -34,6 +34,10 @@ By default, keystrokes, clicks and scrolling can reach the active app before the
 
 **Your session remains unlocked while hidden.** Some input can still get through. Software can still read and control the desktop, including taking screenshots. Use the macOS Lock Screen when you need to secure the session. Occulter uses private display APIs, and behavior can vary with OS versions and display hardware.
 
+## Intel Macs
+
+The last Apple silicon-only release was v0.113. If that’s still the [latest release](https://occulter.app/release), the Intel ZIP isn’t available yet. You can build it on your Mac using the instructions below.
+
 ## Build from source
 
 Use a Mac with full Xcode selected as the active developer directory. The deployment target is macOS 13. The build compiles for your Mac’s architecture. Development and live testing have been on Apple silicon. Intel and macOS 13 still need hardware validation.
@@ -45,6 +49,8 @@ cd occulter-app
 ./scripts/run-tests.sh
 open build/Occulter.app
 ```
+
+To cross-compile for Intel, run `OCCULTER_ARCH=x86_64 ./scripts/build.sh`. See [release instructions](agents/testing.md#release-from-a-tag) for packaging both architectures.
 
 For regular use, quit the test copy while your screen is visible and move Occulter.app into Applications before enabling login or Terminal integration. For Apple Shortcuts execution, [build with a team signing identity](Automation.md#building).
 
