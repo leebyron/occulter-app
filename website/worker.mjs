@@ -6,7 +6,7 @@ export const destinations = new Map([
   ["/download/x86_64", release],
   ["/release", release],
   ["/github", repo],
-  ["/build", repo + "/blob/main/Guide.md#build-from-source"],
+  ["/build", repo + "/blob/main/agents/testing.md#build-from-source"],
   ["/automation", repo + "/blob/main/Automation.md"],
 ]);
 
@@ -23,7 +23,7 @@ async function download(arch) {
     const version = tag.slice(prefix.length);
     if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) return release;
     // The last release before paired builds shipped only on Apple silicon.
-    if (version === "0.113" && arch === "x86_64") return repo + "/blob/main/Guide.md#build-from-source";
+    if (version === "0.113" && arch === "x86_64") return repo + "/blob/main/agents/testing.md#build-from-source";
     return repo + `/releases/download/v${version}/Occulter-${version}-${arch}.zip`;
   } catch {
     return release;

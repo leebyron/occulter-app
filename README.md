@@ -8,4 +8,4 @@ Choose **Hide Screen** (⌃⌥⌘S) or set Occulter to hide the screen when you 
 
 **Your session stays unlocked.** Use the macOS Lock Screen when you need to secure your Mac.
 
-[Download for Mac](https://occulter.app/) · [User guide](Guide.md) · [Shortcuts and CLI](Automation.md) · [Build from source](Guide.md#build-from-source) · [License](LICENSE)
+[Download for Mac](https://occulter.app/) · [User guide](Guide.md) · [Shortcuts and CLI](Automation.md) · [Build from source](agents/testing.md#build-from-source) · [License](LICENSE)

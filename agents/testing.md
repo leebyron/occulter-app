@@ -1,10 +1,30 @@
-# Validation and installation
+# Building and testing Occulter
 
-Run from the repository root on a Mac with a desktop session and full Xcode. The scripts use temporary directories and write build products under build/.
+## Build from source
+
+On a Mac with a desktop session, select full Xcode as the active developer directory. The default build targets the host architecture and requires macOS 13 or later.
 
 ```sh
+git clone https://github.com/leebyron/occulter-app.git
+cd occulter-app
 ./scripts/build.sh
 ./scripts/run-tests.sh
+open build/Occulter.app
+```
+
+To cross-compile for Intel, run `OCCULTER_ARCH=x86_64 ./scripts/build.sh`. Live testing has been on Apple silicon. Native Intel hardware and macOS 13 still need validation. See [Release from a tag](#release-from-a-tag) for packaging both architectures.
+
+For regular use, quit the test copy while the screen is visible and move Occulter.app into Applications before enabling login or Terminal integration.
+
+### Signing for Shortcuts
+
+Use full Xcode for Swift and App Intents metadata extraction. For local testing with a team signature, set `OCCULTER_SIGN_IDENTITY` to an authorized signing identity before running `./scripts/build.sh`. An ad hoc build can appear in the action library and still fail at execution. Run `./scripts/run-tests.sh command intents auth duration until` for isolated checks.
+
+## Run focused checks
+
+Run from the repository root. The scripts use temporary directories and write build products under `build/`.
+
+```sh
 ./scripts/run-tests.sh awake-session command intents status-menu duration until shortcut cli-settings
 ./scripts/run-tests.sh authentication auth curtain attachment-auth guard-integration
 ./scripts/run-tests.sh helper-connection helper-timeout helper-transport guard-integration cover-handoff
@@ -12,7 +32,7 @@ codesign --verify --deep --strict build/Occulter.app
 build/Occulter.app/Contents/Helpers/occulter --help
 ```
 
-The second command runs the full suite. The next three commands run focused subsets. The tests compile the same app source into isolated fixtures. The test archive supplies production components by default. Fixtures that substitute system APIs import the corresponding implementation after defining the substitutes. The awake-session fixture runs with Foundation alone. The command fixture exercises automation without constructing a menu. The status-menu fixture uses a stand-in status item to exercise the presenter independently. The shortcut fixture simulates Carbon registration to check replacement, rollback, launch retries and saved choices without claiming a global shortcut. The cli-settings fixture checks the recorder and Restore Defaults with a stand-in selection. The duration and until fixtures send actions through the menu items and check session state and presentation together. The display and panel fixtures compile DarkDisplay.m with synthetic display APIs. The guard and reconnect fixtures exercise DisplayHelper.m with inherited pipes and simulated lock actions. The display-recovery fixture checks serialization, backoff and retry limits with a simulated restore operation. The helper-connection fixture launches itself as a stand-in child to check both argument forms, heartbeat traffic, overlapping connections and failure handling. The authentication fixture exercises the coordinator with simulated native replies. The auth fixture waits for the real 30-second deadline. The attachment-auth fixture covers replies before and after display restoration. Inspect mocked display, crash and wake coverage before doing anything to a live desktop.
+The first three commands run focused subsets. Use `./scripts/run-tests.sh` without arguments for the full suite. The tests compile the same app source into isolated fixtures. The test archive supplies production components by default. Fixtures that substitute system APIs import the corresponding implementation after defining the substitutes. The awake-session fixture runs with Foundation alone. The command fixture exercises automation without constructing a menu. The status-menu fixture uses a stand-in status item to exercise the presenter independently. The shortcut fixture simulates Carbon registration to check replacement, rollback, launch retries and saved choices without claiming a global shortcut. The cli-settings fixture checks the recorder and Restore Defaults with a stand-in selection. The duration and until fixtures send actions through the menu items and check session state and presentation together. The display and panel fixtures compile DarkDisplay.m with synthetic display APIs. The guard and reconnect fixtures exercise DisplayHelper.m with inherited pipes and simulated lock actions. The display-recovery fixture checks serialization, backoff and retry limits with a simulated restore operation. The helper-connection fixture launches itself as a stand-in child to check both argument forms, heartbeat traffic, overlapping connections and failure handling. The authentication fixture exercises the coordinator with simulated native replies. The auth fixture waits for the real 30-second deadline. The attachment-auth fixture covers replies before and after display restoration. Inspect mocked display, crash and wake coverage before doing anything to a live desktop.
 
 The proximity fixture simulates cloud pairing, model replies, selection invalidation, cancellation, signal loss, input suppression and protected wake without accessing Bluetooth. The cli-settings fixture covers device selection, duplicate names, authentication modes and reset.
 
