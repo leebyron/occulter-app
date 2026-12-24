@@ -6,7 +6,7 @@
 #import "KeepAwake.h"
 #import "AlertEyes.h"
 #import "WakeSource.h"
-#import <Carbon/Carbon.h>
+#import "ShortcutRegistration.h"
 #import "Settings.h"
 #import "Commands.h"
 #import "StatusMenu.h"
@@ -39,7 +39,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
-@interface AppDelegate : NSObject <NSApplicationDelegate,StatusMenuDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     StatusMenu *statusMenu;
@@ -47,10 +47,9 @@ typedef NS_ENUM(unsigned, HideResult) {
     OcculterSettings *settings;
     InputBlocker *blocker;
     BOOL blockingWarning;
-    NSDictionary *combination;
+    ShortcutRegistration *shortcut;
     DisplayHelperConnection *helper,*curtainGuard;
     NSTimer *poller;
-    EventHotKeyRef hotkey;
     NSTimeInterval activity, ignoreUntil, lastWake;
     AwakeSession *awakeSession;
     BOOL failed, pending, recovering;
@@ -73,16 +72,6 @@ typedef NS_ENUM(unsigned, HideResult) {
 - (HideResult)dark:(int)duration;
 - (void)toggle:(id)sender;
 @end
-
-static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
-    EventHotKeyID ident={0};
-    if (GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,NULL,
-                          sizeof(ident),NULL,&ident)!=noErr || ident.signature!='Occl' || ident.id!=1)
-        return eventNotHandledErr;
-    AppDelegate *app=(__bridge AppDelegate *)ctx;
-    [app toggle:nil];
-    return noErr;
-}
 
 @implementation AppDelegate
 - (instancetype)init {
@@ -576,7 +565,6 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     return launched?HideStarted:HideUnavailable;
 }
 - (void)toggle:(id)sender {
-    if (!sender && combination && !combination.count) return;
     if (cover) [self prompt];
     else if (helper) { if (sender || now()>=ignoreUntil) [self requestWake]; }
     else if (sender || now()-lastWake>1) {
@@ -589,34 +577,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self schedule];
     [self refresh];
 }
-- (BOOL)installShortcut:(NSDictionary *)choice {
-    if (helper || cover) return NO;
-    // An empty dictionary is an explicit opt-out. A missing preference
-    // means first launch, and nil combination means registration failed.
-    if (choice && !choice.count) {
-        if (hotkey && UnregisterEventHotKey(hotkey)!=noErr) return NO;
-        hotkey=NULL;
-        combination=@{};
-        settings.current=nil;
-        return YES;
-    }
-    NSNumber *keyCode=choice[@"key"], *mods=choice[@"mods"];
-    if (!keyCode || !(mods.unsignedIntValue&(controlKey|optionKey|cmdKey))) return NO;
-    if (hotkey && [combination[@"key"] isEqual:keyCode] && [combination[@"mods"] isEqual:mods]) return YES;
-    EventHotKeyRef next=NULL;
-    // Register only the configured shortcut. Global registrations for
-    // ordinary keys also swallow System Events keystrokes intended for apps.
-    EventHotKeyID ident={'Occl',1};
-    if (RegisterEventHotKey(keyCode.unsignedIntValue,mods.unsignedIntValue,ident,
-                            GetApplicationEventTarget(),kEventHotKeyExclusive,&next)!=noErr) return NO;
-    if (hotkey && UnregisterEventHotKey(hotkey)!=noErr) {
-        UnregisterEventHotKey(next);
-        return NO;
-    }
-    hotkey=next;
-    combination=choice;
-    settings.current=shortcutTitle(choice);
-    return YES;
+- (BOOL)canChangeShortcut { return !helper && !cover; }
+- (void)shortcutPressed { [self toggle:nil]; }
+- (void)shortcutChanged {
+    [settings refreshShortcut];
+    [self refresh];
 }
 - (void)showAbout:(id)sender {
     if (!helper && !cover) [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://occulter.app/"]];
@@ -651,9 +616,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (pending) return RestoringDisplay;
     if (blockingWarning && InputBlocker.requested) return InputBlockingFailed;
     if (failed) return HideScreenFailed;
-    return combination?NoMenuWarning:ShortcutUnavailable;
+    return shortcut.unavailable?ShortcutUnavailable:NoMenuWarning;
 }
-- (NSString *)statusMenuShortcut { return hotkey?shortcutTitle(combination):@""; }
+- (NSString *)statusMenuShortcut { return shortcut.title; }
 - (void)toggleAwake {
     if ([self stayAwakeActive]) [awakeSession stop];
     else [awakeSession resumeLastChoice];
@@ -762,34 +727,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
     power=[KeepAwake new];
     item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+    shortcut=[[ShortcutRegistration alloc] initWithDelegate:self];
     statusMenu=[[StatusMenu alloc] initWithItem:item session:awakeSession delegate:self];
     [awakeSession load];
-    EventTypeSpec type={kEventClassKeyboard,kEventHotKeyPressed};
-    InstallApplicationEventHandler(key,1,&type,(__bridge void *)self,NULL);
+    [shortcut start];
     settings=[OcculterSettings new];
-    __weak AppDelegate *owner=self;
-    settings.apply=^BOOL(NSDictionary *choice){
-        AppDelegate *app=owner;
-        if (![app installShortcut:choice]) return NO;
-        [NSUserDefaults.standardUserDefaults setObject:choice forKey:toggleShortcutKey];
-        [app refresh];
-        return YES;
-    };
-    NSDictionary *saved=[NSUserDefaults.standardUserDefaults dictionaryForKey:toggleShortcutKey];
-    [self installShortcut:saved?:defaultShortcut()];
-    // A previous instance can still own the exclusive shortcut during an update.
-    if (!combination) {
-        __block int retries=20;
-        [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
-            AppDelegate *app=owner;
-            if (!app || app->combination || --retries<=0) { [timer invalidate]; return; }
-            if ([app installShortcut:saved?:defaultShortcut()]) {
-                [timer invalidate];
-                [app refresh];
-                fprintf(stderr,"Shortcut acquired %s\n",shortcutTitle(app->combination).UTF8String);
-            }
-        }];
-    }
+    settings.shortcut=shortcut;
     [settings firstLaunch];
     item.menu=statusMenu.menu;
     // Import the in-memory selection when upgrading from an older build.
@@ -802,8 +745,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self retryRestore];
     [self refresh];
     fprintf(stderr,"Native authentication available %d\n",AuthenticationCoordinator.available);
-    fprintf(stderr,"Shortcut %s, activity wake always on\n",shortcutTitle(combination).UTF8String);
+    fprintf(stderr,"Shortcut %s, activity wake always on\n",(shortcut.unavailable?@"Unavailable":shortcut.title).UTF8String);
     fprintf(stderr,"Aggregate counters available %d\n",inputCount()>0);
+    __weak AppDelegate *owner=self;
     displaySource=observeDisplayEvents(dispatch_get_main_queue(),^(NSSet *added){
         [owner displayConfigurationChanged];
         [owner coverNewDisplays:added];
@@ -853,6 +797,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     return NSTerminateNow;
 }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    [shortcut stop];
     if(commandPort){ CFMessagePortInvalidate(commandPort); CFRelease(commandPort); commandPort=NULL; }
     if (displaySource) {
         stopDisplayEvents(displayEvents[0]);

@@ -5,21 +5,63 @@ static uint32_t counts[32];
 static int registrations;
 static CGEventFlags flags;
 #define CGEventSourceFlagsState(source) flags
+static int attempts;
+static BOOL active[128],busy,failRemoval;
 static OSStatus reg(UInt32 code,UInt32 mods,EventHotKeyID ident,EventTargetRef target,UInt32 flags,EventHotKeyRef *ref){
-    assert(code==kVK_ANSI_S && mods==(controlKey|optionKey|cmdKey));
-    assert(ident.id==1 && flags==kEventHotKeyExclusive && !registrations);
+    assert((code==kVK_ANSI_S && mods==(controlKey|optionKey|cmdKey)) ||
+           (code==kVK_Space && mods==optionKey));
+    assert(ident.signature=='Occl' && ident.id==1 && flags==kEventHotKeyExclusive && !active[code]);
+    attempts++;
+    if (busy) return eventHotKeyExistsErr;
     registrations++;
-    *ref=(EventHotKeyRef)&registrations;
+    active[code]=YES;
+    *ref=(EventHotKeyRef)&active[code];
     return noErr;
 }
 static OSStatus unreg(EventHotKeyRef ref){
-    assert(ref==(EventHotKeyRef)&registrations && registrations==1);
+    assert(*(BOOL *)ref);
+    if (failRemoval) { failRemoval=NO; return paramErr; }
+    *(BOOL *)ref=NO;
     registrations--;
     return noErr;
 }
+static EventHandlerUPP callback;
+static void *context;
+static OSStatus installHandler(EventHandlerUPP fn,UInt32 count,EventTypeSpec *type,void *ctx,EventHandlerRef *out) {
+    assert(!callback && count==1 && type->eventClass==kEventClassKeyboard && type->eventKind==kEventHotKeyPressed);
+    callback=fn;
+    context=ctx;
+    *out=(EventHandlerRef)ctx;
+    return noErr;
+}
+static OSStatus removeHandler(EventHandlerRef ref) {
+    assert(ref==context && callback);
+    callback=NULL;
+    context=NULL;
+    return noErr;
+}
+static OSStatus press(UInt32 number) {
+    EventRef event=NULL;
+    EventHotKeyID ident={'Occl',number};
+    assert(CreateEvent(NULL,kEventClassKeyboard,kEventHotKeyPressed,0,0,&event)==noErr);
+    assert(SetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,sizeof(ident),&ident)==noErr);
+    OSStatus result=callback(NULL,event,context);
+    ReleaseEvent(event);
+    return result;
+}
+#undef InstallApplicationEventHandler
+#define InstallApplicationEventHandler installHandler
+#define RemoveEventHandler removeHandler
 #define RegisterEventHotKey reg
 #define UnregisterEventHotKey unreg
 #define GetApplicationEventTarget() NULL
+#import "ShortcutRegistration.m"
+
+static NSEvent *space(NSEventModifierFlags mods) {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods
+        timestamp:0 windowNumber:0 context:nil characters:@" " charactersIgnoringModifiers:@" "
+        isARepeat:NO keyCode:kVK_Space];
+}
 #define CGEventSourceCounterForEventType(source,type) counts[type]
 #define main occulterMain
 #include "Occulter.m"
@@ -41,14 +83,52 @@ static OSStatus unreg(EventHotKeyRef ref){
     return HideStarted;
 }
 - (void)run {
-    assert([self installShortcut:defaultShortcut()] && registrations==1);
-    assert([self installShortcut:defaultShortcut()] && registrations==1);
-    assert((![self installShortcut:@{@"key":@(kVK_ANSI_X),@"mods":@0}]));
-    assert([self installShortcut:@{}] && !registrations);
-    [self toggle:nil];
-    assert(!helper);
-    assert([self installShortcut:defaultShortcut()]);
-    [self toggle:nil];
+    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+    [prefs removeObjectForKey:toggleShortcutKey];
+    shortcut=[[ShortcutRegistration alloc] initWithDelegate:self];
+    [shortcut start];
+    assert(shortcut.isDefault && registrations==1 && ![prefs objectForKey:@"ToggleShortcut"]);
+    assert([shortcut restoreDefault] && attempts==1);
+    NSDictionary *saved=[prefs dictionaryForKey:toggleShortcutKey];
+    assert([shortcut recordEvent:space(NSEventModifierFlagShift)]==ShortcutInvalid && attempts==1);
+    NSEvent *edit=space(NSEventModifierFlagOption);
+    busy=YES;
+    assert([shortcut recordEvent:edit]==ShortcutConflict);
+    busy=NO;
+    failRemoval=YES;
+    assert([shortcut recordEvent:edit]==ShortcutConflict);
+    assert(shortcut.isDefault && active[kVK_ANSI_S] && registrations==1);
+    assert([[prefs dictionaryForKey:toggleShortcutKey] isEqual:saved]);
+    assert([shortcut recordEvent:edit]==ShortcutAccepted && registrations==1);
+    assert([shortcut.title isEqual:@"⌥Space"] && !shortcut.isDefault);
+    [shortcut stop];
+    assert(!registrations && !callback);
+    busy=YES;
+    [shortcut start];
+    assert(shortcut.unavailable && shortcut.retryTimer.valid);
+    busy=NO;
+    [shortcut.retryTimer fire];
+    assert([shortcut.title isEqual:@"⌥Space"] && !shortcut.retryTimer && active[kVK_Space]);
+    [shortcut stop];
+    attempts=0;
+    busy=YES;
+    [shortcut start];
+    for (int i=0;i<19;i++) [shortcut.retryTimer fire];
+    assert(shortcut.unavailable && !shortcut.retryTimer && attempts==20);
+    [shortcut start];
+    NSTimer *retry=shortcut.retryTimer;
+    assert(retry.valid && [shortcut clear] && !retry.valid);
+    busy=NO;
+    [shortcut stop];
+    [shortcut start];
+    assert(!shortcut.unavailable && !shortcut.title.length && !registrations);
+    assert(!callback);
+    assert([shortcut restoreDefault]);
+    assert([shortcut clear] && press(1)==noErr && !helper);
+    assert([shortcut restoreDefault]);
+    assert(press(2)==eventNotHandledErr && !helper);
+    assert(press(1)==noErr);
+    assert(helper && ![shortcut clear]);
     counts[kCGEventFlagsChanged]++;
     counts[kCGEventKeyDown]++;
     [self tick];
@@ -61,7 +141,9 @@ static OSStatus unreg(EventHotKeyRef ref){
     [self toggle:nil];
     assert(wakes==2);
     helper=nil;
-    assert([self installShortcut:@{}] && !registrations);
+    assert([shortcut clear] && !registrations);
+    [shortcut stop];
+    [prefs removeObjectForKey:toggleShortcutKey];
 }
 - (void)checkHeldRelease:(CGEventType)extra {
     flags=kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskCommand;

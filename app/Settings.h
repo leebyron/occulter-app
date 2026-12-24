@@ -3,38 +3,8 @@
 #import "CLIInstall.h"
 #import <ServiceManagement/ServiceManagement.h>
 
-static NSDictionary *defaultShortcut(void) {
-    return @{@"key":@(kVK_ANSI_S),@"mods":@(controlKey|optionKey|cmdKey),@"name":@"S"};
-}
-static NSString *shortcutTitle(NSDictionary *combination) {
-    if (!combination) return @"Unavailable";
-    if (!combination.count) return @"";
-    unsigned mods=[combination[@"mods"] unsignedIntValue];
-    if (mods==(controlKey|optionKey|shiftKey|cmdKey))
-        return [@"◇" stringByAppendingString:combination[@"name"]];
-    return [NSString stringWithFormat:@"%@%@%@%@%@",mods&controlKey?@"⌃":@"",
-        mods&optionKey?@"⌥":@"",mods&shiftKey?@"⇧":@"",mods&cmdKey?@"⌘":@"",combination[@"name"]];
-}
-static NSDictionary *recordedShortcut(NSEvent *event) {
-    NSEventModifierFlags f=event.modifierFlags;
-    UInt32 mods=(f&NSEventModifierFlagControl?controlKey:0) |
-        (f&NSEventModifierFlagOption?optionKey:0) |
-        (f&NSEventModifierFlagShift?shiftKey:0) |
-        (f&NSEventModifierFlagCommand?cmdKey:0);
-    if (!(mods&(controlKey|optionKey|cmdKey))) return nil;
-    NSString *name=@{@(kVK_Space):@"Space",@(kVK_Return):@"↩",@(kVK_Tab):@"⇥",
-        @(kVK_Delete):@"⌫",@(kVK_LeftArrow):@"←",@(kVK_RightArrow):@"→",
-        @(kVK_UpArrow):@"↑",@(kVK_DownArrow):@"↓"}[@(event.keyCode)];
-    if (!name) {
-        name=[event charactersByApplyingModifiers:0].uppercaseString;
-        if (!name.length) return nil;
-        unichar c=[name characterAtIndex:0];
-        if (c>=NSF1FunctionKey && c<=NSF20FunctionKey)
-            name=[NSString stringWithFormat:@"F%d",c-NSF1FunctionKey+1];
-        else if (c<32 || c==127 || (c>=0xf700 && c<=0xf8ff)) return nil;
-    }
-    return @{@"key":@(event.keyCode),@"mods":@(mods),@"name":name};
-}
+#import "ShortcutRegistration.h"
+#import <Carbon/Carbon.h>
 
 static const CGFloat settingsWidth=320;
 static const CGFloat resetInset=12, resetHeight=32;
@@ -90,15 +60,14 @@ static const CGFloat pickerHeight=24;
     id monitor;
     NSString *loginError;
 }
-@property(copy) BOOL (^apply)(NSDictionary *);
-@property(copy) NSString *current;
+@property(nonatomic,strong) id<ShortcutSelection> shortcut;
 @property(readonly) BOOL awaitingAccess;
 @end
 
 @implementation OcculterSettings
 - (void)updateLayout {
     if (!hint) return;
-    BOOL defaults=[self.current isEqual:shortcutTitle(defaultShortcut())] &&
+    BOOL defaults=self.shortcut.isDefault &&
         !blocking.hasSelection &&
         awakeOnLaunch.state==NSControlStateValueOff && authenticate.state==NSControlStateValueOn && login.state==NSControlStateValueOn && !login.hidden;
     CGFloat height=(defaults?baseHeight:expandedHeight)+(hint.hidden?0:24);
@@ -195,22 +164,26 @@ static const CGFloat pickerHeight=24;
     }
     [self updateLayout];
 }
+- (void)refreshShortcut {
+    if (!record || monitor) return;
+    NSString *title=self.shortcut.title;
+    record.title=title.length?title:@"Set Shortcut";
+    // Reserve the trailing image slot for the separately clickable clear button.
+    record.imagePosition=title.length?NSImageRight:NSNoImage;
+    clearButton.hidden=!title.length;
+    record.accessibilityHelp=[title hasPrefix:@"◇"]?@"The diamond means Control, Option, Shift, and Command.":@"Change the keyboard shortcut.";
+    [self message:nil];
+}
 - (void)stopRecording {
     if (monitor) [NSEvent removeMonitor:monitor];
     monitor=nil;
-    record.title=self.current.length?self.current:@"Set Shortcut";
-    // Reserve the trailing image slot for the separately clickable clear button.
-    record.imagePosition=self.current.length?NSImageRight:NSNoImage;
-    clearButton.hidden=!self.current.length;
-    record.accessibilityHelp=[self.current hasPrefix:@"◇"]?@"The diamond means Control, Option, Shift, and Command.":@"Change the keyboard shortcut.";
-    [self message:nil];
+    [self refreshShortcut];
 }
-- (void)accept:(NSDictionary *)choice {
-    BOOL ok=self.apply(choice);
+- (void)finishRecording:(BOOL)ok {
     [self stopRecording];
     if (!ok) [self message:@"Try a different keyboard shortcut."];
 }
-- (void)clearShortcut:(id)sender { [self accept:@{}]; }
+- (void)clearShortcut:(id)sender { [self finishRecording:[self.shortcut clear]]; }
 - (void)restoreLoginDefault {
     loginError=nil;
     SMAppServiceStatus state=SMAppService.mainAppService.status;
@@ -227,7 +200,7 @@ static const CGFloat pickerHeight=24;
     [NSUserDefaults.standardUserDefaults removeObjectForKey:stayAwakeOnLaunchKey];
     [self syncLaunchPreference];
     [self restoreLoginDefault];
-    [self accept:defaultShortcut()];
+    [self finishRecording:[self.shortcut restoreDefault]];
 }
 - (void)capture:(id)sender {
     if (monitor) { [self stopRecording]; return; }
@@ -241,9 +214,9 @@ static const CGFloat pickerHeight=24;
         if (!s || !s->popover.shown || event.window!=s->record.window) return event;
         if (event.keyCode==kVK_Escape) [s stopRecording];
         else if (!event.isARepeat) {
-            NSDictionary *choice=recordedShortcut(event);
-            if (choice) [s accept:choice];
-            else [s message:@"Include ⌘, ⌃, or ⌥ in the shortcut."];
+            ShortcutResult result=[s.shortcut recordEvent:event];
+            if (result==ShortcutInvalid) [s message:@"Include ⌘, ⌃, or ⌥ in the shortcut."];
+            else [s finishRecording:result==ShortcutAccepted];
         }
         return nil;
     }];

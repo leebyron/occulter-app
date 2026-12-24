@@ -9,6 +9,8 @@ static NSString *testLink;
 #import "Occulter.m"
 #undef main
 
+#import "shortcut-fixture.h"
+
 @interface CLISettingsTest : OcculterSettings
 @end
 @implementation CLISettingsTest
@@ -29,8 +31,7 @@ static NSString *testLink;
     }
 }
 - (void)run {
-    self.current=shortcutTitle(defaultShortcut());
-    self.apply=^BOOL(NSDictionary *choice){ return YES; };
+    self.shortcut=[TestShortcutSelection new];
     [self buildPopover];
     NSSwitch *blockInput=(id)blocking.views.lastObject;
     // AppKit resolves the stack's constraints once the pane has a window.
@@ -40,6 +41,11 @@ static NSString *testLink;
     [self displayLoginStatus:SMAppServiceStatusEnabled];
     [self stopRecording];
     assert(reset.hidden && cliSwitch.state==NSControlStateValueOff);
+    assert([record.title isEqual:@"⌃⌥⌘S"] && !clearButton.hidden);
+    [self clearShortcut:nil];
+    assert([record.title isEqual:@"Set Shortcut"] && clearButton.hidden && !reset.hidden);
+    [self reset:nil];
+    assert([record.title isEqual:@"⌃⌥⌘S"] && !clearButton.hidden && reset.hidden);
     assert(!blockInput.state && NSMidY(authenticate.frame)-NSMidY(blockInput.frame)==46);
     assert(NSMidY(blockInput.frame)-NSMidY(login.frame)==46);
     InputBlocker.requested=YES;

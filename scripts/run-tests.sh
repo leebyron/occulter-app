@@ -9,9 +9,11 @@ if [ "$#" -eq 0 ]; then
         helper-connection helper-transport recovery-record panel-recovery display display-events \
         reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command cli-settings accessibility-guide intents
 fi
-for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow; do
+for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow ShortcutRegistration; do
     clang -O2 -fobjc-arc -Wall -c "app/$source.m" -o "$work/$source.o"
 done
+# Fixtures that compile a component with mocked system calls supply their own implementation.
+ar -rcs "$work/components.a" "$work"/*.o
 for test in "$@"; do
     case "$test" in
         *[!a-z-]*|'') exit 2 ;;
@@ -27,8 +29,7 @@ for test in "$@"; do
         continue
     fi
     clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
-        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/AwakeSession.o" "$work/DisplayHelperConnection.o" "$work/AuthenticationCoordinator.o" \
-        "$work/StatusMenu.o" "$work/AwakeUntil.o" "$work/ShortcutRow.o" -o "$work/$test"
+        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/components.a" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do

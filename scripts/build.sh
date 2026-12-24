@@ -27,7 +27,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/occulter-intents.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 target="$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET"
 clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c app/Occulter.m -o "$tmp/OcculterApp.o"
-for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow; do
+for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow ShortcutRegistration; do
     clang -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c "app/$source.m" -o "$tmp/$source.o"
 done
 printf '%s\n' '["AppIntent","AppShortcutsProvider","AppEnum","AppEntity","AppShortcut","AppIntentsPackage"]' > "$tmp/protocols.json"
@@ -38,7 +38,7 @@ xcrun swiftc -O -target "$target" -parse-as-library -module-name Occulter -impor
     -emit-const-values-path "$tmp/Occulter.swiftconstvalues" \
     -c app/OcculterIntents.swift -o "$tmp/Occulter.o"
 xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/OcculterApp.o" "$tmp/AwakeSession.o" "$tmp/DisplayHelperConnection.o" "$tmp/AuthenticationCoordinator.o" \
-        "$tmp/StatusMenu.o" "$tmp/AwakeUntil.o" "$tmp/ShortcutRow.o" -framework Cocoa -framework Carbon -framework LocalAuthentication \
+        "$tmp/StatusMenu.o" "$tmp/AwakeUntil.o" "$tmp/ShortcutRow.o" "$tmp/ShortcutRegistration.o" -framework Cocoa -framework Carbon -framework LocalAuthentication \
     -framework IOKit -framework QuartzCore -framework ServiceManagement -o build/Occulter.app/Contents/MacOS/Occulter
 xcrun appintentsmetadataprocessor --module-name Occulter --platform-family macOS \
     --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \

@@ -8,6 +8,8 @@ static int trustReads,prompts;
 #define AXIsProcessTrustedWithOptions(options) (prompts++,false)
 #import "Settings.h"
 
+#import "shortcut-fixture.h"
+
 @interface TestDragSession : NSObject
 @property BOOL animatesToStartingPositionsOnCancelOrFail;
 @end
@@ -54,7 +56,7 @@ static int trustReads,prompts;
 }
 - (void)close { closes++; [super close]; }
 - (void)run {
-    self.current=shortcutTitle(defaultShortcut());
+    self.shortcut=[TestShortcutSelection new];
     [self buildPopover];
     NSTextField *blockLabel=(id)blocking.views[0], *accessHint=(id)blocking.views[1];
     NSSwitch *blockInput=(id)blocking.views[2];
