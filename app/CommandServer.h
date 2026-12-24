@@ -10,8 +10,10 @@
     if([op isEqual:@"hide"]) {
         if(flow.phase!=Awake || cover || helper || pending || recovering)
             return @{@"error":@"The screen is already hidden or changing state."};
-        [self dark:0];
-        if(!helper || failed) return @{@"error":@"Could not hide the screen."};
+        HideResult result=[self dark:0];
+        if(result==HideAwaitingAccess) return @{@"error":@"Finish or cancel Accessibility setup before hiding the screen."};
+        if(result==HideBlockingFailed) return @{@"error":@"Could not block input. Check Accessibility access for Occulter."};
+        if(result!=HideStarted) return @{@"error":@"Could not hide the screen."};
     } else if([op isEqual:@"show"]) {
         if(flow.phase==Shaded) {
             [self requestWake];

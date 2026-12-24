@@ -33,7 +33,11 @@
 - (void)refresh {}
 - (void)schedule {}
 - (void)retryRestore { [self prompt]; }
-- (void)dark:(int)duration {assert(cover && (flow.phase==Reblanking)); helper=[NSTask new];}
+- (HideResult)dark:(int)duration {
+    assert(cover && flow.phase==Reblanking);
+    helper=[NSTask new];
+    return HideStarted;
+}
 - (void)run:(int)mode {
     helper=[NSTask new]; pipe=[NSPipe pipe];
     reconnect=[ReconnectCover new];

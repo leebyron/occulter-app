@@ -109,6 +109,7 @@
         flow=(ShadeState){.phase=Authenticating,.requiresAuth=YES};
         cover=[PrivacyCover new];
         [self prompt];
+        LAContext *stale=auth;
         [self setPause:PauseDisplays active:YES];
         assert(cover && !auth && flow.requiresAuth);
         locked=reason.integerValue==PauseLock;
@@ -117,6 +118,8 @@
         [self setPause:PauseDisplays active:NO];
         locked=NO;
         [self setPause:reason.integerValue active:NO];
+        [self completeAuth:stale success:YES];
+        assert(flow.phase==Awake);
         assert(!(flow.pauses!=0) && !cover && !auth && !authTimeout);
     }
 }

@@ -1,3 +1,4 @@
+#import "InputBlockingSettings.h"
 #import "CLIInstall.h"
 #import <ServiceManagement/ServiceManagement.h>
 
@@ -41,7 +42,7 @@ static const CGFloat cliRowHeight=0;
 #else
 static const CGFloat cliRowHeight=46;
 #endif
-static const CGFloat baseHeight=202+cliRowHeight;
+static const CGFloat baseHeight=248+cliRowHeight;
 static const CGFloat expandedHeight=baseHeight+resetInset+resetHeight;
 static const CGFloat pickerHeight=24;
 
@@ -74,25 +75,30 @@ static const CGFloat pickerHeight=24;
 }
 @end
 
-@interface ShadeSettings : NSObject <NSPopoverDelegate> {
+@interface ShadeSettings : NSObject <NSPopoverDelegate,InputBlockingHost> {
     NSPopover *popover;
+    NSStatusItem *statusItem;
+    NSMenu *savedMenu;
     NSButton *record,*reset,*clearButton,*approval;
     NSSwitch *login,*authenticate,*awakeOnLaunch,*cliSwitch;
     NSTextField *hint;
     NSArray<NSView *> *belowShortcut;
     NSTimer *resizeTimer;
+    InputBlockingSettings *blocking;
     CGFloat targetHeight;
     id monitor;
     NSString *loginError;
 }
 @property(copy) BOOL (^apply)(NSDictionary *);
 @property(copy) NSString *current;
+@property(readonly) BOOL awaitingAccess;
 @end
 
 @implementation ShadeSettings
 - (void)updateLayout {
     if (!hint) return;
     BOOL defaults=[self.current isEqual:shortcutTitle(defaultShortcut())] &&
+        !blocking.hasSelection &&
         awakeOnLaunch.state==NSControlStateValueOff && authenticate.state==NSControlStateValueOn && login.state==NSControlStateValueOn && !login.hidden;
     CGFloat height=(defaults?baseHeight:expandedHeight)+(hint.hidden?0:24);
     if (resizeTimer.valid && targetHeight==height && popover.shown) return;
@@ -128,6 +134,7 @@ static const CGFloat pickerHeight=24;
     [self stopRecording];
     [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"StayAwakeOnLaunch"];
 }
+- (BOOL)awaitingAccess { return blocking.awaitingAccess; }
 - (void)syncAuthentication {
     BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:@"AuthenticateOnRestore"];
     if ((authenticate.state==NSControlStateValueOn)!=enabled)
@@ -213,6 +220,7 @@ static const CGFloat pickerHeight=24;
 }
 - (void)reset:(id)sender {
     [self stopRecording];
+    [blocking reset];
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"AuthenticateOnRestore"];
     [self syncAuthentication];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"StayAwakeOnLaunch"];
@@ -239,8 +247,31 @@ static const CGFloat pickerHeight=24;
         return nil;
     }];
 }
-- (void)popoverWillClose:(NSNotification *)note { [self stopRecording]; }
-- (void)close { [self stopRecording]; [popover close]; }
+- (void)popoverWillShow:(NSNotification *)note {
+    // An attached menu takes the click before the status button's action.
+    // Keep it detached through the switch rollback and popover animation.
+    savedMenu=statusItem.menu;
+    statusItem.menu=nil;
+    statusItem.button.target=self;
+    statusItem.button.action=@selector(closeFromStatusItem:);
+}
+- (void)closeFromStatusItem:(id)sender { [self close]; }
+- (void)popoverDidClose:(NSNotification *)note {
+    statusItem.button.action=NULL;
+    statusItem.button.target=nil;
+    statusItem.menu=savedMenu;
+    savedMenu=nil;
+    statusItem=nil;
+}
+- (BOOL)popoverShouldClose:(NSPopover *)sender { return [blocking prepareToClose]; }
+- (void)popoverWillClose:(NSNotification *)note {
+    [blocking willClose];
+    [self stopRecording];
+}
+- (void)close {
+    [self stopRecording];
+    if ([self popoverShouldClose:popover]) [popover close];
+}
 #ifndef OCCULTER_APP_STORE
 - (void)syncCLI {
     cliSwitch.state=cliLinked(cliLinkPath(),cliTargetPath())?NSControlStateValueOn:NSControlStateValueOff;
@@ -256,9 +287,10 @@ static const CGFloat pickerHeight=24;
     }
 }
 #endif
+- (InputBlockingSettings *)newBlockingSettings { return [InputBlockingSettings new]; }
 - (void)buildPopover {
     NSViewController *controller=[NSViewController new];
-    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,settingsWidth,256+cliRowHeight)];
+    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,settingsWidth,302+cliRowHeight)];
     controller.view.clipsToBounds=YES;
     popover=[NSPopover new];
     popover.contentViewController=controller;
@@ -327,7 +359,15 @@ static const CGFloat pickerHeight=24;
     hint.textColor=NSColor.secondaryLabelColor;
     hint.frame=NSMakeRect(17,209,settingsWidth-32,18);
     hint.hidden=YES;
-    belowShortcut=@[line,authLabel,authenticate,divider,loginLabel,login,approval,launchDivider,launchLabel,awakeOnLaunch,hint,reset];
+    NSBox *blockDivider=[NSBox new];
+    blockDivider.boxType=NSBoxSeparator;
+    blockDivider.frame=NSOffsetRect(divider.frame,0,46);
+    blocking=[self newBlockingSettings];
+    [blocking configureWithHost:self popover:popover labelFrame:authLabel.frame switchFrame:authenticate.frame];
+    for (NSView *v in @[shortcutLabel,record,clearButton,line,authLabel,authenticate,hint])
+        v.frame=NSOffsetRect(v.frame,0,46);
+    belowShortcut=@[line,authLabel,authenticate,blockDivider,divider,loginLabel,login,approval,launchDivider,launchLabel,awakeOnLaunch,hint,reset];
+    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:blocking.views];
     for (NSView *v in [belowShortcut arrayByAddingObjectsFromArray:@[shortcutLabel,record,clearButton]]) {
         v.autoresizingMask=NSViewMinYMargin;
         [controller.view addSubview:v];
@@ -382,7 +422,10 @@ static const CGFloat pickerHeight=24;
     [self syncAuthentication];
     [self syncLaunchPreference];
 }
-- (void)showFrom:(NSStatusBarButton *)anchor {
+- (void)showFrom:(NSStatusItem *)item {
+    if (popover.shown) { [self close]; return; }
+    statusItem=item;
+    NSStatusBarButton *anchor=item.button;
     if (!popover) [self buildPopover];
 #ifndef OCCULTER_APP_STORE
     [self syncCLI];
@@ -392,6 +435,7 @@ static const CGFloat pickerHeight=24;
     [self syncLaunchPreference];
     loginError=nil;
     [self syncLogin];
+    [blocking refresh];
     [NSApp activateIgnoringOtherApps:YES];
     [popover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMinY];
     [record.window makeKeyWindow];

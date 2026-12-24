@@ -1,64 +1,110 @@
 #import <Cocoa/Cocoa.h>
 #import <Carbon/Carbon.h>
 #include <assert.h>
-static int registered,attempts,conflict;
-static BOOL active[256];
+static uint32_t counts[32];
+static int registrations;
+static CGEventFlags flags;
+#define CGEventSourceFlagsState(source) flags
 static OSStatus reg(UInt32 code,UInt32 mods,EventHotKeyID ident,EventTargetRef target,UInt32 flags,EventHotKeyRef *ref){
-    assert(code<256 && !active[code] && mods==0 && ident.id==2 && flags==0);
-    attempts++;
-    if(conflict==1 && code==kVK_ANSI_A) return -9868;
-    registered++;active[code]=YES;*ref=(EventHotKeyRef)&active[code];return noErr;
+    assert(code==kVK_ANSI_S && mods==(controlKey|optionKey|cmdKey));
+    assert(ident.id==1 && flags==kEventHotKeyExclusive && !registrations);
+    registrations++;
+    *ref=(EventHotKeyRef)&registrations;
+    return noErr;
 }
 static OSStatus unreg(EventHotKeyRef ref){
-    assert(registered && *(BOOL *)ref);*(BOOL *)ref=NO;registered--;return noErr;
+    assert(ref==(EventHotKeyRef)&registrations && registrations==1);
+    registrations--;
+    return noErr;
 }
 #define RegisterEventHotKey reg
 #define UnregisterEventHotKey unreg
 #define GetApplicationEventTarget() NULL
-#define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
+#define CGEventSourceCounterForEventType(source,type) counts[type]
 #define main shadeMain
 #include "Shade.m"
 #undef main
-@interface TestShade: Shade
+
+@interface TestShade:Shade
 @end
-@implementation TestShade
-- (BOOL)automationActive { return conflict==2; }
-- (void)runTest:(BOOL)enabled {
-    flow=(ShadeState){.phase=enabled?Shading:Waking};
-    attempts=0;
-    if (!enabled) cover=[PrivacyCover new];
-    helper=[NSTask new];helper.launchPath=@"/bin/cat";
-    pipe=[NSPipe pipe];helper.standardInput=pipe;
-    NSPipe *out=[NSPipe pipe];helper.standardOutput=out;
-    [helper launch];[self waitForBlackout:helper output:out];
-    assert(!registered);
-    [pipe.fileHandleForWriting writeData:[@"1" dataUsingEncoding:NSUTF8StringEncoding]];
-    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.25]];
-    assert(attempts==(enabled?WakeKeyCount:0));
-    assert(registered==(enabled?WakeKeyCount-(conflict==1):0));
-    if(enabled) {
-        int saved=conflict;
-        baseline=inputCount();
-        [self wakePressed];
-        assert(!checkingInput && pipe);
-        conflict=2;
-        baseline++;
-        [self wakePressed];
-        assert(checkingInput);
-        [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.2]];
-        assert(pipe && registered && !checkingInput);
-        conflict=saved;
-        baseline++;
-        [self wakePressed];
-        [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.2]];
-    } else [self restore];
-    assert(!registered && pipe==nil);
-    [helper waitUntilExit];helper=nil;cover=nil;
-    flow=(ShadeState){0};
-    [self wakePressed];assert(!helper);
+@implementation TestShade {
+    int wakes;
+}
+- (InputSource)sourceWithin:(double)window { return InputDevice; }
+- (void)requestWake { wakes++; }
+- (HideResult)dark:(int)duration {
+    flow=(ShadeState){.phase=Shading,.requiresAuth=YES};
+    helper=[NSTask new]; pipe=[NSPipe pipe];
+    [self schedule];
+    [poller invalidate];
+    ignoreUntil=now()+inputSettleTime;
+    return HideStarted;
+}
+- (void)run {
+    assert([self installShortcut:defaultShortcut()] && registrations==1);
+    assert([self installShortcut:defaultShortcut()] && registrations==1);
+    assert((![self installShortcut:@{@"key":@(kVK_ANSI_X),@"mods":@0}]));
+    assert([self installShortcut:@{}] && !registrations);
+    [self toggle:nil];
+    assert(!helper);
+    assert([self installShortcut:defaultShortcut()]);
+    [self toggle:nil];
+    counts[kCGEventFlagsChanged]++;
+    counts[kCGEventKeyDown]++;
+    [self tick];
+    [self toggle:nil];
+    assert(!wakes && !sample.checking);
+    ignoreUntil=0;
+    counts[kCGEventKeyDown]++;
+    [self tick];
+    assert(wakes==1 && registrations==1);
+    [self toggle:nil];
+    assert(wakes==2);
+    helper=nil; pipe=nil;
+    assert([self installShortcut:@{}] && !registrations);
+}
+- (void)checkHeldRelease:(CGEventType)extra {
+    flags=kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskCommand;
+    [self toggle:nil];
+    ignoreUntil=0;
+    flags=kCGEventFlagMaskControl;
+    counts[kCGEventFlagsChanged]+=2;
+    [self tick];
+    assert(!wakes);
+    flags=0;
+    counts[kCGEventFlagsChanged]++;
+    if (extra) counts[extra]+=extra==kCGEventFlagsChanged?2:1;
+    [self tick];
+    assert(wakes==(extra?1:0));
+    if (!extra) {
+        counts[kCGEventFlagsChanged]+=2; // Shift pressed and released between polls.
+        [self tick];
+        assert(wakes==1);
+    }
+}
+- (void)checkSettlingInput:(CGEventType)type fromMenu:(BOOL)menu {
+    [self toggle:menu?self:nil];
+    counts[kCGEventFlagsChanged]++;
+    counts[kCGEventKeyDown]++;
+    if (type) counts[type]++;
+    [self tick];
+    assert(!wakes && !sample.checking);
+    ignoreUntil=0;
+    [self tick];
+    assert(!wakes);
+    counts[kCGEventFlagsChanged]++;
+    [self tick];
+    assert(wakes==1);
 }
 @end
 int main(){@autoreleasepool{
-    TestShade *s=[TestShade new];[s runTest:YES];[s runTest:NO];conflict=1;[s runTest:YES];
-    puts("Shortcut lifecycle tests passed");
+    [[TestShade new] run];
+    [[TestShade new] checkHeldRelease:0];
+    [[TestShade new] checkHeldRelease:kCGEventLeftMouseDown];
+    [[TestShade new] checkHeldRelease:kCGEventFlagsChanged];
+    [[TestShade new] checkSettlingInput:0 fromMenu:YES];
+    [[TestShade new] checkSettlingInput:kCGEventLeftMouseDown fromMenu:NO];
+    [[TestShade new] checkSettlingInput:kCGEventScrollWheel fromMenu:NO];
+    [[TestShade new] checkSettlingInput:kCGEventKeyDown fromMenu:NO];
+    puts("Hide shortcut registration, release and settling input passed");
 }}

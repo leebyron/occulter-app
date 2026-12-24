@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #include <assert.h>
 static uint32_t events;
+#define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) events
 #define main appmain
 #include "Shade.m"
@@ -11,8 +12,8 @@ static uint32_t events;
     BOOL scripted;
     int darkens,checks;
 }
-- (BOOL)automationActive { checks++; return scripted; }
-- (void)dark:(int)duration { darkens++; }
+- (InputSource)sourceWithin:(double)window { checks++; return scripted?InputScripted:InputUnknown; }
+- (HideResult)dark:(int)duration { darkens++; return HideStarted; }
 - (void)updateIcon {}
 - (void)sample {
     events++;

@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/shade-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
-    set -- private-api endurance input idle-filter shortcut guard guard-panel guard-integration helper-timeout \
+    set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-transport recovery-record panel-recovery display display-events \
-        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain duration until command cli-settings intents
+        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain duration until command cli-settings accessibility-guide intents
 fi
 for test in "$@"; do
     case "$test" in
@@ -19,7 +19,7 @@ for test in "$@"; do
         continue
     fi
     clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
-        -framework IOKit -framework ServiceManagement "tests/$test-test.m" -o "$work/$test"
+        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do

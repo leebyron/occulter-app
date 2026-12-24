@@ -1,3 +1,6 @@
+#import <Cocoa/Cocoa.h>
+#define CGEventSourceFlagsState(source) 0
+#define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
 #define main appmain
 #import "Shade.m"
 #undef main
@@ -9,13 +12,12 @@ static int phase;
 - (void)restoreMenu { assert(self.blanking && phase==0); phase++; }
 - (void)reactivatePrevious { assert(self.blanking && phase==1); phase++; }
 - (void)prepareForBlackout { self.blanking=YES; }
-- (void)hide { assert(self.blanking && phase==2); self.blanking=NO; }
+- (void)hide { assert(self.blanking && phase==2); self.blanking=NO; phase++; }
 @end
 @interface HandoffTest:Shade
 @end
 @implementation HandoffTest
-- (void)schedule {}
-- (void)registerWakeKeys {}
+- (void)schedule { assert(phase==3 && !cover); [super schedule]; }
 - (void)check {
     flow=(ShadeState){.phase=Reblanking,.requiresAuth=YES};
     cover=[TestCurtain new];
@@ -33,7 +35,8 @@ static int phase;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.08]];
     assert(!cover.blanking && (flow.phase==Reblanking) && !acknowledged);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.8]];
-    assert(!cover && !(flow.phase==Reblanking) && acknowledged);
+    assert(!cover && flow.phase==Shaded && acknowledged && sample.baseline && poller.valid);
+    [poller invalidate];
     assert(sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,EndProtection));
     [helper waitUntilExit];assert(helper.terminationStatus==0);
 }

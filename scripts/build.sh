@@ -35,7 +35,7 @@ xcrun swiftc -O -target "$target" -parse-as-library -module-name Occulter -impor
     -emit-const-values-path "$tmp/Occulter.swiftconstvalues" \
     -c app/OcculterIntents.swift -o "$tmp/Occulter.o"
 xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/Shade.o" -framework Cocoa -framework Carbon -framework LocalAuthentication \
-    -framework IOKit -framework ServiceManagement -o build/Occulter.app/Contents/MacOS/Occulter
+    -framework IOKit -framework QuartzCore -framework ServiceManagement -o build/Occulter.app/Contents/MacOS/Occulter
 xcrun appintentsmetadataprocessor --module-name Occulter --platform-family macOS \
     --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
     --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "$(xcodebuild -version | awk '/Build version/{print $3}')" \

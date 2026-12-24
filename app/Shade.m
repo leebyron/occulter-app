@@ -38,40 +38,6 @@ static NSString *countdownText(NSTimeInterval remaining) {
 #import "Blackout.h"
 #import "EmergencyCurtain.h"
 
-// Ordinary Carbon virtual keys only. All registrations share the same
-// action ID, so the handler never receives a different ID per character.
-static const UInt32 wakeCodes[] = {
-    kVK_ANSI_A, kVK_ANSI_S, kVK_ANSI_D, kVK_ANSI_F,
-    kVK_ANSI_H, kVK_ANSI_G, kVK_ANSI_Z, kVK_ANSI_X,
-    kVK_ANSI_C, kVK_ANSI_V, kVK_ANSI_B, kVK_ANSI_Q,
-    kVK_ANSI_W, kVK_ANSI_E, kVK_ANSI_R, kVK_ANSI_Y,
-    kVK_ANSI_T, kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3,
-    kVK_ANSI_4, kVK_ANSI_6, kVK_ANSI_5, kVK_ANSI_Equal,
-    kVK_ANSI_9, kVK_ANSI_7, kVK_ANSI_Minus, kVK_ANSI_8,
-    kVK_ANSI_0, kVK_ANSI_RightBracket, kVK_ANSI_O, kVK_ANSI_U,
-    kVK_ANSI_LeftBracket, kVK_ANSI_I, kVK_ANSI_P, kVK_ANSI_L,
-    kVK_ANSI_J, kVK_ANSI_Quote, kVK_ANSI_K, kVK_ANSI_Semicolon,
-    kVK_ANSI_Backslash, kVK_ANSI_Comma, kVK_ANSI_Slash, kVK_ANSI_N,
-    kVK_ANSI_M, kVK_ANSI_Period, kVK_ANSI_Grave, kVK_ANSI_KeypadDecimal,
-    kVK_ANSI_KeypadMultiply, kVK_ANSI_KeypadPlus, kVK_ANSI_KeypadClear, kVK_ANSI_KeypadDivide,
-    kVK_ANSI_KeypadEnter, kVK_ANSI_KeypadMinus, kVK_ANSI_KeypadEquals, kVK_ANSI_Keypad0,
-    kVK_ANSI_Keypad1, kVK_ANSI_Keypad2, kVK_ANSI_Keypad3, kVK_ANSI_Keypad4,
-    kVK_ANSI_Keypad5, kVK_ANSI_Keypad6, kVK_ANSI_Keypad7, kVK_ANSI_Keypad8,
-    kVK_ANSI_Keypad9, kVK_Return, kVK_Tab, kVK_Space,
-    kVK_Delete, kVK_Escape, kVK_F17, kVK_VolumeUp,
-    kVK_VolumeDown, kVK_Mute, kVK_F18, kVK_F19,
-    kVK_F20, kVK_F5, kVK_F6, kVK_F7,
-    kVK_F3, kVK_F8, kVK_F9, kVK_F11,
-    kVK_F13, kVK_F16, kVK_F14, kVK_F10,
-    kVK_ContextualMenu, kVK_F12, kVK_F15, kVK_Help,
-    kVK_Home, kVK_PageUp, kVK_ForwardDelete, kVK_F4,
-    kVK_End, kVK_F2, kVK_PageDown, kVK_F1,
-    kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow,
-    kVK_ISO_Section, kVK_JIS_Yen, kVK_JIS_Underscore, kVK_JIS_KeypadComma,
-    kVK_JIS_Eisu, kVK_JIS_Kana,
-};
-enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
-
 // Native submenu tracking consumes events before sendEvent: or local
 // monitors. Observe releases as AppKit dequeues them, only for our menu.
 @interface ShadeApplication : NSApplication
@@ -92,6 +58,12 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
 
 #import "ShadeState.h"
 
+// A hide request has a synchronous result. The menu can also report a
+// filter that stopped later, after the helper successfully launched.
+typedef NS_ENUM(unsigned, HideResult) {
+    HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
+};
+
 @interface Shade : NSObject <NSApplicationDelegate,NSMenuDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
@@ -102,13 +74,14 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
     NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem;
     ShortcutRow *shortcutRow;
     ShadeSettings *settings;
+    InputBlocker *blocker;
+    BOOL blockingWarning;
     NSDictionary *combination;
     NSTask *helper;
     NSPipe *pipe,*restoringPipe,*curtainPipe;
     NSTask *curtainGuard;
     NSTimer *poller,*curtainHeartbeat,*helperWatchdog;
-    EventHotKeyRef hotkey, wakeKeys[WakeKeyCount];
-    unsigned registeredCount;
+    EventHotKeyRef hotkey;
     NSTimeInterval activity, ignoreUntil, lastWake;
     NSInteger minutes, awakeMinutes;
     NSTimer *awakeTimer, *countdownTimer;
@@ -130,10 +103,10 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
     LAContext *auth;
     __weak LAContext *menuAuth;
     NSTimer *authTimeout;
-    BOOL checkingInput;
+    InputSample sample;
     NSTimeInterval pausedAwake,pausedIdle,pausedAuth,lockRequestUntil;
     NSTimer *lockCheck;
-    uint64_t baseline, inputGeneration, lockObservation;
+    uint64_t lockObservation;
     double nextHeartbeat, lastHelperReply;
     BOOL acknowledged;
     dispatch_source_t displaySource;
@@ -141,40 +114,17 @@ enum { WakeKeyCount=sizeof(wakeCodes)/sizeof(wakeCodes[0]) };
     ReconnectCover *reconnect;
     enum { VerifyingFade, RaisingCover, RestoringMenu, ActivatingApp } handoffStage;
 }
+- (HideResult)dark:(int)duration;
 - (void)toggle:(id)sender;
-- (void)wakePressed;
 @end
-
-// Computer Use can reset "any input" idle time without incrementing
-// these HID counters. Only keep their sum, never key codes or coordinates.
-static uint64_t inputCount(void) {
-    static const CGEventType types[]={
-        kCGEventKeyDown,kCGEventFlagsChanged,kCGEventMouseMoved,
-        kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,
-        kCGEventScrollWheel,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,
-        kCGEventOtherMouseDragged
-    };
-    uint64_t sum=0;
-    for (size_t i=0;i<sizeof(types)/sizeof(*types);i++)
-        sum+=CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,types[i]);
-    return sum;
-}
-
-static BOOL activityChanged(uint64_t *previous,uint64_t current,double time,double armed) {
-    BOOL changed=current!=*previous;
-    *previous=current;
-    return changed && time>=armed;
-}
 
 static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     EventHotKeyID ident={0};
     if (GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,NULL,
-                          sizeof(ident),NULL,&ident)!=noErr || ident.signature!='Shde')
+                          sizeof(ident),NULL,&ident)!=noErr || ident.signature!='Shde' || ident.id!=1)
         return eventNotHandledErr;
     Shade *app=(__bridge Shade *)ctx;
-    if (ident.id==1) [app toggle:nil];
-    else if (ident.id==2) [app wakePressed];
-    else return eventNotHandledErr;
+    [app toggle:nil];
     return noErr;
 }
 
@@ -278,8 +228,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         if (self->flow.revision!=revision || !self->cover) return;
         [self->cover concealControls];
         displayLog("authentication controls concealed before display fade");
-        [self dark:0];
-        if (!self->helper) {
+        if ([self dark:0]!=HideStarted) {
             [self advance:RestoreFinished];
             self->cover.busy=NO;
             [self->cover cancelBlackout];
@@ -395,13 +344,33 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
             });
         }];
 }
+- (void)stopBlocking {
+    [blocker stop];
+    blocker=nil;
+}
+- (InputBlocker *)newBlocker {
+    __weak Shade *owner=self;
+    return [[InputBlocker alloc] initWithWake:^(InputBlocker *source){
+        Shade *app=owner;
+        // A deferred wake may belong to a previous hide or reblank.
+        if (!app || app->blocker!=source) return;
+        if (![source active]) app->blockingWarning=YES;
+        [app requestWake];
+    }];
+}
+- (BOOL)prepareInputBlocking {
+    if (!InputBlocker.enabled) return YES;
+    // Permission can change between the trust check and tap creation.
+    // Once enabled, require a live filter before launching the helper.
+    blocker=[self newBlocker];
+    return blocker!=nil;
+}
 - (void)requestWake { [self wakeWithEvent:WakeInput]; }
 - (void)wakeWithEvent:(ShadeEvent)event {
     if (flow.pauses || !helper || !pipe || cover) return;
     if (![self advance:event]) return;
     if (!flow.requiresAuth) { [self restore]; return; }
     [self showCover];
-    [self releaseWakeKeys];
     [poller invalidate];
     // Allow the WindowServer to present the opaque windows before gamma returns.
     NSTask *session=helper;
@@ -432,19 +401,32 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     });
 #endif
 }
-- (BOOL)automationActive { return recentAutomation(); }
-- (void)checkInput {
-    if (flow.pauses || checkingInput || cover || (helper ? !pipe : !minutes)) return;
-    checkingInput=YES;
+- (InputSource)sourceWithin:(double)window { return recentInputSource(window); }
+- (void)checkInputSince:(double)start {
+    if (flow.pauses || cover || (helper ? !pipe : !minutes)) return;
     NSTask *session=helper;
-    uint64_t generation=inputGeneration;
+    uint64_t generation=sample.generation;
     double observed=now();
-    // Give powerd the same attribution window in both directions.
+    BOOL protectedWake=session && flow.requiresAuth;
+    // Limit protected wake attribution to this sample plus 10 ms of slack.
+    // Using the full 650 ms every time lets an earlier agent action mask a click.
+    if (protectedWake && [self sourceWithin:MIN(.65,observed-start+.01)]==InputDevice) {
+        // Invalidate any delayed reply before it can clear a newer check.
+        cancelInputCheck(&sample);
+        lastWake=observed;
+        [self requestWake];
+        return;
+    }
+    // powerd can report the source after the HID count changes. Share the
+    // first deadline across a burst, but let fresh device evidence win above.
+    if (sample.checking) return;
+    sample.checking=YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        if (generation!=self->inputGeneration) return;
-        self->checkingInput=NO;
+        if (generation!=self->sample.generation) return;
+        self->sample.checking=NO;
         if (self->flow.pauses || self->helper!=session || self->cover) return;
-        if (![self automationActive]) {
+        double window=protectedWake?MIN(.65,now()-start+.01):.65;
+        if ([self sourceWithin:window]!=InputScripted) {
             if (session) {
                 self->lastWake=now();
                 [self requestWake];
@@ -477,64 +459,45 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         nextHeartbeat=time+5;
         sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,OwnerAlive);
     }
-    if (checkingInput) return;
-    if (activityChanged(&baseline,inputCount(),time,helper?ignoreUntil:0)) [self checkInput];
+    // The tap owns input while blocking. Keep the helper heartbeat and
+    // health check, but never let aggregate activity trigger a second wake.
+    if (blocker) {
+        if (![blocker active]) {
+            blockingWarning=YES;
+            [self requestWake];
+        }
+        return;
+    }
+    // Keep sampling protected hides so physical input can interrupt a
+    // pending automation check. Idle detection can wait for its reply.
+    if (sample.checking && !(helper && flow.requiresAuth)) return;
+    double start=sample.sampledAt;
+    if (sampleInput(&sample,time,helper?ignoreUntil:0)) [self checkInputSince:start];
     else if (!helper) [self evaluateIdle];
 }
 - (double)pollInterval {
+    // At 50 ms, idle wakeups more than doubled in the hidden-screen benchmark.
     if (helper) return .12;
     double remaining=MIN(minutes*60-(now()-activity),awakeUntil?awakeUntil.timeIntervalSinceNow:INFINITY);
     // Stay within the 650 ms attribution window, including the 100 ms delay.
     return remaining<=2?.125:remaining<=61?.25:.45;
 }
 - (void)schedule {
-    inputGeneration++; checkingInput=NO;
+    // Timer setting changes must not drop in-flight wake checks.
+    if (helper && pipe && !cover && poller.valid && !flow.pauses) return;
+    cancelInputCheck(&sample);
     [self updateIcon];
     [self scheduleAwakePose];
     [poller invalidate];
     poller=nil;
     if (flow.pauses || cover || (!helper && !minutes)) return;
-    baseline=inputCount();
+    if (!blocker) beginInputSample(&sample,now(),helper!=nil);
     poller=[NSTimer timerWithTimeInterval:[self pollInterval] target:self
         selector:@selector(poll:) userInfo:nil repeats:YES];
     poller.tolerance=helper?.01:.025;
     [NSRunLoop.mainRunLoop addTimer:poller forMode:NSRunLoopCommonModes];
 }
 - (void)poll:(NSTimer *)timer { [self tick]; }
-- (void)registerWakeKeys {
-    if (registeredCount) return;
-    EventHotKeyID ident={'Shde',2};
-    EventTargetRef target=GetApplicationEventTarget();
-    for (unsigned i=0;i<WakeKeyCount;i++) {
-        EventHotKeyRef ref=NULL;
-        // Nonexclusive registration leaves existing shortcut owners intact.
-        if (RegisterEventHotKey(wakeCodes[i],0,ident,target,0,&ref)==noErr)
-            wakeKeys[registeredCount++]=ref;
-    }
-    if (registeredCount!=WakeKeyCount)
-        fprintf(stderr,"Wake shortcuts available %u/%u\n",registeredCount,WakeKeyCount);
-}
-- (void)releaseWakeKeys {
-    unsigned retained=0;
-    for (unsigned i=0;i<registeredCount;i++) {
-        EventHotKeyRef ref=wakeKeys[i];
-        if (UnregisterEventHotKey(ref)!=noErr) wakeKeys[retained++]=ref;
-    }
-    registeredCount=retained;
-    if (retained) {
-        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(retryKeyRelease) object:nil];
-        [self performSelector:@selector(retryKeyRelease) withObject:nil afterDelay:.2];
-    }
-}
-- (void)retryKeyRelease {
-    if (!helper || !pipe || cover) [self releaseWakeKeys];
-}
-- (void)wakePressed {
-    // Carbon also delivers synthetic shortcuts. Require independent HID activity.
-    if (registeredCount && helper && pipe && !cover) {
-        [self tick];
-    }
-}
 - (BOOL)canPrepareAttachment {
     NSArray<NSScreen *> *screens=NSScreen.screens;
     NSNumber *d=screens.firstObject.deviceDescription[@"NSScreenNumber"];
@@ -645,7 +608,6 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
                     return;
                 }
                 [self->helperWatchdog invalidate]; self->helperWatchdog=nil;
-                if (!self->cover) [self registerWakeKeys];
             });
             if (error || message==WatchingCurtain) return;
         }
@@ -658,9 +620,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [helperWatchdog invalidate]; helperWatchdog=nil;
     if (![self advance:PanelReady]) return;
     [self removeCover];
-    ignoreUntil=now()+0.65;
     [self schedule];
-    [self registerWakeKeys];
 }
 // Bound both the initial blackout handshake and the restoration handshake.
 // The parent remains responsible for the on-disk snapshot if the child stalls.
@@ -684,13 +644,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSRunLoop.mainRunLoop addTimer:helperWatchdog forMode:NSRunLoopCommonModes];
 }
 - (void)restore {
+    [self stopBlocking];
     [self discardPreparedCover];
     // Keep the higher reconnect window through the hardware wake. The
     // authentication cover underneath may still be changing resolution.
     if (!(flow.requiresAuth && cover && reconnect.windows.count)) {
         [reconnect clear]; reconnect=nil;
     }
-    [self releaseWakeKeys];
     if (!pipe) return;
     if (flow.requiresAuth && cover && helper.running &&
         sendGuardCommand(pipe.fileHandleForWriting.fileDescriptor,ShowCurtain)) {
@@ -709,10 +669,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
 }
 - (void)finishRestore:(BOOL)error {
+    [self stopBlocking];
     [helperWatchdog invalidate]; helperWatchdog=nil;
     [self discardPreparedCover];
     [self advance:RestoreFinished];
-    [self releaseWakeKeys];
     failed=error;
     helper=nil; pipe=nil; restoringPipe=nil;
     [cover cancelBlackout];
@@ -737,9 +697,18 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (BOOL)requiresAuthentication {
     return (flow.phase==Reblanking) || [NSUserDefaults.standardUserDefaults boolForKey:@"AuthenticateOnRestore"];
 }
-- (void)dark:(int)duration {
-    if (flow.pauses || helper || (flow.phase!=Awake && flow.phase!=Reblanking)) return;
-    if (pending || recovering) { [self retryRestore]; return; }
+- (HideResult)dark:(int)duration {
+    if (flow.pauses || helper || (flow.phase!=Awake && flow.phase!=Reblanking)) return HideUnavailable;
+    if (pending || recovering) { [self retryRestore]; return HideUnavailable; }
+    // The switch is provisional during setup. Leave the guide open even
+    // when a shortcut or an idle timer requests a hide.
+    BOOL awaitingAccess=settings.awaitingAccess;
+    blockingWarning=!awaitingAccess && ![self prepareInputBlocking];
+    if (awaitingAccess || blockingWarning) {
+        activity=now(); // Avoid retrying an idle hide on every poll.
+        [self refresh];
+        return awaitingAccess?HideAwaitingAccess:HideBlockingFailed;
+    }
     [settings close];
     if (!cover && item.button.window.screen) {
         NSWindow *bar=item.button.window;
@@ -747,7 +716,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         lastBarScreen=bar.screen.frame;
     }
     failed=NO;
-    if (flow.phase!=Reblanking && ![self advance:[self requiresAuthentication]?StartProtectedShade:StartShade]) return;
+    if (flow.phase!=Reblanking && ![self advance:[self requiresAuthentication]?StartProtectedShade:StartShade]) {
+        [self stopBlocking];
+        return HideUnavailable;
+    }
     helper=[NSTask new];
     helper.executableURL=NSBundle.mainBundle.executableURL;
     BOOL animate=!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
@@ -773,8 +745,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
             }
         });
     };
-    ignoreUntil=now()+0.65;
-    if (![helper launchAndReturnError:nil]) {
+    [poller invalidate]; // Replace any visible idle timer with the hidden timer.
+    ignoreUntil=now()+inputSettleTime;
+    BOOL launched=[helper launchAndReturnError:nil];
+    if (!launched) {
+        [self stopBlocking];
         [self advance:RestoreFinished];
         failed=YES; helper=nil; pipe=nil; minutes=0;
         if (flow.requiresAuth && !cover) { [self showCover]; [self prompt]; }
@@ -785,12 +760,15 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
     [self schedule];
     [self refresh];
+    return launched?HideStarted:HideUnavailable;
 }
 - (void)toggle:(id)sender {
     if (!sender && combination && !combination.count) return;
     if (cover) [self prompt];
-    else if (helper) [self requestWake];
-    else if (sender || now()-lastWake>1) [self dark:0];
+    else if (helper) { if (sender || now()>=ignoreUntil) [self requestWake]; }
+    else if (sender || now()-lastWake>1) {
+        if ([self dark:0]==HideBlockingFailed) { NSBeep(); [self showSettings:nil]; }
+    }
 }
 - (NSArray<NSNumber *> *)idleChoices { return @[@1,@5,@10,@30,@0]; }
 - (void)timer:(NSMenuItem *)sender {
@@ -814,6 +792,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!keyCode || !(mods.unsignedIntValue&(controlKey|optionKey|cmdKey))) return NO;
     if (hotkey && [combination[@"key"] isEqual:keyCode] && [combination[@"mods"] isEqual:mods]) return YES;
     EventHotKeyRef next=NULL;
+    // Register only the configured shortcut. Global registrations for
+    // ordinary keys also swallow System Events keystrokes intended for apps.
     EventHotKeyID ident={'Shde',1};
     if (RegisterEventHotKey(keyCode.unsignedIntValue,mods.unsignedIntValue,ident,
                             GetApplicationEventTarget(),kEventHotKeyExclusive,&next)!=noErr) return NO;
@@ -831,7 +811,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)showSettings:(id)sender {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!self->helper && !self->cover) [self->settings showFrom:self->item.button];
+        if (!self->helper && !self->cover) [self->settings showFrom:self->item];
     });
 }
 - (void)renderEyes:(CGFloat)level right:(CGFloat)right tilt:(CGFloat)tilt {
@@ -1123,8 +1103,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [shortcutRow configure:toggle.title keys:hotkey?shortcutTitle(combination):@""];
     shortcutRow.needsDisplay=YES;
     if (toggle.view!=shortcutRow) toggle.view=shortcutRow;
-    input.hidden=!pending && !failed && combination!=nil;
-    input.title=pending?@"Restoring screen…":failed?@"Couldn’t hide the screen":@"Shortcut unavailable";
+    BOOL blockingFailed=blockingWarning && InputBlocker.requested;
+    input.hidden=!pending && !blockingFailed && !failed && combination!=nil;
+    input.title=pending?@"Restoring screen…":blockingFailed?@"Couldn’t block input":failed?@"Couldn’t hide the screen":@"Shortcut unavailable";
     aboutItem.enabled=settingsItem.enabled=!helper && !cover;
     [keepAwake.menu itemWithTitle:@"Quit"].enabled=!flow.requiresAuth;
     [self refreshDelayChoices];
@@ -1297,8 +1278,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)setPause:(PauseReason)reason active:(BOOL)active {
     BOOL changed=setPauseReason(&flow,reason,active);
-    // A display sleep or screen saver can precede actual lock or system sleep.
-    // Always check the handoff even when a different pause is already active.
+    // System sleep ends Hide Screen even during a display-only pause.
+    // macOS owns authentication on wake, including its password grace period.
     if (active && (reason==PauseSleep || (reason==PauseLock && [self sessionIsLocked])))
         [self handoffToSystem];
     if (!changed) return;

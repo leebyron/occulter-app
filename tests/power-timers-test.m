@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#define CGEventSourceFlagsState(source) 0
 #define CGEventSourceCounterForEventType(source,type) ((uint32_t)(type)+1)
 #define main appmain
 #import "Shade.m"
@@ -29,6 +30,8 @@
     flow.phase=Shaded;
     helper=[NSTask new];
     [self sample:"Shaded" seconds:2 low:14 high:18];
+    flow.requiresAuth=YES;
+    [self sample:"Shaded with authentication" seconds:2 low:14 high:18];
     helper=nil;
     flow.phase=Authenticating;
     cover=[PrivacyCover new];

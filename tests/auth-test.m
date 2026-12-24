@@ -13,9 +13,10 @@
 @implementation AuthTest
 - (void)showCover {cover=[MockCover new];}
 - (void)refresh {}
-- (void)dark:(int)duration {
+- (HideResult)dark:(int)duration {
     assert(cover && (flow.phase==Reblanking) && duration==0);
     helper=[NSTask new];pipe=[NSPipe pipe];
+    return HideStarted;
 }
 - (void)run {
     flow.phase=Shaded;

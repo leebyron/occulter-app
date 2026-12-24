@@ -12,10 +12,11 @@
 @implementation CommandTest
 - (void)schedule {}
 // Exercise the production transitions without launching a display helper.
-- (void)dark:(int)duration {
+- (HideResult)dark:(int)duration {
     assert([self advance:StartProtectedShade]);
     helper=[NSTask new];
     assert([self advance:PanelReady]);
+    return HideStarted;
 }
 - (void)requestWake { assert([self advance:WakeInput]); }
 - (void)showAndAuthenticate {
@@ -24,6 +25,26 @@
     assert([self advance:RestoreFinished] && flow.phase==Authenticating);
     assert([self advance:AuthAccepted]);
     assert([self advance:RevealFinished]);
+}
+- (void)testSleepDuringHide {
+    assert(!awakeMinutes);
+    [self dark:0];
+    [self requestWake];
+    helper=nil;
+    assert([self advance:RestoreFinished] && power.enabled && flow.temporaryAwake);
+    [self setPause:PauseDisplays active:YES];
+    assert(flow.temporaryAwake && !power.enabled);
+    [self setPause:PauseSleep active:YES];
+    [self setPause:PauseSleep active:NO];
+    [self setPause:PauseDisplays active:NO];
+    assert(flow.phase==Awake && !flow.requiresAuth && !flow.temporaryAwake && !power.enabled);
+
+    [self applyAwake:-1 until:nil];
+    [self setPause:PauseSleep active:YES];
+    assert(!power.enabled);
+    [self setPause:PauseSleep active:NO];
+    assert(power.enabled && awakeMinutes==-1);
+    [self applyAwake:0 until:nil];
 }
 - (void)testTemporaryAwake {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
@@ -85,6 +106,7 @@
     assert(commandTime(@"12am")==0 && commandTime(@"12pm")==720 && commandTime(@"17:30")==1050);
     assert(commandTime(@"24:00")==-1 && commandTime(@"14pm")==-1);
     [self testTemporaryAwake];
+    [self testSleepDuringHide];
     assert(![self handleCommand:@[@"show"]][@"error"] && flow.phase==Awake);
     assert(([self handleCommand:@[@"show",@"force"]][@"error"]));
     assert([self handleCommand:@[@"extend"]][@"error"]);

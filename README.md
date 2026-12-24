@@ -10,17 +10,19 @@ I built it so I could leave a computer-use agent working on my Mac without havin
 
 Unzip the download and drag Occulter into Applications. The current release is for Apple silicon Macs running macOS 13 or later.
 
-Click the eyes in the menu bar and choose **Hide Screen** (⌃⌥⌘S). If **Stay Awake** is off, Occulter keeps your Mac awake just until you show the screen again. If you already have a timer running, it keeps its original deadline.
+Click the eyes in the menu bar and choose **Hide Screen** (⌃⌥⌘S). If **Stay Awake** is off, Occulter keeps your Mac awake until you show the screen again or the Mac sleeps. If you already have a timer running, it keeps its original deadline.
 
-Move the trackpad or mouse, or press a key. By default, macOS asks you to authenticate before showing the desktop.
+Move the trackpad or mouse, or press a key. Occulter briefly ignores wake gestures as the screen goes black so releasing the shortcut doesn’t immediately wake it. By default, macOS asks you to authenticate before showing the desktop.
 
 To hide the screen automatically, open **Stay Awake** and choose **Always**, a preset (5m, 15m, 30m, 1h, or 6h), or **Until** for a specific time. Then set **Hide Screen After** to choose how long Occulter waits for inactivity. Both submenus end with **Off**.
 
 Choose **About Occulter…** to open [occulter.app](https://occulter.app/). The number on the right is your installed version.
 
-The eyes get sleepy as the next timer runs down. Click the Stay Awake row to turn it off or resume your last setting. If the timer expires while the screen is hidden, normal macOS sleep and lock behavior resumes. The screen stays covered until wake or system handoff.
+The eyes get sleepy as the next timer runs down. Click the Stay Awake row to turn it off or resume your last setting. If the timer expires while the screen is hidden, normal macOS sleep and lock behavior resumes. System sleep ends Hide Screen. Your Mac’s Lock Screen settings determine whether you need to authenticate on wake.
 
-**Your session remains unlocked while hidden.** Software can still read and control the desktop, including taking screenshots. Use the macOS Lock Screen when you need to secure the session. Occulter uses private display APIs, and behavior can vary with OS versions and display hardware.
+By default, keystrokes, clicks and scrolling can reach the active app before the prompt appears. To reduce accidental input, turn on **Block Input While Hidden** in Settings. Drag the Occulter row into the list that opens in System Settings. If the switch stays off, turn it on. Closing the guide with its × leaves Occulter Settings open. Switching to another app or clicking Occulter’s menu bar icon during setup turns the switch off and dismisses both the guide and Occulter Settings. If you turn off access, the switch in Occulter turns off. Occulter remembers your choice and resumes blocking when you restore access. Without access, Hide Screen still works, but physical input can reach the active app. If the switch is on and the filter fails to start, Occulter declines to hide. It releases the filter for authentication. You can turn blocking off independently of authentication.
+
+**Your session remains unlocked while hidden.** Some input can still get through. Software can still read and control the desktop, including taking screenshots. Use the macOS Lock Screen when you need to secure the session. Occulter uses private display APIs, and behavior can vary with OS versions and display hardware.
 
 ## Build from source
 

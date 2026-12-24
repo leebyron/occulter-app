@@ -13,8 +13,8 @@ static void unexpectedLock(void){_exit(45);}
 - (void)refresh {}
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)check {
-    for(int i=0;i<3;i++){
-        flow=(ShadeState){.phase=Shaded,.requiresAuth=YES};
+    for(int i=0;i<4;i++){
+        flow=(ShadeState){.phase=Shaded,.requiresAuth=YES,.temporaryAwake=YES};
         helper=[NSTask new];
         helper.launchPath=NSBundle.mainBundle.executablePath;
         helper.arguments=@[@"guard"];
@@ -23,9 +23,9 @@ static void unexpectedLock(void){_exit(45);}
         NSTask *child=helper;
         [child launch];
         [self waitForBlackout:helper output:output];
-        [self requestWake];
+        if(i==3) [self setPause:PauseSleep active:YES]; else [self requestWake];
         if (i==0) [self handoffToSystem];
-        for(int j=0;j<50 && i!=0 && helper;j++)
+        for(int j=0;j<50 && (i==1 || i==2) && helper;j++)
             [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.02]];
         if (i==1) {
             assert(!helper && curtainGuard.running && curtainPipe && cover);
@@ -35,12 +35,17 @@ static void unexpectedLock(void){_exit(45);}
         if (i==2) {
             assert(!helper && curtainGuard.running && curtainPipe && cover);
             [self setPause:PauseSleep active:YES];
-            [self setPause:PauseSleep active:NO];
         }
         assert(!curtainPipe && !flow.requiresAuth && !cover && !pipe);
         for(int j=0;j<100 && child.running;j++) usleep(10000);
         assert(!child.running && child.terminationStatus==0);
-        helper=nil;
+        // This fixture launches the child without the app's termination handler.
+        if (helper==child) [self finishRestore:NO];
+        if (i>=2) {
+            assert(flow.phase==Awake && !flow.temporaryAwake);
+            [self setPause:PauseSleep active:NO];
+            assert(!flow.pauses && !cover && !auth);
+        }
     }
 }
 @end

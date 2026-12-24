@@ -3,6 +3,8 @@
 static NSString *testLink;
 #define cliLinkPath() testLink
 #define cliTargetPath() @"/bin/echo"
+#import <ApplicationServices/ApplicationServices.h>
+#define AXIsProcessTrusted() true
 #define main appmain
 #import "Shade.m"
 #undef main
@@ -30,6 +32,7 @@ static NSString *testLink;
     self.current=shortcutTitle(defaultShortcut());
     self.apply=^BOOL(NSDictionary *choice){ return YES; };
     [self buildPopover];
+    NSSwitch *blockInput=(id)blocking.views.lastObject;
     // AppKit resolves the stack's constraints once the pane has a window.
     NSWindow *window=[[NSWindow alloc] initWithContentRect:popover.contentViewController.view.bounds
         styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
@@ -37,6 +40,13 @@ static NSString *testLink;
     [self displayLoginStatus:SMAppServiceStatusEnabled];
     [self stopRecording];
     assert(reset.hidden && cliSwitch.state==NSControlStateValueOff);
+    assert(!blockInput.state && NSMidY(authenticate.frame)-NSMidY(blockInput.frame)==46);
+    assert(NSMidY(blockInput.frame)-NSMidY(login.frame)==46);
+    InputBlocker.requested=YES;
+    [blocking refresh];
+    assert(!reset.hidden && blockInput.state);
+    [self reset:nil];
+    assert(reset.hidden && !blockInput.state && !InputBlocker.requested);
     [self checkCLIRow];
     [self message:@"Shortcut unavailable"];
     [self checkCLIRow];
