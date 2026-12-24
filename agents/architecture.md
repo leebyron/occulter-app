@@ -1,6 +1,8 @@
 # Architecture
 
-See scripts/build.sh for the Objective-C sources linked with app/OcculterIntents.swift. Some headers contain implementation fragments that depend on their inclusion point. Start with main and applicationDidFinishLaunching in Occulter.m.
+See scripts/build.sh for the Objective-C sources linked with app/Automation/OcculterIntents.swift. Some headers contain implementation fragments that depend on their inclusion point. Start with main and applicationDidFinishLaunching in Occulter.m.
+
+Source folders group Session (timers and power), Display (helper and recovery), Authentication (covers and prompts), Input (monitoring and shortcuts), Menu, Settings, Automation and Artwork. Imports use paths relative to app/. Artwork is also compiled independently for the website.
 
 ## Session lifecycle
 

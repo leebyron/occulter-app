@@ -1,6 +1,6 @@
 #pragma once
-#import "InputBlocker.h"
-#import "AccessibilityGuide.h"
+#import "Input/InputBlocker.h"
+#import "Settings/AccessibilityGuide.h"
 
 @protocol InputBlockingHost
 - (void)stopRecording;

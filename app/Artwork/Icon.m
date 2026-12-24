@@ -1,4 +1,4 @@
-#import "../AlertEyes.h"
+#import "AlertEyes.h"
 // Coordinates are relative to the center of a 1024 px icon.
 typedef double RGB __attribute__((ext_vector_type(3)));
 static RGB rgb(int n){return (RGB){n>>16,(n>>8)&255,n&255};}

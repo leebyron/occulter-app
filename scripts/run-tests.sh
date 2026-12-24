@@ -9,8 +9,8 @@ if [ "$#" -eq 0 ]; then
         helper-connection helper-transport recovery-record panel-recovery display display-events \
         reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command cli-settings accessibility-guide intents
 fi
-for source in AwakeSession DisplayHelperConnection AuthenticationCoordinator StatusMenu AwakeUntil ShortcutRow ShortcutRegistration; do
-    clang -O2 -fobjc-arc -Wall -c "app/$source.m" -o "$work/$source.o"
+for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m; do
+    clang -O2 -fobjc-arc -Wall -c -Iapp "$source" -o "$work/${source##*/}.o"
 done
 # Fixtures that compile a component with mocked system calls supply their own implementation.
 ar -rcs "$work/components.a" "$work"/*.o
@@ -19,12 +19,12 @@ for test in "$@"; do
         *[!a-z-]*|'') exit 2 ;;
     esac
     if [ "$test" = awake-session ]; then
-        clang -Iapp -O2 -fobjc-arc -framework Foundation tests/awake-session-test.m "$work/AwakeSession.o" -o "$work/$test"
+        clang -Iapp -O2 -fobjc-arc -framework Foundation tests/awake-session-test.m "$work/AwakeSession.m.o" -o "$work/$test"
         "$work/$test"
         continue
     fi
     if [ "$test" = intents ]; then
-        xcrun swiftc -parse-as-library app/OcculterIntents.swift tests/intents-test.swift -o "$work/intents"
+        xcrun swiftc -parse-as-library app/Automation/OcculterIntents.swift tests/intents-test.swift -o "$work/intents"
         "$work/intents"
         continue
     fi

@@ -1,4 +1,4 @@
-#import "DisplayHelperProtocol.h"
+#import "Display/DisplayHelperProtocol.h"
 
 static BOOL guardSessionLocked(void) {
     NSDictionary *s=CFBridgingRelease(CGSessionCopyCurrentDictionary());

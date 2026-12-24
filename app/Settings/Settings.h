@@ -1,9 +1,9 @@
-#import "InputBlockingSettings.h"
+#import "Settings/InputBlockingSettings.h"
 #import "PreferenceKeys.h"
-#import "CLIInstall.h"
+#import "Settings/CLIInstall.h"
 #import <ServiceManagement/ServiceManagement.h>
 
-#import "ShortcutRegistration.h"
+#import "Input/ShortcutRegistration.h"
 #import <Carbon/Carbon.h>
 
 static const CGFloat settingsWidth=320;

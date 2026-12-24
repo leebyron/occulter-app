@@ -1,4 +1,4 @@
-#import "ShortcutRegistration.h"
+#import "Input/ShortcutRegistration.h"
 
 @interface TestShortcutSelection : NSObject <ShortcutSelection>
 @end

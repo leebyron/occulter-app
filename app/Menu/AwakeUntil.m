@@ -1,8 +1,8 @@
-#import "MenuLayout.h"
-#import "AwakeUntil.h"
+#import "Menu/MenuLayout.h"
+#import "Menu/AwakeUntil.h"
 #import <Carbon/Carbon.h>
 
-#import "AwakeSession.h"
+#import "Session/AwakeSession.h"
 
 static NSString *awakeTimeLabel(NSCalendar *calendar,NSDate *date) {
     NSDateFormatter *formatter=[NSDateFormatter new];

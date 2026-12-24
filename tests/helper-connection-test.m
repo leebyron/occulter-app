@@ -1,6 +1,6 @@
 // Exercise both launch modes with a real child that only speaks the protocol.
-#import "DisplayHelperConnection.h"
-#import "DisplayHelperProtocol.h"
+#import "Display/DisplayHelperConnection.h"
+#import "Display/DisplayHelperProtocol.h"
 #import "connection-fixture.h"
 #include <assert.h>
 

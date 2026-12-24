@@ -1,5 +1,5 @@
-#import "DisplayHelperConnection.h"
-#import "DisplayHelperProtocol.h"
+#import "Display/DisplayHelperConnection.h"
+#import "Display/DisplayHelperProtocol.h"
 #import <signal.h>
 
 static const NSTimeInterval heartbeatInterval=5;

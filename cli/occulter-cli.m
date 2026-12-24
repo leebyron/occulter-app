@@ -1,5 +1,5 @@
 #import <Cocoa/Cocoa.h>
-#import "Commands.h"
+#import "Automation/Commands.h"
 #include <mach-o/dyld.h>
 
 static int fail(NSString *message) {

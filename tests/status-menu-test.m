@@ -1,5 +1,5 @@
 // Test presentation and action routing without a live status item or app delegate.
-#import "AwakeSession.h"
+#import "Session/AwakeSession.h"
 #import "status-menu-fixture.h"
 
 @interface TestItem : NSObject

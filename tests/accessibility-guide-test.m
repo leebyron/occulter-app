@@ -6,7 +6,7 @@ static BOOL trusted;
 static int trustReads,prompts;
 #define AXIsProcessTrusted() (trustReads++, trusted)
 #define AXIsProcessTrustedWithOptions(options) (prompts++,false)
-#import "Settings.h"
+#import "Settings/Settings.h"
 
 #import "shortcut-fixture.h"
 

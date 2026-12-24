@@ -1,6 +1,6 @@
 #pragma once
 #import "PreferenceKeys.h"
-#import "AccessibilityPermission.h"
+#import "Input/AccessibilityPermission.h"
 
 static const NSTimeInterval inputSettleTime=.65;
 

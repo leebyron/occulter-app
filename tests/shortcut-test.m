@@ -55,7 +55,7 @@ static OSStatus press(UInt32 number) {
 #define RegisterEventHotKey reg
 #define UnregisterEventHotKey unreg
 #define GetApplicationEventTarget() NULL
-#import "ShortcutRegistration.m"
+#import "Input/ShortcutRegistration.m"
 
 static NSEvent *space(NSEventModifierFlags mods) {
     return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods

@@ -1,4 +1,4 @@
-#import "CLIInstall.h"
+#import "Settings/CLIInstall.h"
 #include <assert.h>
 static NSString *testLink;
 #define cliLinkPath() testLink

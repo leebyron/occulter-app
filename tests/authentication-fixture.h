@@ -1,4 +1,4 @@
-#import "AuthenticationCoordinator.h"
+#import "Authentication/AuthenticationCoordinator.h"
 #import <LocalAuthentication/LocalAuthentication.h>
 #include <assert.h>
 

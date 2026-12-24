@@ -1,5 +1,5 @@
 #ifndef MOCK_DISPLAY
-#import "DisplayEvents.h"
+#import "Display/DisplayEvents.h"
 static const char *scanReason;
 static BOOL correctedPanel,checkingAttachment;
 #endif

@@ -1,4 +1,4 @@
-#import "AwakeSession.h"
+#import "Session/AwakeSession.h"
 #import "awake-fixture.h"
 #include <assert.h>
 

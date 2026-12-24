@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
-#import "CurtainActions.h"
-#import "CrashGuard.h"
+#import "Authentication/CurtainActions.h"
+#import "Display/CrashGuard.h"
 #include <assert.h>
 #import "guard-fixture.h"
 #include <sys/wait.h>

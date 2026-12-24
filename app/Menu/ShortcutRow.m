@@ -1,5 +1,5 @@
-#import "MenuLayout.h"
-#import "ShortcutRow.h"
+#import "Menu/MenuLayout.h"
+#import "Menu/ShortcutRow.h"
 
 @interface ShortcutRow ()
 @property(copy) NSString *label;

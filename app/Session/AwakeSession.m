@@ -1,4 +1,4 @@
-#import "AwakeSession.h"
+#import "Session/AwakeSession.h"
 #import "PreferenceKeys.h"
 
 NSString *countdownText(NSTimeInterval remaining) {

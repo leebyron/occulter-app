@@ -1,4 +1,4 @@
-#import "ShortcutRegistration.h"
+#import "Input/ShortcutRegistration.h"
 #import "PreferenceKeys.h"
 #import <Carbon/Carbon.h>
 

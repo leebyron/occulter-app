@@ -1,5 +1,5 @@
-#import "AlertEyes.h"
-#import "MenuClock.h"
+#import "Artwork/AlertEyes.h"
+#import "Authentication/MenuClock.h"
 
 @interface CurtainButton : NSButton
 @property BOOL menuOpen;

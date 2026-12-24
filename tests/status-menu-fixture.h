@@ -1,6 +1,6 @@
-#import "StatusMenu.h"
-#import "ShortcutRow.h"
-#import "AwakeUntil.h"
+#import "Menu/StatusMenu.h"
+#import "Menu/ShortcutRow.h"
+#import "Menu/AwakeUntil.h"
 #include <assert.h>
 
 @interface ShortcutRow (Fixture)

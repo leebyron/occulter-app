@@ -22,8 +22,8 @@ static void prepare(void){ prepared++; }
 #define dlsym(handle,name) lookup(name)
 #define CGSessionCopyCurrentDictionary() CFBridgingRetain(@{})
 #import "panel-fixture.h"
-#import "MenuClock.h"
-#import "AwakeUntil.h"
+#import "Authentication/MenuClock.h"
+#import "Menu/AwakeUntil.h"
 NSDatePicker *makeUntilField(Class type);
 @interface UntilTimePicker (Fixture)
 @property(nonatomic,readonly) BOOL finished,committed;

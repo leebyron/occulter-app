@@ -1,9 +1,9 @@
-#import "StatusMenu.h"
-#import "AwakeUntil.h"
-#import "AwakeSession.h"
+#import "Menu/StatusMenu.h"
+#import "Menu/AwakeUntil.h"
+#import "Session/AwakeSession.h"
 #import <Carbon/Carbon.h>
-#import "ShortcutRow.h"
-#import "AlertEyes.h"
+#import "Menu/ShortcutRow.h"
+#import "Artwork/AlertEyes.h"
 
 static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 

@@ -1,4 +1,4 @@
-#import "AuthenticationCoordinator.h"
+#import "Authentication/AuthenticationCoordinator.h"
 #import <LocalAuthentication/LocalAuthentication.h>
 
 typedef NS_ENUM(unsigned, PromptResult) {

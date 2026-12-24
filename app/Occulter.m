@@ -1,16 +1,16 @@
 #import <Cocoa/Cocoa.h>
 #import "PreferenceKeys.h"
-#import "PrivacyCover.h"
-#import "AuthenticationCoordinator.h"
-#import "CurtainActions.h"
-#import "KeepAwake.h"
-#import "AlertEyes.h"
-#import "WakeSource.h"
-#import "ShortcutRegistration.h"
-#import "Settings.h"
-#import "Commands.h"
-#import "StatusMenu.h"
-#import "AwakeSession.h"
+#import "Authentication/PrivacyCover.h"
+#import "Authentication/AuthenticationCoordinator.h"
+#import "Authentication/CurtainActions.h"
+#import "Session/KeepAwake.h"
+#import "Artwork/AlertEyes.h"
+#import "Input/WakeSource.h"
+#import "Input/ShortcutRegistration.h"
+#import "Settings/Settings.h"
+#import "Automation/Commands.h"
+#import "Menu/StatusMenu.h"
+#import "Session/AwakeSession.h"
 #import <math.h>
 #import <poll.h>
 #import <signal.h>
@@ -20,18 +20,18 @@
 static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 #ifndef MOCK_DISPLAY
-#import "Recovery.h"
+#import "Display/Recovery.h"
 #endif
 
 #import "Diagnostics.h"
-#import "CrashGuard.h"
-#import "DisplayHelperConnection.h"
-#import "DisplayEvents.h"
-#import "ReconnectCover.h"
-#import "Blackout.h"
-#import "EmergencyCurtain.h"
+#import "Display/CrashGuard.h"
+#import "Display/DisplayHelperConnection.h"
+#import "Display/DisplayEvents.h"
+#import "Display/ReconnectCover.h"
+#import "Display/Blackout.h"
+#import "Authentication/EmergencyCurtain.h"
 
-#import "SessionState.h"
+#import "Session/SessionState.h"
 
 // A hide request has a synchronous result. The menu can also report a
 // filter that stopped later, after the helper successfully launched.
@@ -721,7 +721,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     lastDisplayChange=now();
     [helper displayChanged];
 }
-#import "CommandServer.h"
+#import "Automation/CommandServer.h"
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     activity=now();
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
@@ -808,7 +808,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 }
 @end
 
-#import "IntentBridge.h"
+#import "Automation/IntentBridge.h"
 NSString *OcculterPerform(NSArray<NSString *> *args) {
     AppDelegate *owner=(AppDelegate *)NSApp.delegate;
     if (![owner isKindOfClass:AppDelegate.class]) return @"Occulter is starting. Try again.";

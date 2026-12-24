@@ -2,7 +2,7 @@
 #define main guardPanelTests
 #include "guard-panel-test.m"
 #undef main
-#import "SessionState.h"
+#import "Session/SessionState.h"
 #import <libproc.h>
 #import <mach/mach.h>
 
