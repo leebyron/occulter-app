@@ -35,8 +35,7 @@
       if (!arch || menu.open || menu.matches(":focus-within")) return;
       const choice = menu.querySelector(`a[href="/download/${arch}"]`);
       link.href = choice.href;
-      link.title = "Download for " + choice.textContent;
-      link.setAttribute("aria-label", link.title);
+      link.setAttribute("aria-label", "Download for " + choice.textContent);
     } catch {
       return;
     }

@@ -14,14 +14,22 @@ async function selected(userAgentData, maxTouchPoints = 0) {
     querySelector(selector) {
       if (selector === "summary") return {};
       const href = selector.match(/href="([^"]+)"/)[1];
-      return page.includes(`href="${href}"`) ? { href } : null;
+      const choice = page.match(new RegExp(`href="${href}">([^<]+)</a>`));
+      return choice ? { href, textContent: choice[1] } : null;
     },
-    replaceWith(link) { destination = link.href; },
+    replaceWith(link) {
+      assert.equal(link.title, undefined);
+      if (link.href.startsWith("/download/")) {
+        const label = link.href.endsWith("/arm64") ? "Apple silicon" : "Intel";
+        assert.equal(link["aria-label"], "Download for " + label);
+      }
+      destination = link.href;
+    },
   };
   const document = {
     addEventListener() {},
     querySelector: () => menu,
-    createElement: () => ({ setAttribute() {}, querySelector: () => ({}) }),
+    createElement: () => ({ setAttribute(name, value) { this[name] = value; }, querySelector: () => ({}) }),
   };
   const navigator = { userAgentData, maxTouchPoints, platform: "MacIntel",
     userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" };
