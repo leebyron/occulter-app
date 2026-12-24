@@ -52,7 +52,7 @@ test("each architecture uses the latest final ZIP and counts GET only", async t 
   assert.deepEqual(calls, Array(4).fill([repo + "/releases/latest", "HEAD", "manual"]));
   tag = "v0.113";
   assert.equal(await get("arm64"), repo + "/releases/download/v0.113/Occulter-0.113-arm64.zip");
-  assert.equal(await get("x86_64"), repo + "#intel-macs");
+  assert.equal(await get("x86_64"), repo + "/blob/main/Guide.md#build-from-source");
   for (tag of ["v1.2-rc", "v1.2/other", ""]) {
     assert.equal(await get("arm64"), repo + "/releases/latest");
   }

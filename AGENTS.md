@@ -1,6 +1,6 @@
 # Working on Occulter
 
-Start with the [user guide](README.md). The macOS app and website share this repo and deploy independently.
+Start with the [introduction](README.md) and [user guide](Guide.md). The macOS app and website share this repo and deploy independently.
 
 - [Architecture and behavior](agents/architecture.md) maps the menu app, display helper, timers, authentication and commands.
 - [Building and testing](agents/testing.md) covers local validation, signing and live checks.
