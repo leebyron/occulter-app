@@ -1,8 +1,8 @@
 #pragma once
+#import "PreferenceKeys.h"
 #import "AccessibilityPermission.h"
 
 static const NSTimeInterval inputSettleTime=.65;
-static NSString *const blockInputKey=@"BlockInputWhileHidden";
 
 // Event provenance is a compatibility heuristic, not a trust boundary.
 // Don't inspect key codes, characters, coordinates or event payloads.
@@ -46,12 +46,12 @@ static BOOL shouldWakeForEvent(CGEventType type,BOOL settling,CGEventFlags *prev
 }
 // Keep the user's choice across revocation. Hide can run with Settings closed,
 // so check trust at the point of use and skip the check entirely when off.
-+ (BOOL)requested { return [NSUserDefaults.standardUserDefaults boolForKey:blockInputKey]; }
++ (BOOL)requested { return [NSUserDefaults.standardUserDefaults boolForKey:blockInputWhileHiddenKey]; }
 + (void)setRequested:(BOOL)requested {
-    [NSUserDefaults.standardUserDefaults setBool:requested forKey:blockInputKey];
+    [NSUserDefaults.standardUserDefaults setBool:requested forKey:blockInputWhileHiddenKey];
 }
 + (BOOL)enabled { return self.requested && AccessibilityPermission.granted; }
-+ (void)reset { [NSUserDefaults.standardUserDefaults removeObjectForKey:blockInputKey]; }
++ (void)reset { [NSUserDefaults.standardUserDefaults removeObjectForKey:blockInputWhileHiddenKey]; }
 
 - (void)queueWake {
     if (queued) return;

@@ -1,4 +1,5 @@
 #import "AwakeSession.h"
+#import "PreferenceKeys.h"
 
 NSInteger minuteOfDay(NSCalendar *calendar,NSDate *date) {
     NSDateComponents *parts=[calendar components:NSCalendarUnitHour|NSCalendarUnitMinute fromDate:date];
@@ -34,13 +35,13 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
 - (BOOL)selectDelay:(NSInteger)delay {
     if (paused || ![self canSelectDelay:delay]) return NO;
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    if (delay || _idleMinutes) [prefs setInteger:(delay?:_idleMinutes) forKey:@"LastIdleMinutes"];
-    [prefs setInteger:delay forKey:@"IdleMinutes"];
+    if (delay || _idleMinutes) [prefs setInteger:(delay?:_idleMinutes) forKey:lastIdleMinutesKey];
+    [prefs setInteger:delay forKey:idleMinutesKey];
     _idleMinutes=delay;
     return YES;
 }
 - (NSInteger)lastDelay {
-    NSInteger last=[NSUserDefaults.standardUserDefaults integerForKey:@"LastIdleMinutes"];
+    NSInteger last=[NSUserDefaults.standardUserDefaults integerForKey:lastIdleMinutesKey];
     return last && [self canSelectDelay:last]?last:1;
 }
 - (void)suspendAutomaticHide {
@@ -55,11 +56,11 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
 - (void)armTimer {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     if (!_deadline) {
-        [prefs removeObjectForKey:@"AwakeSession"];
+        [prefs removeObjectForKey:awakeSessionKey];
         return;
     }
     [prefs setObject:@{@"minutes":@(_choice), @"until":_deadline, @"originalSeconds":@(originalSeconds)}
-              forKey:@"AwakeSession"];
+              forKey:awakeSessionKey];
     __weak AwakeSession *owner=self;
     _timer=[[NSTimer alloc] initWithFireDate:_deadline interval:0 repeats:NO block:^(NSTimer *timer){
         [owner expire:timer];
@@ -82,16 +83,16 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
         (seconds>0?seconds:end.timeIntervalSinceNow) : MAX(0,choice)*60;
     [self armTimer];
     NSInteger previous=_idleMinutes;
-    NSInteger preferred=[NSUserDefaults.standardUserDefaults integerForKey:@"IdleMinutes"];
+    NSInteger preferred=[NSUserDefaults.standardUserDefaults integerForKey:idleMinutesKey];
     _idleMinutes=[self canSelectDelay:preferred]?preferred:0;
     [_delegate awakeSessionDidChangeFromIdleMinutes:previous];
 }
 - (void)load {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    NSDictionary *session=[prefs dictionaryForKey:@"AwakeSession"];
+    NSDictionary *session=[prefs dictionaryForKey:awakeSessionKey];
     // A previous session being active is not an opt-in to automatic activation.
     [prefs removeObjectForKey:@"KeepMacAwake"];
-    BOOL enabled=[prefs boolForKey:@"StayAwakeOnLaunch"] ||
+    BOOL enabled=[prefs boolForKey:stayAwakeOnLaunchKey] ||
         [[prefs volatileDomainForName:NSArgumentDomain][@"ResumeAwake"] boolValue];
     BOOL active=[session[@"until"] timeIntervalSinceNow]>0;
     NSInteger saved=[session[@"minutes"] integerValue];
@@ -99,7 +100,7 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
     [self apply:choice until:session[@"until"] originalSeconds:[session[@"originalSeconds"] doubleValue]];
 }
 - (NSDate *)preferredUntilDeadline {
-    NSNumber *stored=[NSUserDefaults.standardUserDefaults objectForKey:@"AwakeUntilMinute"];
+    NSNumber *stored=[NSUserDefaults.standardUserDefaults objectForKey:awakeUntilMinuteKey];
     NSCalendar *calendar=NSCalendar.currentCalendar;
     NSDate *now=NSDate.date;
     NSInteger minute=[stored isKindOfClass:NSNumber.class]?stored.integerValue:-1;
@@ -107,16 +108,16 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
     return nextAwakeDeadline(calendar,now,minute);
 }
 - (void)editUntilMinute:(NSInteger)minute {
-    [NSUserDefaults.standardUserDefaults setInteger:minute forKey:@"AwakeUntilMinute"];
+    [NSUserDefaults.standardUserDefaults setInteger:minute forKey:awakeUntilMinuteKey];
     if (_choice==AwakeUntilTime) [self apply:AwakeUntilTime until:self.preferredUntilDeadline originalSeconds:0];
 }
 - (void)startUntilMinute:(NSInteger)minute {
-    [NSUserDefaults.standardUserDefaults setInteger:minute forKey:@"AwakeUntilMinute"];
+    [NSUserDefaults.standardUserDefaults setInteger:minute forKey:awakeUntilMinuteKey];
     [self select:AwakeUntilTime];
 }
 - (void)select:(NSInteger)choice {
     // Choosing Off resets the next toggle to Always. Stopping keeps the prior choice.
-    [NSUserDefaults.standardUserDefaults setInteger:(choice?:-1) forKey:@"LastAwakeMinutes"];
+    [NSUserDefaults.standardUserDefaults setInteger:(choice?:-1) forKey:lastAwakeMinutesKey];
     NSDate *end=nil;
     if (choice==AwakeUntilTime) end=self.preferredUntilDeadline;
     else if (choice>0) end=[NSDate dateWithTimeIntervalSinceNow:choice*60];
@@ -124,7 +125,7 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
 }
 - (void)stop { [self apply:0 until:nil originalSeconds:0]; }
 - (void)resumeLastChoice {
-    NSInteger last=[NSUserDefaults.standardUserDefaults integerForKey:@"LastAwakeMinutes"];
+    NSInteger last=[NSUserDefaults.standardUserDefaults integerForKey:lastAwakeMinutesKey];
     [self select:(!last || last < -1 || last>AwakeUntilTime)?-1:last];
 }
 - (NSString *)extendByMinutes:(NSInteger)extra {

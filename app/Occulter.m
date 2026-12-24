@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import "PreferenceKeys.h"
 #import "PrivacyCover.h"
 #import "AuthenticationCoordinator.h"
 #import "CurtainActions.h"
@@ -575,7 +576,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self refresh];
 }
 - (BOOL)requiresAuthentication {
-    return (flow.phase==Reblanking) || [NSUserDefaults.standardUserDefaults boolForKey:@"AuthenticateOnRestore"];
+    return (flow.phase==Reblanking) || [NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
 }
 - (HideResult)dark:(int)duration {
     if (flow.pauses || helper || (flow.phase!=Awake && flow.phase!=Reblanking)) return HideUnavailable;
@@ -1137,7 +1138,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 #import "CommandServer.h"
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     activity=now();
-    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"AuthenticateOnRestore":@YES}];
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
     power=[KeepAwake new];
     item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
     [awakeSession load];
@@ -1148,11 +1149,11 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     settings.apply=^BOOL(NSDictionary *choice){
         AppDelegate *app=owner;
         if (![app installShortcut:choice]) return NO;
-        [NSUserDefaults.standardUserDefaults setObject:choice forKey:@"ToggleShortcut"];
+        [NSUserDefaults.standardUserDefaults setObject:choice forKey:toggleShortcutKey];
         [app refresh];
         return YES;
     };
-    NSDictionary *saved=[NSUserDefaults.standardUserDefaults dictionaryForKey:@"ToggleShortcut"];
+    NSDictionary *saved=[NSUserDefaults.standardUserDefaults dictionaryForKey:toggleShortcutKey];
     [self installShortcut:saved?:defaultShortcut()];
     // A previous instance can still own the exclusive shortcut during an update.
     if (!combination) {

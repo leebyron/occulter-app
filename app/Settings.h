@@ -1,4 +1,5 @@
 #import "InputBlockingSettings.h"
+#import "PreferenceKeys.h"
 #import "CLIInstall.h"
 #import <ServiceManagement/ServiceManagement.h>
 
@@ -126,24 +127,24 @@ static const CGFloat pickerHeight=24;
     [NSRunLoop.mainRunLoop addTimer:resizeTimer forMode:NSRunLoopCommonModes];
 }
 - (void)syncLaunchPreference {
-    BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:@"StayAwakeOnLaunch"];
+    BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:stayAwakeOnLaunchKey];
     awakeOnLaunch.state=enabled?NSControlStateValueOn:NSControlStateValueOff;
     [self updateLayout];
 }
 - (void)toggleAwakeOnLaunch:(NSSwitch *)sender {
     [self stopRecording];
-    [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"StayAwakeOnLaunch"];
+    [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:stayAwakeOnLaunchKey];
 }
 - (BOOL)awaitingAccess { return blocking.awaitingAccess; }
 - (void)syncAuthentication {
-    BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:@"AuthenticateOnRestore"];
+    BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
     if ((authenticate.state==NSControlStateValueOn)!=enabled)
         authenticate.state=enabled?NSControlStateValueOn:NSControlStateValueOff;
     [self updateLayout];
 }
 - (void)toggleAuthentication:(NSSwitch *)sender {
     [self stopRecording];
-    [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"AuthenticateOnRestore"];
+    [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:authenticateOnRestoreKey];
     [self syncAuthentication];
 }
 - (void)syncLogin {
@@ -170,11 +171,11 @@ static const CGFloat pickerHeight=24;
 }
 - (void)firstLaunch {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    if (![prefs boolForKey:@"LoginDefaultApplied"]) {
+    if (![prefs boolForKey:loginDefaultAppliedKey]) {
         SMAppServiceStatus status=SMAppService.mainAppService.status;
         if (status==SMAppServiceStatusNotRegistered || status==SMAppServiceStatusNotFound)
             [self setLogin:YES];
-        [prefs setBool:YES forKey:@"LoginDefaultApplied"];
+        [prefs setBool:YES forKey:loginDefaultAppliedKey];
     }
     fprintf(stderr,"Login item status %ld\n",(long)SMAppService.mainAppService.status);
 }
@@ -221,9 +222,9 @@ static const CGFloat pickerHeight=24;
 - (void)reset:(id)sender {
     [self stopRecording];
     [blocking reset];
-    [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"AuthenticateOnRestore"];
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:authenticateOnRestoreKey];
     [self syncAuthentication];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"StayAwakeOnLaunch"];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:stayAwakeOnLaunchKey];
     [self syncLaunchPreference];
     [self restoreLoginDefault];
     [self accept:defaultShortcut()];
