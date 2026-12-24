@@ -8,7 +8,7 @@
 @property BOOL hovered;
 @end
 
-// AppKit's key-equivalent column renders only the first character of ◇S.
+// AppKit's key-equivalent column renders only the first character of ✦S.
 // Let the menu size this row, then draw both labels within its live bounds.
 @implementation ShortcutRow
 - (void)configure:(NSString *)label keys:(NSString *)keys {

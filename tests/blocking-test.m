@@ -66,8 +66,8 @@ static int counterReads;
     assert(!InputBlocker.enabled && InputBlocker.requested);
     trusted=YES;
     assert(InputBlocker.enabled && !prompts);
-    [InputBlocker reset];
-    assert(![NSUserDefaults.standardUserDefaults objectForKey:@"BlockInputWhileHidden"]);
+    InputBlocker.requested=NO;
+    assert(!InputBlocker.requested && !InputBlocker.enabled);
 
     FakeBlocker *fake=[FakeBlocker new];
     blocker=fake;

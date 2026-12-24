@@ -20,14 +20,10 @@
     _errorMessage=ok?nil:error.localizedDescription;
     if (!ok) NSLog(@"Login item: %@",error);
 }
-- (void)restoreDefault {
-    [self clearError];
-    if (self.state==LoginOff) [self setEnabled:YES];
-}
 - (void)applyFirstLaunchDefault {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     if (![prefs boolForKey:loginDefaultAppliedKey]) {
-        [self restoreDefault];
+        if (self.state==LoginOff) [self setEnabled:YES];
         [prefs setBool:YES forKey:loginDefaultAppliedKey];
     }
     fprintf(stderr,"Login item status %ld\n",(long)self.service.status);

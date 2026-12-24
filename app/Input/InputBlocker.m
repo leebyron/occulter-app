@@ -42,7 +42,6 @@ static BOOL shouldWakeForEvent(CGEventType type,BOOL settling,CGEventFlags *prev
     [NSUserDefaults.standardUserDefaults setBool:requested forKey:blockInputWhileHiddenKey];
 }
 + (BOOL)enabled { return self.requested && AccessibilityPermission.granted; }
-+ (void)reset { [NSUserDefaults.standardUserDefaults removeObjectForKey:blockInputWhileHiddenKey]; }
 
 - (void)queueWake {
     if (queued) return;

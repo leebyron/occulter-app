@@ -15,37 +15,39 @@
     double settingsDeadline;
     CGWindowID trackedWindow;
 }
-- (void)configureWithHost:(id<InputBlockingHost>)owner popover:(NSPopover *)panel
-              labelFrame:(NSRect)labelFrame switchFrame:(NSRect)switchFrame {
+- (void)configureWithHost:(id<InputBlockingHost>)owner popover:(NSPopover *)panel {
     permission=[AccessibilityPermission new];
     host=owner;
     popover=panel;
-    blockLabel=[NSTextField labelWithString:@"Block Input While Hidden"];
-    blockLabel.frame=labelFrame;
-    accessHint=[NSTextField labelWithString:@"Grant Accessibility access to enable"];
+    blockLabel=[NSTextField labelWithString:NSLocalizedString(@"Block Input While Hidden",nil)];
+    accessHint=[NSTextField labelWithString:NSLocalizedString(@"Grant Accessibility access to enable",nil)];
     accessHint.font=[NSFont systemFontOfSize:12];
     accessHint.textColor=NSColor.tertiaryLabelColor;
-    accessHint.frame=NSMakeRect(NSMinX(labelFrame),NSMinY(labelFrame)-9,NSMinX(switchFrame)-NSMinX(labelFrame)-8,17);
     accessHint.hidden=YES;
     blockInput=[NSSwitch new];
     blockInput.target=self;
     blockInput.action=@selector(toggleBlocking:);
     blockInput.accessibilityLabel=blockLabel.stringValue;
-    blockInput.frame=switchFrame;
     _views=@[blockLabel,accessHint,blockInput];
 }
-- (BOOL)hasSelection { return guide || InputBlocker.requested; }
+- (CGFloat)labelWidth {
+    return MAX(blockLabel.intrinsicContentSize.width,accessHint.intrinsicContentSize.width);
+}
+- (void)layoutWithLabelFrame:(NSRect)labelFrame switchFrame:(NSRect)switchFrame {
+    blockLabel.frame=labelFrame;
+    accessHint.frame=NSMakeRect(NSMinX(labelFrame),NSMinY(labelFrame)-9,NSWidth(labelFrame),17);
+    blockInput.frame=switchFrame;
+}
 
 // The switch is provisionally on during setup. Revocation suspends the
 // saved opt-in, while cancelling a first grant leaves it unset.
 - (void)renderEnabled:(BOOL)enabled {
-    BOOL needsAccess=!enabled && self.hasSelection;
+    BOOL needsAccess=!enabled && (guide || InputBlocker.requested);
     if (blockInput.state!=enabled) blockInput.state=enabled;
     if (accessHint.hidden==needsAccess) {
         blockLabel.frame=NSOffsetRect(blockLabel.frame,0,needsAccess?8:-8);
         accessHint.hidden=!needsAccess;
     }
-    [host updateLayout];
 }
 // Observe only a saved opt-in. While granting access, the guide's existing
 // window tracking timer checks trust instead, including during a drag.
@@ -61,12 +63,6 @@
         [owner renderEnabled:granted];
     }];
 }
-- (void)reset {
-    [self endGuide];
-    [InputBlocker reset];
-    [self refresh];
-}
-
 - (BOOL)awaitingAccess { return guide!=nil; }
 - (BOOL)openAccessibility {
     return [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
@@ -157,8 +153,7 @@
     // A grant can arrive between the last poll and the user's dismissal.
     if (AccessibilityPermission.granted) { [self finishGuide:YES]; return YES; }
     // NSSwitch can complete its NSAnimationContext immediately, before the
-    // visible toggle finishes. Allow 300 ms for it and the independent
-    // Restore Defaults resize before AppKit starts dismissing the popover.
+    // visible toggle finishes. Allow 300 ms for it to finish before dismissal.
     deferredClose=[NSTimer timerWithTimeInterval:.30 repeats:NO block:^(NSTimer *timer) {
         if (self->deferredClose!=timer) return;
         self->deferredClose=nil;

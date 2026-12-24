@@ -93,10 +93,16 @@ static NSEvent *space(NSEventModifierFlags mods) {
 - (void)run {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     [prefs removeObjectForKey:toggleShortcutKey];
+    NSDictionary *hyper=@{@"mods":@(controlKey|optionKey|shiftKey|cmdKey),@"name":@"S"};
+    assert([shortcutTitle(hyper) isEqual:@"✦S"]);
     shortcut=[[ShortcutRegistration alloc] initWithDelegate:self];
     [shortcut start];
-    assert(shortcut.isDefault && registrations==1 && ![prefs objectForKey:@"ToggleShortcut"]);
-    assert([shortcut restoreDefault] && attempts==1);
+    assert([shortcut.title isEqual:@"⌃⌥⌘S"] && registrations==1 && ![prefs objectForKey:@"ToggleShortcut"]);
+    NSEvent *original=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+        modifierFlags:NSEventModifierFlagControl|NSEventModifierFlagOption|NSEventModifierFlagCommand
+        timestamp:0 windowNumber:0 context:nil characters:@"s" charactersIgnoringModifiers:@"s"
+        isARepeat:NO keyCode:kVK_ANSI_S];
+    assert([shortcut recordEvent:original]==ShortcutAccepted && attempts==1);
     NSDictionary *saved=[prefs dictionaryForKey:toggleShortcutKey];
     assert([shortcut recordEvent:space(NSEventModifierFlagShift)]==ShortcutInvalid && attempts==1);
     NSEvent *edit=space(NSEventModifierFlagOption);
@@ -105,10 +111,10 @@ static NSEvent *space(NSEventModifierFlags mods) {
     busy=NO;
     failRemoval=YES;
     assert([shortcut recordEvent:edit]==ShortcutConflict);
-    assert(shortcut.isDefault && active[kVK_ANSI_S] && registrations==1);
+    assert([shortcut.title isEqual:@"⌃⌥⌘S"] && active[kVK_ANSI_S] && registrations==1);
     assert([[prefs dictionaryForKey:toggleShortcutKey] isEqual:saved]);
     assert([shortcut recordEvent:edit]==ShortcutAccepted && registrations==1);
-    assert([shortcut.title isEqual:@"⌥Space"] && !shortcut.isDefault);
+    assert([shortcut.title isEqual:@"⌥Space"]);
     [shortcut stop];
     assert(!registrations && !callback);
     busy=YES;
@@ -131,9 +137,9 @@ static NSEvent *space(NSEventModifierFlags mods) {
     [shortcut start];
     assert(!shortcut.unavailable && !shortcut.title.length && !registrations);
     assert(!callback);
-    assert([shortcut restoreDefault]);
+    assert([shortcut recordEvent:original]==ShortcutAccepted);
     assert([shortcut clear] && press(1)==noErr && !helper);
-    assert([shortcut restoreDefault]);
+    assert([shortcut recordEvent:original]==ShortcutAccepted);
     assert(press(2)==eventNotHandledErr && !helper);
     assert(press(1)==noErr);
     assert(helper && ![shortcut clear]);

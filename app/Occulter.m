@@ -296,8 +296,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     [proximity monitor:flow.pauses?ProximityStopped:mode];
 }
 - (void)idleProgress {
-    if ([self watchingDeparture] && [proximity consumeDepartureAt:now()] &&
-        input.idleSeconds>=3 && !failed) {
+    // Consuming stops the sampler. Keep checking the same departure until
+    // input settles, or a nearby reading or mode change cancels it.
+    if ([self watchingDeparture] && !failed && input.idleSeconds>=3 &&
+        [proximity consumeDepartureAt:now()]) {
         [self dark:0];
         return;
     }

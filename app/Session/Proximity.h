@@ -7,6 +7,16 @@ typedef NS_ENUM(NSUInteger, ProximityMode) {
     ProximityDeparture    // Also check physical inactivity before hiding.
 };
 
+typedef NS_ENUM(NSUInteger, DevicePresence) {
+    PresenceInactive, PresenceNoSignal, PresenceChecking, PresenceNearby, PresenceDistant, PresenceAway
+};
+
+typedef struct {
+    DevicePresence state;
+    NSInteger rssi; // Last valid reading in dBm, or zero before the first sample.
+    NSTimeInterval age;
+} PresenceSnapshot;
+
 typedef NS_ENUM(NSUInteger, DeviceAccess) {
     DeviceAccessUndetermined, DeviceAccessDenied, DeviceAccessGranted
 };
@@ -43,9 +53,14 @@ typedef NS_ENUM(NSUInteger, DeviceAccess) {
 
 /// Authentication alone needs signal continuity but no departure timer.
 - (void)monitor:(ProximityMode)mode;
+/// Snapshot for the selected device. Never starts a scan.
+@property(nonatomic,readonly) PresenceSnapshot presence;
+/// Only while Settings is visible. Preview readings never authorize wake.
+@property(nonatomic) BOOL previewingDevices;
+- (PresenceSnapshot)presenceForDevice:(NSString *)identifier;
 @property(nonatomic,readonly) BOOL checkingActivity;
 /// Zero means unavailable. Only equal, nonzero tickets permit a nearby wake.
 - (NSUInteger)ticketAt:(double)time;
-/// Consume once per departure, even if recent input suppresses the hide.
+/// Consume only when ready to hide. Success stops the activity sampler.
 - (BOOL)consumeDepartureAt:(double)time;
 @end

@@ -9,7 +9,7 @@ static NSString *shortcutTitle(NSDictionary *combination) {
     if (!combination.count) return @"";
     unsigned mods=[combination[@"mods"] unsignedIntValue];
     if (mods==(controlKey|optionKey|shiftKey|cmdKey))
-        return [@"◇" stringByAppendingString:combination[@"name"]];
+        return [@"✦" stringByAppendingString:combination[@"name"]];
     return [NSString stringWithFormat:@"%@%@%@%@%@",mods&controlKey?@"⌃":@"",
         mods&optionKey?@"⌥":@"",mods&shiftKey?@"⇧":@"",mods&cmdKey?@"⌘":@"",combination[@"name"]];
 }
@@ -75,7 +75,6 @@ static OSStatus shortcutEvent(EventHandlerCallRef next,EventRef event,void *ctx)
 }
 - (BOOL)unavailable { return combination==nil; }
 - (NSString *)title { return shortcutTitle(combination); }
-- (BOOL)isDefault { return [self.title isEqual:shortcutTitle(defaultShortcut())]; }
 
 - (EventHotKeyRef)registerKey:(UInt32)code modifiers:(UInt32)mods {
     if (!handler) {
@@ -149,5 +148,4 @@ static OSStatus shortcutEvent(EventHandlerCallRef next,EventRef event,void *ctx)
     return [self apply:choice]?ShortcutAccepted:ShortcutConflict;
 }
 - (BOOL)clear { return [self apply:@{}]; }
-- (BOOL)restoreDefault { return [self apply:defaultShortcut()]; }
 @end

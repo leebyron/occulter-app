@@ -12,33 +12,69 @@
 static void nearSamples(ProximitySignal *signal,double time) {
     for (int i=2;i>=0;i--) [signal observeRSSI:-55 at:time-i*.2];
 }
+static void testDepartureThreshold(void) {
+    ProximitySignal *s=[ProximitySignal new];
+    s.watchingDeparture=YES;
+    for (int t=0;t<3;t++) [s observeRSSI:-60 at:t];
+    NSUInteger original=[s ticketAt:2];
+    assert(original);
+    // 70% of −60 and 30% of −100 lands exactly on −72.
+    [s observeRSSI:-100 at:3];
+    assert([s presenceAt:3].state==PresenceNearby && ![s ticketAt:3]);
+    for (int t=4;t<=13;t++) [s observeRSSI:-71 at:t];
+    assert(![s consumeDepartureAt:13] && ![s ticketAt:13]);
+    assert([s presenceAt:13].state==PresenceNearby);
+    for (int t=14;t<=20;t++) [s observeRSSI:-80 at:t];
+    assert(![s consumeDepartureAt:20]);
+    [s observeRSSI:-80 at:21];
+    assert([s consumeDepartureAt:21]);
+    nearSamples(s,30);
+    assert([s ticketAt:30] && [s ticketAt:30]!=original);
+}
 static void testSignal(void) {
+    testDepartureThreshold();
     ProximitySignal *s=[ProximitySignal new];
     s.watchingDeparture=YES;
     assert(![s consumeDepartureAt:100] && ![s ticketAt:100]);
     [s observeRSSI:127 at:100];
     [s observeRSSI:-40 at:101];
+    assert([s presenceAt:101].state==PresenceChecking);
     [s observeRSSI:-40 at:102];
     assert(![s ticketAt:102]);
     [s observeRSSI:-40 at:103];
     NSUInteger first=[s ticketAt:103];
-    assert(first);
+    assert(first && [s presenceAt:103].state==PresenceNearby);
     [s observeRSSI:-90 at:104];
     assert([s ticketAt:104]==first);
+    PresenceSnapshot sample=[s presenceAt:107];
+    assert(sample.rssi==-90 && sample.age==3 && sample.state==PresenceNearby);
+    assert([s presenceAt:108.99].state==PresenceNearby && [s presenceAt:109].state==PresenceNoSignal);
     assert(![s ticketAt:109] && ![s consumeDepartureAt:110]);
-    assert([s consumeDepartureAt:111] && ![s consumeDepartureAt:115]);
+    assert(![s consumeDepartureAt:111] && ![s consumeDepartureAt:118.99]);
+    assert([s consumeDepartureAt:119] && ![s consumeDepartureAt:120]);
     nearSamples(s,120);
     assert([s ticketAt:120] && [s ticketAt:120]!=first);
-    for (int t=121;t<=136;t++) [s observeRSSI:-90 at:t];
-    assert(![s ticketAt:136] && [s consumeDepartureAt:136]);
-    nearSamples(s,150);
-    NSUInteger ticket=[s ticketAt:150];
+    for (int t=121;t<=136;t++) {
+        [s observeRSSI:-90 at:t];
+        if (t==126) assert([s presenceAt:t].state==PresenceDistant);
+        if (t==128) assert(![s consumeDepartureAt:t]);
+        if (t==129) assert([s presenceAt:t].state==PresenceAway && [s consumeDepartureAt:t]);
+    }
+    assert([s presenceAt:136].state==PresenceAway);
+    assert(![s ticketAt:136] && ![s consumeDepartureAt:136]);
+    nearSamples(s,140);
+    [s observeRSSI:-120 at:141];
+    assert(![s consumeDepartureAt:149]);
+    nearSamples(s,154);
+    assert(![s consumeDepartureAt:156]);
+    NSUInteger ticket=[s ticketAt:156];
     s.watchingDeparture=NO;
-    assert(ticket && [s ticketAt:151]==ticket);
+    assert(ticket && [s ticketAt:157]==ticket);
     s.watchingDeparture=YES;
-    assert(![s consumeDepartureAt:158]);
+    assert(![s consumeDepartureAt:180]);
     [s invalidate];
-    assert(![s ticketAt:150] && ![s consumeDepartureAt:200]);
+    assert([s presenceAt:180].state==PresenceNoSignal && ![s presenceAt:180].rssi);
+    assert(![s ticketAt:180] && ![s consumeDepartureAt:200]);
 }
 
 @interface PermissionProbe : Proximity
@@ -147,7 +183,7 @@ static void testScanFilter(void) {
     probe.authorization=CBManagerAuthorizationAllowedAlways;
     [probe requestDevices];
     [probe centralManagerDidUpdateState:(id)radio];
-    assert(!radio.scans);
+    assert(!radio.scans && probe.presence.state==PresenceInactive);
     [probe choose:watch.identifier.UUIDString];
     [probe monitor:ProximityDeparture];
     assert([radio.options[@"peers"] isEqual:@[watch.identifier]]);
@@ -157,31 +193,69 @@ static void testScanFilter(void) {
             advertisementData:@{} RSSI:@(-50)];
     };
     send(watch);
+    assert(probe.presence.state==PresenceNearby);
     NSUInteger ticket=[probe ticketAt:now()];
     assert([probe choose:watch.identifier.UUIDString]);
     assert(ticket && [probe ticketAt:now()]==ticket && probe.selectionReady);
+    probe.previewingDevices=YES;
+    assert([radio.options[@"peers"] count]==2 && [probe ticketAt:now()]==ticket);
+    send(phone);
+    assert([probe presenceForDevice:phone.identifier.UUIDString].state==PresenceNearby);
+    assert([probe presenceForDevice:watch.identifier.UUIDString].state==PresenceNearby);
+
+    // The two dots belong to the Settings session. Switching targets must
+    // preserve both without granting a wake ticket from preview readings.
+    NSUInteger previewScans=radio.scans;
+    assert([probe choose:phone.identifier.UUIDString]);
+    assert([probe presenceForDevice:phone.identifier.UUIDString].state==PresenceNearby);
+    assert([probe presenceForDevice:watch.identifier.UUIDString].state==PresenceNearby);
+    assert(![probe ticketAt:now()] && ![probe consumeDepartureAt:now()+16]);
+    send(watch);
+    assert(![probe ticketAt:now()]);
+    send(phone);
+    assert([probe ticketAt:now()] && [probe ticketAt:now()]!=ticket);
+    assert([probe choose:watch.identifier.UUIDString]);
+    assert(![probe ticketAt:now()] && radio.scans==previewScans);
+    assert([probe presenceForDevice:phone.identifier.UUIDString].state==PresenceNearby);
+    assert([probe presenceForDevice:watch.identifier.UUIDString].state==PresenceNearby);
+    send(watch);
+    ticket=[probe ticketAt:now()];
+    assert(ticket);
+    probe.previewingDevices=NO;
+    assert([radio.options[@"peers"] isEqual:@[watch.identifier]]);
+    assert([probe presenceForDevice:phone.identifier.UUIDString].state==PresenceInactive);
+    assert([probe ticketAt:now()]==ticket);
+    NSUInteger scans=radio.scans,stops=radio.stops;
     // A phone that vanished while the menu was open cannot replace the watch.
     radio.peers=@[watch];
     assert(![probe choose:phone.identifier.UUIDString]);
     assert([probe.selection isEqual:watch.identifier.UUIDString] && !probe.devices[phone.identifier.UUIDString]);
     radio.peers=@[watch,phone];
     [probe requestDevices];
-    assert(ticket && [probe ticketAt:now()]==ticket && radio.scans==1 && !radio.stops);
+    assert(ticket && [probe ticketAt:now()]==ticket && radio.scans==scans && radio.stops==stops);
     [probe choose:phone.identifier.UUIDString];
-    assert(radio.stops==1 && radio.scans==2 && [radio.options[@"peers"] isEqual:@[phone.identifier]]);
+    assert(radio.stops==stops+1 && radio.scans==scans+1 && [radio.options[@"peers"] isEqual:@[phone.identifier]]);
     send(watch);
-    assert(![probe ticketAt:now()]);
+    assert(![probe ticketAt:now()] && probe.presence.state==PresenceNoSignal);
     send(phone);
     assert([probe ticketAt:now()] && [probe ticketAt:now()]!=ticket);
     [probe monitor:ProximityStopped];
-    assert(!radio.isScanning && ![probe ticketAt:now()]);
+    assert(!radio.isScanning && ![probe ticketAt:now()] && probe.presence.state==PresenceInactive);
+
+    // Picker-only scans must not seed a later authentication ticket.
+    probe.previewingDevices=YES;
+    send(phone);
+    assert([probe presenceForDevice:phone.identifier.UUIDString].state==PresenceNearby);
+    assert(![probe ticketAt:now()] && !probe.checkingActivity);
+    probe.previewingDevices=NO;
+    assert(!radio.isScanning);
 
     // A system without peer filtering still has to enforce the selected UUID.
     probe.legacy=YES;
     [probe monitor:ProximityContinuity];
     assert(radio.isScanning && !radio.options[@"peers"]);
     send(watch);
-    assert(![probe ticketAt:now()]);
+    assert(![probe ticketAt:now()] && probe.presence.state==PresenceNoSignal);
     send(phone);
     assert([probe ticketAt:now()]);
     radio.peers=@[watch];
@@ -333,19 +407,27 @@ static void testModels(void) {
     assert(self.inputMode==InputStopped && !self.idleDelay);
     assert(awakeSession.hideChoice==HideWalkingAway);
     // No input sampler until the signal has been weak or absent for three seconds.
-    nearSamples(proximity.signal,now());
+    activity.elapsed=1;
+    nearSamples(proximity.signal,now()-12);
     assert(self.inputMode==InputStopped);
     [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:3.5]];
     assert(self.inputMode==InputIdle && input.polling);
-    [input stop];
-    activity.elapsed=1;
-    assert([proximity.signal consumeDepartureAt:now()+8]);
-    assert(self.inputMode==InputStopped);
-    nearSamples(proximity.signal,now()-10);
     [self idleProgress];
-    assert(!hides);
+    assert(!hides && self.inputMode==InputIdle && input.polling);
+    activity.elapsed=2.99;
+    [self idleProgress];
+    assert(!hides && input.polling);
+    // No further Bluetooth reading is needed, even after repeated deferrals.
+    activity.elapsed=3;
+    [self idleProgress];
+    [self idleProgress];
+    assert(hides==1 && self.inputMode==InputStopped && !input.polling);
+    // Re-establishing presence while deferred cancels that departure.
+    nearSamples(proximity.signal,now()-16);
+    activity.elapsed=1;
+    [self idleProgress];
+    nearSamples(proximity.signal,now());
     activity.elapsed=30;
-    nearSamples(proximity.signal,now()-11);
     [self idleProgress];
     [self idleProgress];
     assert(hides==1);

@@ -3,6 +3,8 @@
 @class AwakeSession;
 
 @interface OcculterApplication : NSApplication
+/// Set only while a menu with custom views is tracking.
+@property(copy) BOOL (^menuInput)(NSEvent *);
 @end
 
 typedef struct {

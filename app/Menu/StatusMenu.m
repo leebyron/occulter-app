@@ -11,7 +11,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 // monitors. Observe releases as AppKit dequeues them, only for our menu.
 @interface OcculterApplication ()
 @property(copy) void (^menuRelease)(NSEvent *);
-@property(copy) BOOL (^menuInput)(NSEvent *);
 @end
 @implementation OcculterApplication
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)limit

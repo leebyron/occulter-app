@@ -1,4 +1,5 @@
 #import "Settings/Settings.h"
+#import "Settings/DevicePicker.h"
 #import "Settings/InputBlockingSettings.h"
 #import "PreferenceKeys.h"
 #import "Settings/CLIInstall.h"
@@ -6,17 +7,16 @@
 
 #import "Input/ShortcutRegistration.h"
 #import <Carbon/Carbon.h>
+#import <QuartzCore/QuartzCore.h>
 
-static const CGFloat settingsWidth=352;
-static const CGFloat resetInset=12, resetHeight=32;
+static const CGFloat minimumWidth=360, labelGap=18;
 #ifdef OCCULTER_APP_STORE
 static const CGFloat cliRowHeight=0;
 #else
 static const CGFloat cliRowHeight=46;
 #endif
 static const CGFloat baseHeight=294+cliRowHeight;
-static const CGFloat expandedHeight=baseHeight+resetInset+resetHeight;
-static const CGFloat pickerHeight=24;
+static const CGFloat pickerHeight=24, pickerRadius=7, arrowInset=14;
 
 // Keep the native push button and its pressed state. Its 32 pt frame
 // includes four points above and below the visible bezel.
@@ -24,26 +24,46 @@ static const CGFloat pickerHeight=24;
 @end
 @implementation ShortcutPicker
 - (void)drawRect:(NSRect)dirty {
-    CGFloat radius=pickerHeight/2;
     NSRect bezel=NSInsetRect(self.bounds,0,(NSHeight(self.bounds)-pickerHeight)/2);
     [NSGraphicsContext saveGraphicsState];
-    [[NSBezierPath bezierPathWithRoundedRect:bezel xRadius:radius yRadius:radius] addClip];
+    [[NSBezierPath bezierPathWithRoundedRect:bezel xRadius:pickerRadius yRadius:pickerRadius] addClip];
     [super drawRect:dirty];
     [NSGraphicsContext restoreGraphicsState];
 }
 @end
 
-@interface DefaultsButton : NSButton
+static CGFloat pixelOffset(NSView *view) {
+    return .5/(view.window.backingScaleFactor?:1);
+}
+
+// AppKit centers the chevron tip on a pixel. The clear symbol normally
+// straddles two columns. Shift only its drawing, keeping the 24 pt hit area.
+@interface ShortcutClearButton : NSButton
 @end
-@implementation DefaultsButton
+@implementation ShortcutClearButton
 - (void)drawRect:(NSRect)dirty {
-    // Use the final inset radius even while the popover clips this button.
-    const CGFloat radius=8;
-    [[NSColor.labelColor colorWithAlphaComponent:self.highlighted?.2:.10] setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:radius yRadius:radius] fill];
-    NSAttributedString *title=[[NSAttributedString alloc] initWithString:self.title attributes:@{NSFontAttributeName:self.font, NSForegroundColorAttributeName:NSColor.labelColor}];
-    NSPoint origin=NSMakePoint((NSWidth(self.bounds)-title.size.width)/2,(NSHeight(self.bounds)-title.size.height)/2);
-    [title drawAtPoint:origin];
+    CGFloat x=NSMidX(self.bounds)+pixelOffset(self), y=NSMidY(self.bounds);
+    [(self.highlighted?NSColor.labelColor:NSColor.secondaryLabelColor) setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x-6,y-6,12,12)] fill];
+    NSBezierPath *cross=[NSBezierPath bezierPath];
+    cross.lineWidth=1;
+    cross.lineCapStyle=NSLineCapStyleRound;
+    for (int sign=-1;sign<=1;sign+=2) {
+        [cross moveToPoint:NSMakePoint(x-2.25,y+sign*2.25)];
+        [cross lineToPoint:NSMakePoint(x+2.25,y-sign*2.25)];
+    }
+    [NSColor.controlBackgroundColor setStroke];
+    [cross stroke];
+}
+@end
+
+// Keep the native animation and align its axis with the same pixel as the X.
+@interface DeviceSpinner : NSProgressIndicator
+@end
+@implementation DeviceSpinner
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    self.layer.sublayerTransform=CATransform3DMakeTranslation(pixelOffset(self),0,0);
 }
 @end
 
@@ -55,6 +75,12 @@ static const CGFloat pickerHeight=24;
 - (void)cancelOperation:(id)sender { [self.settings close]; }
 @end
 
+static CGFloat panelWidth(CGFloat label, CGFloat picker, CGFloat loginLabel, CGFloat approval,
+                          CGFloat switchLabel, CGFloat toggle) {
+    CGFloat row=MAX(label+picker+14,MAX(loginLabel+approval+13,switchLabel+toggle+18));
+    return MAX(minimumWidth,ceil(17+labelGap+row));
+}
+
 @interface OcculterSettings () <NSPopoverDelegate,InputBlockingHost>
 @property BOOL ignoresOutsideClicks;
 @end
@@ -64,11 +90,13 @@ static const CGFloat pickerHeight=24;
     NSPopover *popover;
     NSStatusItem *statusItem;
     NSMenu *savedMenu;
-    NSButton *record,*reset,*clearButton,*approval;
+    NSButton *record,*clearButton,*approval;
     NSSwitch *login,*awakeOnLaunch,*cliSwitch;
-    NSPopUpButton *authenticate,*device;
+    NSPopUpButton *authenticate;
+    DevicePicker *device;
     BOOL choosingDevice, selectWalkingAway, openDeviceMenu, lookingForDevices;
     NSButton *selectDevice;
+    NSTimer *presenceTimer;
     BOOL awaitingBluetooth;
     NSBox *deviceLoading;
     NSProgressIndicator *deviceSpinner;
@@ -78,29 +106,21 @@ static const CGFloat pickerHeight=24;
     NSArray<NSView *> *belowShortcut;
     NSTimer *resizeTimer;
     InputBlockingSettings *blocking;
-    CGFloat targetHeight;
+    CGFloat targetHeight,settingsWidth;
     id monitor;
     LoginItem *loginItem;
 }
 - (void)updateLayout {
     if (!hint) return;
-    BOOL defaults=self.shortcut.isDefault &&
-        !blocking.hasSelection &&
-        awakeOnLaunch.state==NSControlStateValueOff && authenticate.indexOfSelectedItem==0 &&
-        login.state==NSControlStateValueOn && !login.hidden;
-    CGFloat height=(defaults?baseHeight:expandedHeight)+(hint.hidden?0:24);
+    CGFloat height=baseHeight+(hint.hidden?0:24);
     if (resizeTimer.valid && targetHeight==height && popover.shown) return;
     [resizeTimer invalidate];
     targetHeight=height;
     CGFloat start=popover.contentSize.height;
-    reset.enabled=!defaults;
     if (!popover.shown || start==height || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
-        reset.hidden=defaults;
-        if (start!=height) popover.contentSize=NSMakeSize(settingsWidth,height);
+        if (start!=height || popover.contentSize.width!=settingsWidth) popover.contentSize=NSMakeSize(settingsWidth,height);
         return;
     }
-    // All rows stay pinned to the top while the bottom edge reveals the button.
-    reset.hidden=NO;
     double began=NSProcessInfo.processInfo.systemUptime;
     __weak OcculterSettings *owner=self;
     resizeTimer=[NSTimer timerWithTimeInterval:1./60 repeats:YES block:^(NSTimer *timer) {
@@ -108,15 +128,14 @@ static const CGFloat pickerHeight=24;
         if (!s) { [timer invalidate]; return; }
         double t=fmin(1,(NSProcessInfo.processInfo.systemUptime-began)/.18);
         CGFloat h=round(start+(height-start)*t*t*(3-2*t));
-        s->popover.contentSize=NSMakeSize(settingsWidth,h);
-        if (t>=1) { [timer invalidate]; s->reset.hidden=defaults; s->reset.needsDisplay=YES; }
+        s->popover.contentSize=NSMakeSize(s->settingsWidth,h);
+        if (t>=1) [timer invalidate];
     }];
     [NSRunLoop.mainRunLoop addTimer:resizeTimer forMode:NSRunLoopCommonModes];
 }
 - (void)syncLaunchPreference {
     BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:stayAwakeOnLaunchKey];
     awakeOnLaunch.state=enabled?NSControlStateValueOn:NSControlStateValueOff;
-    [self updateLayout];
 }
 - (void)toggleAwakeOnLaunch:(NSSwitch *)sender {
     [self stopRecording];
@@ -127,7 +146,6 @@ static const CGFloat pickerHeight=24;
     BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
     [authenticate itemAtIndex:1].enabled=self.proximity.selection.length>0;
     [authenticate selectItemAtIndex:!enabled?2:self.proximity.whenAway?1:0];
-    [self updateLayout];
 }
 - (void)toggleAuthentication:(NSPopUpButton *)sender {
     [self stopRecording];
@@ -135,6 +153,7 @@ static const CGFloat pickerHeight=24;
     [prefs setBool:sender.indexOfSelectedItem!=2 forKey:authenticateOnRestoreKey];
     [prefs setBool:sender.indexOfSelectedItem==1 forKey:authenticateWhenAwayKey];
     if (self.preferencesChanged) self.preferencesChanged();
+    [self updatePresence];
     [self syncAuthentication];
 }
 // Bluetooth display names can use nonbreaking or narrow spaces. Only fold
@@ -168,6 +187,9 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     if (active) [deviceSpinner startAnimation:nil];
     else [deviceSpinner stopAnimation:nil];
 }
+- (void)updatePresence {
+    [device updatePresence];
+}
 - (void)refreshDevices {
     if (!device) return;
     [self syncDeviceControl];
@@ -199,6 +221,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
             name=[name stringByAppendingFormat:@" (%@)",family];
         NSMenuItem *entry=[[NSMenuItem alloc] initWithTitle:name action:NULL keyEquivalent:@""];
         entry.representedObject=key;
+        entry.view=[[DeviceRow alloc] initWithName:name picker:device];
         [device.menu addItem:entry];
         if ([current isEqual:key]) [device selectItem:entry];
     }
@@ -208,6 +231,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     refresh.tag=1;
     [device.menu addItem:refresh];
     if (!current && !(choosingDevice && p.status)) [device selectItemAtIndex:0];
+    [self updatePresence];
     [self syncAuthentication];
 }
 - (void)selectDevice:(id)sender {
@@ -298,7 +322,6 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     login.hidden=state==LoginNeedsApproval || loginItem.errorMessage!=nil;
     approval.hidden=!login.hidden;
     approval.accessibilityHelp=loginItem.errorMessage?:@"Allow Occulter in System Settings";
-    [self updateLayout];
 }
 - (void)firstLaunch { [loginItem applyFirstLaunchDefault]; }
 - (void)openLogin:(id)sender { [loginItem openLoginItems]; }
@@ -318,11 +341,11 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 - (void)refreshShortcut {
     if (!record || monitor) return;
     NSString *title=self.shortcut.title;
-    record.title=title.length?title:@"Set Shortcut";
+    record.title=title.length?title:NSLocalizedString(@"Set Shortcut",nil);
     // Reserve the trailing image slot for the separately clickable clear button.
     record.imagePosition=title.length?NSImageRight:NSNoImage;
     clearButton.hidden=!title.length;
-    record.accessibilityHelp=[title hasPrefix:@"◇"]?@"The diamond means Control, Option, Shift, and Command.":@"Change the keyboard shortcut.";
+    record.accessibilityHelp=[title hasPrefix:@"✦"]?@"The four-pointed star means Control, Option, Shift, and Command.":@"Change the keyboard shortcut.";
     [self message:nil];
 }
 - (void)stopRecording {
@@ -335,24 +358,10 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     if (!ok) [self message:@"Try a different keyboard shortcut."];
 }
 - (void)clearShortcut:(id)sender { [self finishRecording:[self.shortcut clear]]; }
-- (void)reset:(id)sender {
-    [self stopRecording];
-    [blocking reset];
-    [self cancelDeviceSetup];
-    [NSUserDefaults.standardUserDefaults setBool:YES forKey:authenticateOnRestoreKey];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:authenticateWhenAwayKey];
-    if (self.preferencesChanged) self.preferencesChanged();
-    [self refreshDevices];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:stayAwakeOnLaunchKey];
-    [self syncLaunchPreference];
-    [loginItem restoreDefault];
-    [self syncLogin];
-    [self finishRecording:[self.shortcut restoreDefault]];
-}
 - (void)capture:(id)sender {
     if (monitor) { [self stopRecording]; return; }
     record.imagePosition=NSNoImage;
-    record.title=@"Press keys…";
+    record.title=NSLocalizedString(@"Press keys…",nil);
     clearButton.hidden=YES;
     [self message:nil];
     __weak OcculterSettings *owner=self;
@@ -375,6 +384,15 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     // Keep outside clicks working after menu tracking, except during AX setup.
     __weak OcculterSettings *owner=self;
     self.proximity.changed=^{ [owner refreshDevices]; };
+    // Opening and dismissing the dropdown must not reset signal history.
+    self.proximity.previewingDevices=YES;
+    [self updatePresence];
+    // Silence can change presence without a Bluetooth callback. Refresh
+    // only while visible, including while AppKit tracks the open menu.
+    presenceTimer=[NSTimer timerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer){
+        [owner updatePresence];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:presenceTimer forMode:NSRunLoopCommonModes];
     outsideClick=[NSEvent addGlobalMonitorForEventsMatchingMask:
         NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown
         handler:^(NSEvent *event){ [owner dismissForOutsideClick:nil]; }];
@@ -405,6 +423,8 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 }
 - (BOOL)popoverShouldClose:(NSPopover *)sender { return [blocking prepareToClose]; }
 - (void)popoverWillClose:(NSNotification *)note {
+    self.proximity.previewingDevices=NO;
+    [presenceTimer invalidate]; presenceTimer=nil;
     self.proximity.changed=nil;
     if (outsideClick) { [NSEvent removeMonitor:outsideClick]; outsideClick=nil; }
     [NSNotificationCenter.defaultCenter removeObserver:self name:NSApplicationDidResignActiveNotification object:NSApp];
@@ -436,134 +456,35 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 - (void)buildPopover {
     SettingsController *controller=[SettingsController new];
     controller.settings=self;
-    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,settingsWidth,348+cliRowHeight)];
+    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,minimumWidth,348+cliRowHeight)];
     controller.view.clipsToBounds=YES;
     popover=[NSPopover new];
     popover.contentViewController=controller;
     popover.delegate=self;
 
-    NSTextField *shortcutLabel=[NSTextField labelWithString:@"Hide Screen"];
-    shortcutLabel.frame=NSMakeRect(17,214,124,19);
-    record=[ShortcutPicker buttonWithTitle:@"Set Shortcut" target:self action:@selector(capture:)];
-    record.frame=NSMakeRect(settingsWidth-137,208,124,32);
-    record.accessibilityLabel=@"Hide Screen shortcut";
-    NSImage *x=[[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:@"Clear shortcut"]
-        imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightRegular]];
-    clearButton=[NSButton buttonWithImage:x target:self action:@selector(clearShortcut:)];
-    clearButton.bordered=NO;
-    clearButton.contentTintColor=NSColor.secondaryLabelColor;
-    clearButton.frame=NSMakeRect(NSMaxX(record.frame)-pickerHeight,NSMidY(record.frame)-pickerHeight/2,pickerHeight,pickerHeight);
-    // Center up to the visible X, keeping its larger hit target intact.
-    CGFloat reserved=pickerHeight/2+x.size.width/2-2; // AppKit adds 2 pt between title and image.
-    record.image=[[NSImage alloc] initWithSize:NSMakeSize(reserved,1)];
-    clearButton.accessibilityLabel=@"Clear shortcut";
-    reset=[DefaultsButton buttonWithTitle:@"Restore Defaults" target:self action:@selector(reset:)];
-    reset.controlSize=NSControlSizeLarge;
-    reset.bordered=NO;
-    // Pin this row to the top of the initial canvas.
-    reset.frame=NSMakeRect(resetInset,NSHeight(controller.view.bounds)-expandedHeight+resetInset,
-                           settingsWidth-2*resetInset,resetHeight);
-    NSBox *line=[NSBox new];
-    line.boxType=NSBoxSeparator;
-    line.frame=NSMakeRect(18,200,settingsWidth-36,1);
-    NSTextField *loginLabel=[NSTextField labelWithString:@"Launch at Login"];
-    loginLabel.frame=NSMakeRect(17,122,100,19);
+    NSTextField *shortcutLabel=[NSTextField labelWithString:NSLocalizedString(@"Hide Screen",nil)];
+    record=[ShortcutPicker buttonWithTitle:NSLocalizedString(@"Set Shortcut",nil) target:self action:@selector(capture:)];
+    NSTextField *loginLabel=[NSTextField labelWithString:NSLocalizedString(@"Launch at Login",nil)];
     login=[NSSwitch new];
-    login.target=self;
-    login.action=@selector(toggleLogin:);
-    login.accessibilityLabel=loginLabel.stringValue;
     login.controlSize=NSControlSizeRegular;
     [login sizeToFit];
-    [login setFrameOrigin:NSMakePoint(settingsWidth-18-NSWidth(login.frame),round(132-NSHeight(login.frame)/2))];
-    NSBox *divider=[NSBox new];
-    divider.boxType=NSBoxSeparator;
-    divider.frame=NSMakeRect(18,154,settingsWidth-36,1);
-    NSTextField *authLabel=[NSTextField labelWithString:@"Require Authentication"];
-    authLabel.frame=NSMakeRect(17,168,settingsWidth-82,19);
-    authenticate=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(settingsWidth-168,164,154,28) pullsDown:NO];
-    authenticate.autoenablesItems=NO;
-    [authenticate addItemsWithTitles:@[@"Always",@"After Being Away",@"Never"]];
-    authenticate.toolTip=@"After Being Away skips the prompt only if your selected device stayed nearby.";
-    authenticate.target=self;
-    authenticate.action=@selector(toggleAuthentication:);
-    authenticate.accessibilityLabel=authLabel.stringValue;
+    NSTextField *authLabel=[NSTextField labelWithString:NSLocalizedString(@"Require Authentication",nil)];
+    authenticate=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [authenticate addItemsWithTitles:@[NSLocalizedString(@"Always",nil),NSLocalizedString(@"After Being Away",nil),NSLocalizedString(@"Never",nil)]];
     authenticate.controlSize=NSControlSizeRegular;
-    NSTextField *deviceLabel=[NSTextField labelWithString:@"Walking Away Device"];
-    device=[[NSPopUpButton alloc] initWithFrame:NSOffsetRect(authenticate.frame,0,92) pullsDown:NO];
-    selectDevice=[NSButton buttonWithTitle:@"Select Device" target:self action:@selector(selectDevice:)];
-    selectDevice.frame=device.frame;
-    selectDevice.toolTip=@"Allow Bluetooth access to select a walking away device.";
-    // Match the popup bezel, title inset and trailing indicator column.
-    deviceLoading=[[NSBox alloc] initWithFrame:NSInsetRect(device.frame,0,2)];
-    deviceLoading.boxType=NSBoxCustom;
-    deviceLoading.borderWidth=0;
-    deviceLoading.cornerRadius=7;
-    deviceLoading.fillColor=[NSColor.labelColor colorWithAlphaComponent:.07];
-    deviceLoading.contentViewMargins=NSZeroSize;
-    CGFloat width=NSWidth(deviceLoading.frame), height=NSHeight(deviceLoading.frame);
-    deviceSpinner=[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(width-24,(height-16)/2,16,16)];
-    deviceSpinner.style=NSProgressIndicatorStyleSpinning;
-    deviceSpinner.controlSize=NSControlSizeSmall;
-    deviceProgress=[NSTextField labelWithString:@"Looking…"];
-    deviceProgress.accessibilityLabel=@"Looking for devices";
-    deviceProgress.font=device.font;
-    deviceProgress.textColor=NSColor.secondaryLabelColor;
-    deviceProgress.frame=NSMakeRect(10,(height-18)/2,width-38,18);
-    [deviceLoading.contentView addSubview:deviceProgress];
-    [deviceLoading.contentView addSubview:deviceSpinner];
-    [self setDeviceLookupActive:lookingForDevices];
-    device.autoenablesItems=NO;
-    device.accessibilityLabel=deviceLabel.stringValue;
-    device.toolTip=@"Used by Hide Screen After → Walking Away and Require Authentication → After Being Away.";
-    device.target=self;
-    device.action=@selector(chooseDevice:);
-    NSBox *deviceDivider=[NSBox new];
-    deviceDivider.boxType=NSBoxSeparator;
-    deviceDivider.frame=NSOffsetRect(divider.frame,0,92);
-    approval=[NSButton buttonWithTitle:@"Open Login Items" target:self action:@selector(openLogin:)];
-    approval.frame=NSMakeRect(settingsWidth-165,116,152,32);
-    NSBox *launchDivider=[NSBox new];
-    launchDivider.boxType=NSBoxSeparator;
-    launchDivider.frame=NSOffsetRect(divider.frame,0,-46);
-    NSTextField *launchLabel=[NSTextField labelWithString:@"Stay Awake on Launch"];
-    launchLabel.frame=NSOffsetRect(authLabel.frame,0,-92);
-    awakeOnLaunch=[NSSwitch new];
-    awakeOnLaunch.target=self;
-    awakeOnLaunch.action=@selector(toggleAwakeOnLaunch:);
-    awakeOnLaunch.accessibilityLabel=launchLabel.stringValue;
-    awakeOnLaunch.frame=NSOffsetRect(login.frame,0,-46);
-    hint=[NSTextField labelWithString:@""];
-    hint.font=[NSFont systemFontOfSize:12];
-    hint.textColor=NSColor.secondaryLabelColor;
-    hint.frame=NSMakeRect(17,209,settingsWidth-32,18);
-    hint.hidden=YES;
-    NSBox *blockDivider=[NSBox new];
-    blockDivider.boxType=NSBoxSeparator;
-    blockDivider.frame=NSOffsetRect(divider.frame,0,46);
+    NSTextField *deviceLabel=[NSTextField labelWithString:NSLocalizedString(@"Walking Away Device",nil)];
+    selectDevice=[NSButton buttonWithTitle:NSLocalizedString(@"Select Device",nil) target:self action:@selector(selectDevice:)];
+    deviceProgress=[NSTextField labelWithString:NSLocalizedString(@"Looking…",nil)];
+    approval=[NSButton buttonWithTitle:NSLocalizedString(@"Open Login Items",nil) target:self action:@selector(openLogin:)];
+    NSTextField *launchLabel=[NSTextField labelWithString:NSLocalizedString(@"Stay Awake on Launch",nil)];
     blocking=[self newBlockingSettings];
-    [blocking configureWithHost:self popover:popover labelFrame:authLabel.frame switchFrame:NSOffsetRect(login.frame,0,46)];
-    authLabel.frame=NSMakeRect(17,168,settingsWidth-190,19);
-    deviceLabel.frame=NSOffsetRect(authLabel.frame,0,92);
-    for (NSView *v in @[authLabel,authenticate])
-        v.frame=NSOffsetRect(v.frame,0,46);
-    for (NSView *v in @[shortcutLabel,record,clearButton,line,hint])
-        v.frame=NSOffsetRect(v.frame,0,92);
-    belowShortcut=@[line,deviceLabel,device,selectDevice,deviceLoading,deviceDivider,authLabel,authenticate,blockDivider,divider,loginLabel,login,approval,launchDivider,launchLabel,awakeOnLaunch,hint,reset];
-    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:blocking.views];
-    for (NSView *v in [belowShortcut arrayByAddingObjectsFromArray:@[shortcutLabel,record,clearButton]]) {
-        v.autoresizingMask=NSViewMinYMargin;
-        [controller.view addSubview:v];
-    }
+    deviceProgress.font=authenticate.font;
+    [blocking configureWithHost:self popover:popover];
 #ifndef OCCULTER_APP_STORE
-    for (NSView *v in controller.view.subviews)
-        if(v!=reset) v.frame=NSOffsetRect(v.frame,0,cliRowHeight);
-    NSBox *cliLine=[NSBox new];
-    cliLine.boxType=NSBoxSeparator;
-    cliLine.frame=NSOffsetRect(launchDivider.frame,0,-cliRowHeight);
-    NSTextField *prefix=[NSTextField labelWithString:@"Install"];
+    NSTextField *prefix=[NSTextField labelWithString:NSLocalizedString(@"Install",nil)];
     NSTextField *command=[NSTextField labelWithString:@"occulter"];
     command.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
-    NSTextField *suffix=[NSTextField labelWithString:@"CLI"];
+    NSTextField *suffix=[NSTextField labelWithString:NSLocalizedString(@"CLI",nil)];
     NSBox *pill=[NSBox new];
     pill.boxType=NSBoxCustom;
     pill.borderWidth=0;
@@ -582,6 +503,122 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     cliLabel.spacing=5;
     cliLabel.alignment=NSLayoutAttributeCenterY;
     cliLabel.translatesAutoresizingMaskIntoConstraints=NO;
+#endif
+    // Measure once per panel, before Bluetooth supplies user-defined names.
+    // Include hidden alternatives so switching states never moves the columns.
+    CGFloat switchLabelWidth=launchLabel.intrinsicContentSize.width;
+    switchLabelWidth=MAX(switchLabelWidth,blocking.labelWidth);
+#ifndef OCCULTER_APP_STORE
+    switchLabelWidth=MAX(switchLabelWidth,cliLabel.fittingSize.width);
+#endif
+    CGFloat controlWidth=MAX(168,MAX(selectDevice.intrinsicContentSize.width,deviceProgress.intrinsicContentSize.width+38));
+    controlWidth=MAX(controlWidth,record.intrinsicContentSize.width);
+    controlWidth=MAX(controlWidth,[NSLocalizedString(@"Press keys…",nil) sizeWithAttributes:@{NSFontAttributeName:record.font}].width+24);
+    for (NSMenuItem *item in authenticate.itemArray)
+        controlWidth=MAX(controlWidth,[item.title sizeWithAttributes:@{NSFontAttributeName:authenticate.font}].width+38);
+    controlWidth=ceil(controlWidth);
+    CGFloat approvalWidth=ceil(MAX(152,approval.intrinsicContentSize.width));
+    NSArray *labels=@[shortcutLabel,deviceLabel,authLabel];
+    CGFloat columnWidth=0;
+    for (NSTextField *label in labels) columnWidth=MAX(columnWidth,label.intrinsicContentSize.width);
+    settingsWidth=panelWidth(columnWidth,controlWidth,loginLabel.intrinsicContentSize.width,
+        approvalWidth,switchLabelWidth,NSWidth(login.frame));
+
+    NSRect pickerFrame=NSMakeRect(settingsWidth-14-controlWidth,164,controlWidth,28);
+    authenticate.frame=pickerFrame;
+    authLabel.frame=NSMakeRect(17,168,NSMinX(pickerFrame)-labelGap-17,19);
+    shortcutLabel.frame=NSOffsetRect(authLabel.frame,0,46);
+    approval.frame=NSMakeRect(settingsWidth-13-approvalWidth,116,approvalWidth,32);
+    loginLabel.frame=NSMakeRect(17,122,NSMinX(approval.frame)-labelGap-17,19);
+    record.frame=NSInsetRect(NSOffsetRect(pickerFrame,0,46),0,-2);
+    record.accessibilityLabel=@"Hide Screen shortcut";
+    clearButton=[ShortcutClearButton buttonWithTitle:@"" target:self action:@selector(clearShortcut:)];
+    clearButton.bordered=NO;
+    clearButton.frame=NSMakeRect(NSMaxX(record.frame)-arrowInset-pickerHeight/2,NSMidY(record.frame)-pickerHeight/2,pickerHeight,pickerHeight);
+    // Center up to the visible X, keeping its larger hit target intact.
+    CGFloat reserved=arrowInset+6-2; // AppKit adds 2 pt between title and image.
+    record.image=[[NSImage alloc] initWithSize:NSMakeSize(reserved,1)];
+    clearButton.accessibilityLabel=@"Clear shortcut";
+    NSBox *line=[NSBox new];
+    line.boxType=NSBoxSeparator;
+    line.frame=NSMakeRect(18,200,settingsWidth-36,1);
+    login.target=self;
+    login.action=@selector(toggleLogin:);
+    login.accessibilityLabel=loginLabel.stringValue;
+    [login setFrameOrigin:NSMakePoint(settingsWidth-18-NSWidth(login.frame),round(132-NSHeight(login.frame)/2))];
+    NSBox *divider=[NSBox new];
+    divider.boxType=NSBoxSeparator;
+    divider.frame=NSMakeRect(18,154,settingsWidth-36,1);
+    authenticate.autoenablesItems=NO;
+    authenticate.toolTip=@"After Being Away skips the prompt only if your selected device stayed nearby.";
+    authenticate.target=self;
+    authenticate.action=@selector(toggleAuthentication:);
+    authenticate.accessibilityLabel=authLabel.stringValue;
+    device=[[DevicePicker alloc] initWithFrame:NSOffsetRect(pickerFrame,0,92) pullsDown:NO];
+    device.proximity=self.proximity;
+    selectDevice.frame=device.frame;
+    selectDevice.toolTip=@"Allow Bluetooth access to select a walking away device.";
+    // Match the popup bezel, title inset and trailing indicator column.
+    deviceLoading=[[NSBox alloc] initWithFrame:NSInsetRect(device.frame,0,2)];
+    deviceLoading.boxType=NSBoxCustom;
+    deviceLoading.borderWidth=0;
+    deviceLoading.cornerRadius=pickerRadius;
+    deviceLoading.fillColor=[NSColor.labelColor colorWithAlphaComponent:.07];
+    deviceLoading.contentViewMargins=NSZeroSize;
+    CGFloat width=NSWidth(deviceLoading.frame), height=NSHeight(deviceLoading.frame);
+    deviceSpinner=[[DeviceSpinner alloc] initWithFrame:NSMakeRect(width-arrowInset-8,(height-16)/2,16,16)];
+    deviceSpinner.wantsLayer=YES;
+    deviceSpinner.style=NSProgressIndicatorStyleSpinning;
+    deviceSpinner.controlSize=NSControlSizeSmall;
+    deviceProgress.accessibilityLabel=@"Looking for devices";
+    deviceProgress.textColor=NSColor.secondaryLabelColor;
+    deviceProgress.frame=NSMakeRect(10,(height-18)/2,width-38,18);
+    [deviceLoading.contentView addSubview:deviceProgress];
+    [deviceLoading.contentView addSubview:deviceSpinner];
+    [self setDeviceLookupActive:lookingForDevices];
+    device.autoenablesItems=NO;
+    device.accessibilityLabel=deviceLabel.stringValue;
+    device.target=self;
+    device.action=@selector(chooseDevice:);
+    NSBox *deviceDivider=[NSBox new];
+    deviceDivider.boxType=NSBoxSeparator;
+    deviceDivider.frame=NSOffsetRect(divider.frame,0,92);
+    NSBox *launchDivider=[NSBox new];
+    launchDivider.boxType=NSBoxSeparator;
+    launchDivider.frame=NSOffsetRect(divider.frame,0,-46);
+    NSRect switchLabel=NSMakeRect(17,168,NSMinX(login.frame)-labelGap-17,19);
+    [blocking layoutWithLabelFrame:switchLabel switchFrame:NSOffsetRect(login.frame,0,46)];
+    launchLabel.frame=NSOffsetRect(switchLabel,0,-92);
+    awakeOnLaunch=[NSSwitch new];
+    awakeOnLaunch.target=self;
+    awakeOnLaunch.action=@selector(toggleAwakeOnLaunch:);
+    awakeOnLaunch.accessibilityLabel=launchLabel.stringValue;
+    awakeOnLaunch.frame=NSOffsetRect(login.frame,0,-46);
+    hint=[NSTextField labelWithString:@""];
+    hint.font=[NSFont systemFontOfSize:12];
+    hint.textColor=NSColor.secondaryLabelColor;
+    hint.frame=NSMakeRect(17,209,settingsWidth-32,18);
+    hint.hidden=YES;
+    NSBox *blockDivider=[NSBox new];
+    blockDivider.boxType=NSBoxSeparator;
+    blockDivider.frame=NSOffsetRect(divider.frame,0,46);
+    deviceLabel.frame=NSOffsetRect(authLabel.frame,0,92);
+    for (NSView *v in @[authLabel,authenticate])
+        v.frame=NSOffsetRect(v.frame,0,46);
+    for (NSView *v in @[shortcutLabel,record,clearButton,line,hint])
+        v.frame=NSOffsetRect(v.frame,0,92);
+    belowShortcut=@[line,deviceLabel,device,selectDevice,deviceLoading,deviceDivider,authLabel,authenticate,blockDivider,divider,loginLabel,login,approval,launchDivider,launchLabel,awakeOnLaunch,hint];
+    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:blocking.views];
+    for (NSView *v in [belowShortcut arrayByAddingObjectsFromArray:@[shortcutLabel,record,clearButton]]) {
+        v.autoresizingMask=NSViewMinYMargin;
+        [controller.view addSubview:v];
+    }
+#ifndef OCCULTER_APP_STORE
+    for (NSView *v in controller.view.subviews)
+        v.frame=NSOffsetRect(v.frame,0,cliRowHeight);
+    NSBox *cliLine=[NSBox new];
+    cliLine.boxType=NSBoxSeparator;
+    cliLine.frame=NSOffsetRect(launchDivider.frame,0,-cliRowHeight);
     cliSwitch=[NSSwitch new];
     cliSwitch.target=self;
     cliSwitch.action=@selector(toggleCLI:);
@@ -603,6 +640,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 #endif
     [self refreshDevices];
     [self syncLaunchPreference];
+    [self updateLayout];
 }
 - (void)showFrom:(NSStatusItem *)item onFirstLaunchOfVersion:(NSString *)version {
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;

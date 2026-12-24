@@ -8,7 +8,6 @@ typedef NS_ENUM(unsigned, LoginState) { LoginOff, LoginOn, LoginNeedsApproval };
 @property(nonatomic,readonly) LoginState state;
 @property(nonatomic,readonly) NSString *errorMessage;
 - (void)applyFirstLaunchDefault;
-- (void)restoreDefault;
 - (void)setEnabled:(BOOL)enabled;
 - (void)openLoginItems;
 - (void)clearError;

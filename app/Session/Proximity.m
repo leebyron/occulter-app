@@ -30,6 +30,8 @@ static BOOL eligibleFamily(NSString *family) {
     id<CloudPairing,NSObject> agent;
     BOOL monitoring, resolvedModels, retriedModels;
     NSUUID *target;
+    NSSet<NSUUID *> *scanPeers;
+    NSMutableDictionary<NSUUID *,ProximitySignal *> *previews;
     NSTimer *refresh, *pickerTimeout;
     NSMutableDictionary<NSString *,CBPeripheral *> *pending;
     NSMutableDictionary<NSString *,NSString *> *families;
@@ -92,7 +94,11 @@ static BOOL eligibleFamily(NSString *family) {
 - (void)disableForMissingAccess {
     BOOL configured=self.selection.length || self.whenAway;
     [self releaseModelConnections];
+    // Drop both scan roles together. Narrowing the preview filter first
+    // could otherwise restart the selected scan after access was revoked.
+    _previewingDevices=NO;
     [self monitor:ProximityStopped];
+    if (previews) [self scanForTarget:nil];
     [self.signal invalidate];
     resolvedModels=NO;
     [families removeAllObjects];
@@ -139,6 +145,20 @@ static BOOL eligibleFamily(NSString *family) {
         central=[self newCentral];
     } else [self centralManagerDidUpdateState:central];
 }
+- (PresenceSnapshot)presence {
+    return target && central.isScanning ? [self.signal presenceAt:NSProcessInfo.processInfo.systemUptime] : (PresenceSnapshot){PresenceInactive,0,0};
+}
+- (void)setPreviewingDevices:(BOOL)preview {
+    if (_previewingDevices==preview) return;
+    _previewingDevices=preview;
+    [self scanForTarget:target];
+}
+- (PresenceSnapshot)presenceForDevice:(NSString *)identifier {
+    if (!previews && [identifier isEqual:target.UUIDString]) return self.presence;
+    NSUUID *key=[[NSUUID alloc] initWithUUIDString:identifier];
+    ProximitySignal *preview=key?previews[key]:nil;
+    return preview?[preview presenceAt:NSProcessInfo.processInfo.systemUptime]:(PresenceSnapshot){PresenceInactive,0,0};
+}
 - (BOOL)checkingActivity { return self.signal.checkingActivity; }
 - (NSUInteger)ticketAt:(double)time { return [self.signal ticketAt:time]; }
 - (BOOL)consumeDepartureAt:(double)time { return [self.signal consumeDepartureAt:time]; }
@@ -163,7 +183,7 @@ static BOOL eligibleFamily(NSString *family) {
         [self releaseModelConnections];
         [self.signal invalidate];
         [refresh invalidate]; refresh=nil;
-        agent=nil; target=nil;
+        agent=nil; target=nil; scanPeers=nil; previews=nil;
         _devices=@{};
         _status=central.state==CBManagerStatePoweredOff?@"Turn on Bluetooth":@"Bluetooth unavailable";
     } else {
@@ -228,26 +248,47 @@ static BOOL eligibleFamily(NSString *family) {
     return &CBCentralManagerScanOptionPeersKey ? CBCentralManagerScanOptionPeersKey : nil;
 }
 - (void)scanForTarget:(NSUUID *)next {
-    // Keep an unchanged scan across pairing refreshes. Switching devices must
-    // replace the daemon's filter and discard the old device's wake ticket.
-    if (next && [target isEqual:next] && central.isScanning) return;
-    if (central.isScanning) [central stopScan];
-    [self.signal invalidate];
+    // Expanding the filter for Settings must not interrupt the selected
+    // device's departure timer or transfer preview readings into a wake ticket.
+    if (![target isEqual:next] || !central.isScanning) [self.signal invalidate];
     target=next;
-    if (!target) return;
+    NSMutableSet *peers=[NSMutableSet set];
+    if (target) [peers addObject:target];
+    NSMutableDictionary *visible=nil;
+    if (self.previewingDevices && central.state==CBManagerStatePoweredOn) {
+        visible=[NSMutableDictionary dictionary];
+        for (NSString *key in self.devices) {
+            NSUUID *uuid=[[NSUUID alloc] initWithUUIDString:key];
+            if (!uuid) continue;
+            // Keep a display history for every row, even when it becomes
+            // the target. Only the active signal can seed a preview.
+            visible[uuid]=previews[uuid]?:([uuid isEqual:target]?[self.signal previewSignal]:[ProximitySignal new]);
+            [peers addObject:uuid];
+        }
+    }
+    previews=visible;
+    if (central.isScanning && [scanPeers isEqual:peers]) return;
+    if (central.isScanning) [central stopScan];
+    scanPeers=peers;
+    if (!peers.count) return;
 
     // Repeated readings drive both signal smoothing and the silence deadline.
     // Filter before delivery to avoid waking for every nearby BLE advertiser.
     NSString *key=[self peerScanKey];
     NSMutableDictionary *options=[@{CBCentralManagerScanOptionAllowDuplicatesKey:@YES} mutableCopy];
-    if (key) options[key]=@[target];
+    if (key) options[key]=scanPeers.allObjects;
     [central scanForPeripheralsWithServices:nil options:options];
 }
 - (void)centralManager:(CBCentralManager *)manager didDiscoverPeripheral:(CBPeripheral *)peer
     advertisementData:(NSDictionary *)data RSSI:(NSNumber *)rssi {
     // The optional filter can be ignored. Also reject queued results after a switch.
-    if (!monitoring || manager!=central || ![target isEqual:peer.identifier]) return;
-    [self.signal observeRSSI:rssi.integerValue at:NSProcessInfo.processInfo.systemUptime];
+    if (manager!=central) return;
+    BOOL selected=monitoring && [target isEqual:peer.identifier];
+    ProximitySignal *preview=previews[peer.identifier];
+    if (!selected && !preview) return;
+    double time=NSProcessInfo.processInfo.systemUptime;
+    [preview observeRSSI:rssi.integerValue at:time];
+    if (selected) [self.signal observeRSSI:rssi.integerValue at:time];
 }
 
 // Device Information service, Model Number String. Never infer a device

@@ -6,7 +6,7 @@ Unzip the download, drag Occulter into Applications, and open it. Settings opens
 
 ## Hide and show the screen
 
-- **Hide** — Choose **Hide Screen** or press **⌃⌥⌘S**. Your Mac stays awake while the screen is dark. If a timer is already running, it keeps its original deadline.
+- **Hide** — Choose **Hide Screen** or press **⌃⌥⌘S**. If you customize the shortcut, **✦** stands for **⌃⌥⇧⌘**. Your Mac stays awake while the screen is dark. If a timer is already running, it keeps its original deadline.
 - **Show** — Move the mouse, swipe the trackpad, or press a key. By default, macOS asks you to authenticate before showing the desktop.
 
 **Your session stays unlocked.** Apps can still read and control the desktop. Use the macOS Lock Screen when you need to secure your Mac.
@@ -31,7 +31,9 @@ Turn on **Stay Awake**, then open **Hide Screen After**.
 2. Wait for **Looking…** to finish, then select the Apple Watch or iPhone you carry.
 3. To switch devices later, open **Settings… → Walking Away Device**.
 
-Once Occulter has detected your device nearby, about seven seconds of weak or missing signal can hide the screen. Recent keyboard or mouse activity delays hiding. If you turn off Bluetooth, automatic hiding by proximity pauses.
+Open **Walking Away Device** to check each device. Green means nearby, yellow means distant, red means away, and gray means there’s no confirmed signal. Hover over a dot for the signal strength. Readings older than three seconds also show their age. Occulter keeps checking the other devices until you close Settings.
+
+Once Occulter has detected your selected device nearby, it hides the screen after weak readings span seven seconds or after 15 seconds without a reading. If you’re still using the keyboard or mouse, it waits until you’ve stopped for three seconds. If Occulter detects the device nearby again while it waits, it cancels the hide. Turning off Bluetooth pauses automatic hiding by proximity.
 
 ## Choose when to authenticate
 
