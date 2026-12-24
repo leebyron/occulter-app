@@ -46,3 +46,27 @@ For protected Hide Screen, verify quick shortcut release stays black in both mod
 With approval for live sleep and lock checks, verify system sleep ends Hide Screen. During a password grace period, waking directly to the desktop is expected. With immediate locking, expect only the macOS prompt. Verify temporary Stay Awake ends, an explicit Always selection resumes, and input blocking stops. Display sleep alone should preserve the cover until authentication or system handoff.
 
 Check the Stay Awake menu with a custom 45-minute session. Until should align with Off when no preset is checked. Keep the pointer over Stay Awake as the submenu opens and check that the timer stays white. Move into the submenu, then out into empty space, and verify that the countdown stays subdued through the next timer update. Return to the parent by mouse or keyboard and check that the timer matches its highlight.
+
+## Release from a tag
+
+The repository runner `occulter-mac` runs as a login service under
+`~/Library/OcculterActions`. Keep this Mac awake, logged in and unlocked with
+Xcode, Rosetta, gh, the Developer ID Application certificate and the existing
+`lune-notary` Keychain profile available. Use `./svc.sh status` there to check it.
+Keep GitHub approval required for all external fork contributors. Never approve
+untrusted code for this runner or add a pull request trigger to the release job.
+
+Run **Release Occulter** manually on main for native fixtures and ad hoc packaging
+of both architectures. Locally use `./scripts/package.sh`. Check both extracted
+CLIs and signatures. Intel runs through Rosetta here. Check display hardware on
+a real Intel Mac separately.
+
+For a final release push a new `vMAJOR.MINOR` or `vMAJOR.MINOR.PATCH` tag
+on a reviewed commit already on main as leebyron. Use increasing versions
+without leading zeros. Other v-number tags fail validation. The tag supplies the
+marketing version. The build number is 120 plus the workflow run number.
+The workflow signs both executables with hardened runtime and timestamps,
+notarizes each app, staples it and verifies the extracted ZIP with Gatekeeper.
+Only then does it publish both versioned ZIPs and SHA256SUMS together.
+Inspect any draft left after an upload failure before retrying. Never replace
+published assets. Check the website redirects after publication.
