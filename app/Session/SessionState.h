@@ -24,14 +24,14 @@ typedef struct {
     uint64_t revision;
 } SessionState;
 
-static const char *phaseName(SessionPhase phase) {
+static inline const char *phaseName(SessionPhase phase) {
     static const char *names[]={"awake","hiding","hidden","reconnecting","waking",
         "attachment wake","authenticating","reblanking","revealing"};
     return phase<PhaseCount?names[phase]:"unknown";
 }
 /// Reject invalid transitions without mutation. Capture revision before async work
 /// and discard its result if another accepted transition has advanced the session.
-static BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigured) {
+static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigured) {
     SessionPhase p=s->phase, next=p;
     switch (event) {
         case StartHide: case StartProtectedHide:
@@ -73,7 +73,7 @@ static BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigur
 }
 /// Returns whether the aggregate paused state changed. A new reason can still
 /// require a system handoff even when another pause is already active.
-static BOOL setPauseReason(SessionState *s,PauseReason reason,BOOL active) {
+static inline BOOL setPauseReason(SessionState *s,PauseReason reason,BOOL active) {
     BOOL paused=s->pauses!=0;
     if (active) s->pauses|=reason;
     else s->pauses&=~reason;

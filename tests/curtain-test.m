@@ -12,12 +12,23 @@
     NSMenuItem *entry=[menu itemWithTag:self.choice];
     if (self.choice) [NSApp sendAction:entry.action to:entry.target from:entry]; }
 @end
-@interface CurtainTest:AppDelegate { NSInteger requested; BOOL locked,failLock; }
+@interface SystemSessionMonitor (Fixture)
+- (void)observed:(PauseReason)reason active:(BOOL)active;
+- (void)confirmLock;
+@end
+@interface FakeSession : SystemSessionMonitor
+@property BOOL simulatedLock;
+@end
+@implementation FakeSession
+- (BOOL)locked { return self.simulatedLock; }
+@end
+@interface CurtainTest:AppDelegate { NSInteger requested; BOOL failLock; }
 @end
 @implementation CurtainTest
-- (BOOL)sessionIsLocked { return locked; }
 - (OSStatus)performSystemAction:(CurtainAction)action { requested=action;return failLock?unimpErr:noErr; }
 - (void)run {
+    FakeSession *session=[[FakeSession alloc] initWithDelegate:self];
+    systemSession=session;
     authentication=[[FakeAuthentication alloc] initWithDelegate:self];
     EyePair peek=curtainPose(),open={1,1};
     assert(peek.left==.62 && peek.right==0);
@@ -79,27 +90,26 @@
     }
     failLock=YES;
     [self handleCurtainChoice:CurtainLock];
-    assert(cover && flow.requiresAuth && authentication.context && !lockCheck);
+    assert(cover && flow.requiresAuth && authentication.context && !session.requestingLock);
     failLock=NO;
     [self setPause:PauseLock active:YES];
     assert(!authentication.context && !authentication.deadline && cover && flow.requiresAuth);
     [self setPause:PauseLock active:NO];
     assert(authentication.context && authentication.deadline && cover && flow.requiresAuth);
     [self handleCurtainChoice:CurtainLock];
-    assert(cover && lockCheck);
-    locked=YES;
-    [self checkLockHandoff:lockCheck];
-    assert((flow.pauses!=0) && !cover && !authentication.context && !authentication.deadline && !flow.requiresAuth && !lockCheck);
-    locked=NO;
+    assert(cover && session.requestingLock);
+    session.simulatedLock=YES;
+    [session confirmLock];
+    assert((flow.pauses!=0) && !cover && !authentication.context && !authentication.deadline && !flow.requiresAuth && !session.requestingLock);
+    session.simulatedLock=NO;
     [self setPause:PauseLock active:NO];
     assert(!cover && !authentication.context && !(flow.pauses!=0));
     // Unlock notification can arrive before the system flag is cleared.
-    locked=YES;
+    session.simulatedLock=YES;
     [self setPause:PauseLock active:YES];
-    uint64_t generation=++lockObservation;
-    [self reconcileLockEvent:generation expected:NO attempts:2];
+    [session observed:PauseLock active:NO];
     assert(flow.pauses&PauseLock);
-    locked=NO;
+    session.simulatedLock=NO;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.35]];
     assert(!(flow.pauses&PauseLock));
     for (NSNumber *reason in @[@(PauseSleep),@(PauseLock)]) {
@@ -109,11 +119,11 @@
         FakeContext *stale=authentication.context;
         [self setPause:PauseDisplays active:YES];
         assert(cover && !authentication.context && flow.requiresAuth);
-        locked=reason.integerValue==PauseLock;
+        session.simulatedLock=reason.integerValue==PauseLock;
         [self setPause:reason.integerValue active:YES];
         assert(!cover && !authentication.context && !flow.requiresAuth);
         [self setPause:PauseDisplays active:NO];
-        locked=NO;
+        session.simulatedLock=NO;
         [self setPause:reason.integerValue active:NO];
         answer(stale,YES,nil);
         assert(flow.phase==Awake);

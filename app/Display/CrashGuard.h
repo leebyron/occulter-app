@@ -1,9 +1,6 @@
 #import "Display/DisplayHelperProtocol.h"
 
-static BOOL guardSessionLocked(void) {
-    NSDictionary *s=CFBridgingRelease(CGSessionCopyCurrentDictionary());
-    return [s[@"CGSSessionScreenIsLocked"] boolValue];
-}
+#import "Session/SessionLock.h"
 
 // Cover the transition independently of the saved display transfer tables.
 // WindowServer automatically expires a reservation if the helper dies.

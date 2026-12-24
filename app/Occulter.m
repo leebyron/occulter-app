@@ -31,7 +31,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 #import "Display/Blackout.h"
 #import "Authentication/EmergencyCurtain.h"
 
-#import "Session/SessionState.h"
+#import "Session/SystemSessionMonitor.h"
 
 // A hide request has a synchronous result. The menu can also report a
 // filter that stopped later, after the helper successfully launched.
@@ -42,7 +42,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 /// Main-thread owner of display session policy. SessionState validates transitions.
 /// Keep the opaque cover through helper restoration and native authentication.
 /// Check connection identity or session revision before acting on asynchronous replies.
-@interface AppDelegate : NSObject <NSApplicationDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,SystemSessionDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     StatusMenu *statusMenu;
@@ -60,9 +60,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     PrivacyCover *cover,*preparedCover;
     AuthenticationCoordinator *authentication;
     NSRect lastBarRect,lastBarScreen;
-    NSTimeInterval lockRequestUntil;
-    NSTimer *lockCheck;
-    uint64_t lockObservation;
+    SystemSessionMonitor *systemSession;
     dispatch_source_t displaySource;
     double lastDisplayChange;
     ReconnectCover *reconnect;
@@ -75,6 +73,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 @implementation AppDelegate
 - (instancetype)init {
     if ((self=[super init])) {
+        systemSession=[[SystemSessionMonitor alloc] initWithDelegate:self];
         input=[[InputMonitor alloc] initWithDelegate:self];
         authentication=[[AuthenticationCoordinator alloc] initWithDelegate:self];
         awakeSession=[AwakeSession new];
@@ -109,7 +108,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     cover=nil;
 }
 - (void)coverFocusChanged:(NSNotification *)note {
-    if (!cover || helper || cover.busy || flow.pauses || lockRequestUntil>now()) return;
+    if (!cover || helper || cover.busy || flow.pauses || systemSession.requestingLock) return;
     NSRunningApplication *app=note.userInfo[NSWorkspaceApplicationKey];
     if (!app || app.processIdentifier==getpid() ||
         app.processIdentifier!=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) return;
@@ -193,20 +192,12 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self handleCurtainChoice:choice];
 }
 - (void)handleCurtainChoice:(CurtainAction)choice {
-    if (choice && choice!=CurtainLock) {
-        [lockCheck invalidate]; lockCheck=nil; lockRequestUntil=0;
-    }
+    if (choice && choice!=CurtainLock) [systemSession cancelLockRequest];
     if (choice==CurtainDarken) { [self returnToBlack]; return; }
-    if (choice==CurtainLock || choice==CurtainRestart || choice==CurtainShutdown) {
-        if (choice==CurtainLock) lockRequestUntil=now()+5;
-        if ([self performSystemAction:choice]!=noErr) {
-            lockRequestUntil=0;
-            NSBeep();
-        } else if (choice==CurtainLock && lockRequestUntil) {
-            [lockCheck invalidate];
-            lockCheck=[NSTimer scheduledTimerWithTimeInterval:5 target:self selector:@selector(checkLockHandoff:) userInfo:nil repeats:NO];
-            if ([self sessionIsLocked]) [self checkLockHandoff:lockCheck];
-        }
+    if (choice==CurtainLock) {
+        if (![systemSession requestLock:^BOOL{ return [self performSystemAction:CurtainLock]==noErr; }]) NSBeep();
+    } else if (choice==CurtainRestart || choice==CurtainShutdown) {
+        if ([self performSystemAction:choice]!=noErr) NSBeep();
     }
     // Reuse the native request if it survived tracking.
     [self prompt];
@@ -548,21 +539,8 @@ typedef NS_ENUM(unsigned, HideResult) {
     if ([self stayAwakeActive]) [awakeSession stop];
     else [awakeSession resumeLastChoice];
 }
-- (BOOL)sessionIsLocked {
-    return guardSessionLocked();
-}
-- (void)checkLockHandoff:(NSTimer *)timer {
-    // The request has no completion callback. Neither its return value nor
-    // a distributed notification alone proves the login window has taken over.
-    if (timer!=lockCheck) return;
-    BOOL confirmed=[self sessionIsLocked];
-    [timer invalidate];
-    lockCheck=nil;
-    lockRequestUntil=0;
-    if (confirmed) [self setPause:PauseLock active:YES];
-}
 - (void)handoffToSystem {
-    [lockCheck invalidate]; lockCheck=nil; lockRequestUntil=0;
+    [systemSession cancelLockRequest];
     if (!cover && !helper && !flow.requiresAuth) return;
     [authentication cancel];
     [self endGuard];
@@ -577,7 +555,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     BOOL changed=setPauseReason(&flow,reason,active);
     // System sleep ends Hide Screen even during a display-only pause.
     // macOS owns authentication on wake, including its password grace period.
-    if (active && (reason==PauseSleep || (reason==PauseLock && [self sessionIsLocked])))
+    if (active && (reason==PauseSleep || (reason==PauseLock && systemSession.locked)))
         [self handoffToSystem];
     if (!changed) return;
     os_log_info(occulterLog(),"Pause reasons %{public}lu",(unsigned long)flow.pauses);
@@ -602,35 +580,6 @@ typedef NS_ENUM(unsigned, HideResult) {
     }
     [self schedule];
     [self refresh];
-}
-- (void)reconcileLockEvent:(uint64_t)observation expected:(BOOL)expected attempts:(int)attempts {
-    if (lockObservation!=observation) return;
-    BOOL locked=[self sessionIsLocked];
-    if (locked==expected) { [self setPause:PauseLock active:locked]; return; }
-    if (!attempts) return;
-    __weak AppDelegate *owner=self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        [owner reconcileLockEvent:observation expected:expected attempts:attempts-1];
-    });
-}
-- (void)observePause:(PauseReason)reason center:(NSNotificationCenter *)center start:(NSString *)start end:(NSString *)end {
-    for (NSString *name in @[start,end]) {
-        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            BOOL active=[note.name isEqual:start];
-            if (reason==PauseLock) {
-                uint64_t observation=++self->lockObservation;
-                [self->lockCheck invalidate]; self->lockCheck=nil; self->lockRequestUntil=0;
-                [self reconcileLockEvent:observation expected:active attempts:4];
-                return;
-            }
-            if (!active && reason!=PauseLock) {
-                BOOL locked=[self sessionIsLocked];
-                if (locked || (self->flow.pauses&PauseLock))
-                    [self setPause:PauseLock active:locked];
-            }
-            [self setPause:reason active:active];
-        }];
-    }
 }
 - (void)coverNewDisplays:(NSSet<NSNumber *> *)added {
     if (!helper.controlling || cover || !reconnect || flow.pauses) return;
@@ -685,7 +634,6 @@ typedef NS_ENUM(unsigned, HideResult) {
             [self retryRestore];
         }
     }];
-    NSNotificationCenter *workspace=NSWorkspace.sharedWorkspace.notificationCenter;
     NSDistributedNotificationCenter *distributed=NSDistributedNotificationCenter.defaultCenter;
     // A new ColorSync profile can replace the blackout transfer table without
     // a display being added or removed.
@@ -696,12 +644,7 @@ typedef NS_ENUM(unsigned, HideResult) {
                 [self displayConfigurationChanged];
             }
         }];
-    [self observePause:PauseSleep center:workspace start:NSWorkspaceWillSleepNotification end:NSWorkspaceDidWakeNotification];
-    [self observePause:PauseDisplays center:workspace start:NSWorkspaceScreensDidSleepNotification end:NSWorkspaceScreensDidWakeNotification];
-    [self observePause:PauseSession center:workspace start:NSWorkspaceSessionDidResignActiveNotification end:NSWorkspaceSessionDidBecomeActiveNotification];
-    [self observePause:PauseSaver center:distributed start:@"com.apple.screensaver.didstart" end:@"com.apple.screensaver.didstop"];
-    [self observePause:PauseLock center:distributed start:@"com.apple.screenIsLocked" end:@"com.apple.screenIsUnlocked"];
-    if ([self sessionIsLocked]) [self setPause:PauseLock active:YES];
+    [systemSession start];
     [self startCommands];
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
@@ -719,6 +662,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     return NSTerminateNow;
 }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    [systemSession stop];
     [shortcut stop];
     if(commandPort){ CFMessagePortInvalidate(commandPort); CFRelease(commandPort); commandPort=NULL; }
     cancelDisplayObservation(displaySource);
