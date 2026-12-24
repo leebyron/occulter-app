@@ -2,7 +2,9 @@
 
 The source of truth is website/. The app build and website deploy are independent. The Worker is named occulter-website. Wrangler runs build.mjs to fingerprint website/public/ into website/dist/. Only dist/ is served. Keep artwork/occulter.png in sync with app/Artwork/build-icon.sh. Run website/optimize.sh when the artwork changes.
 
-Run these from website/ with Wrangler 4 and a current Node release. Confirm the account and intended target before publishing.
+Cloudflare Workers Builds connects `leebyron/occulter-app` to `occulter-website`. Under Settings → Builds, keep production on `main`, previews disabled, root directory `/website`, and the sole include path `website/*`. Cloudflare runs `node --test` before `npx wrangler deploy`. Verify the build for the pushed commit and check production below.
+
+For manual deployment, run these from website/ with Wrangler 4 and a current Node release. Confirm the account and intended target before publishing.
 
 ```sh
 node --test

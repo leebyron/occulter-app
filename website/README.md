@@ -2,6 +2,8 @@
 
 The [homepage](https://occulter.app) is plain HTML and CSS. A small script animates the eyes and points non-Mac visitors to the release notes. The Mac download also works with JavaScript off.
 
+Cloudflare Workers Builds publishes pushes to `main` that change files under `website/` after the website tests pass. Check the Cloudflare build status on the GitHub commit before assuming the change is live.
+
 From this directory, run `node --test` and `wrangler dev` with Node and Wrangler 4 installed. For Wrangler 4.110, use `wrangler dev --compatibility-date 2026-07-15` to match its bundled runtime. See [website operations](../agents/website.md) for deployment and redirect counts.
 
 The homepage uses [Fraunces](fraunces-OFL.txt) for the Occulter wordmark and system type for the tagline and body. The self-hosted variable font contains only the letters in “Occulter”. To regenerate it, use FontTools with Brotli on `@fontsource-variable/fraunces@5.3.2/files/fraunces-latin-full-normal.woff2` with `pyftsubset` options `--text=Occulter --flavor=woff2 --name-IDs='*' --output-file=public/fraunces.woff2`. Embed the full license from `fraunces-OFL.txt` in the font’s name table (ID 13, Windows Unicode, en-US).
