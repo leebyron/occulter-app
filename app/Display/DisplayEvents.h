@@ -93,3 +93,9 @@ static dispatch_source_t observeDisplayEvents(dispatch_queue_t queue,void (^noti
     dispatch_resume(source);
     return source;
 }
+
+static void cancelDisplayObservation(dispatch_source_t source) {
+    if (!source) return;
+    stopDisplayEvents(displayEvents[0]);
+    dispatch_source_cancel(source);
+}

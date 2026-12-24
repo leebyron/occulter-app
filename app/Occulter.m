@@ -61,8 +61,6 @@ typedef NS_ENUM(unsigned, HideResult) {
     PrivacyCover *cover,*preparedCover;
     AuthenticationCoordinator *authentication;
     NSRect lastBarRect,lastBarScreen;
-    NSMenu *curtainTracking;
-    CurtainAction curtainChoice;
     InputSample sample;
     NSTimeInterval pausedIdle,lockRequestUntil;
     NSTimer *lockCheck;
@@ -105,8 +103,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     curtainGuard=nil;
 }
 - (void)removeCover {
-    [curtainTracking cancelTracking];
-    curtainTracking=nil;
+    [cover cancelMenu];
     [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self
         name:NSWorkspaceDidActivateApplicationNotification object:nil];
     [cover hide];
@@ -121,7 +118,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self returnToBlack];
 }
 - (void)discardPreparedCover {
-    for (NSWindow *window in preparedCover.windows) [window orderOut:nil];
+    [preparedCover discard];
     preparedCover=nil;
 }
 - (PrivacyCover *)newCover {
@@ -145,18 +142,17 @@ typedef NS_ENUM(unsigned, HideResult) {
 - (void)returnToBlack {
     if (flow.pauses || !cover || helper || (flow.phase==Reblanking) || cover.busy) return;
     [authentication cancel];
-    [curtainTracking cancelTracking];
+    [cover cancelMenu];
     if (pending || recovering) { [self retryRestore]; return; }
     if (![self advance:RequestBlack]) return;
     uint64_t revision=flow.revision;
-    cover.busy=YES;
+    [cover beginTransition];
     [cover animateTo:(EyePair){0,0} completion:^{
         if (self->flow.revision!=revision || !self->cover) return;
         [self->cover concealControls];
         displayLog("authentication controls concealed before display fade");
         if ([self dark:0]!=HideStarted) {
             [self advance:RestoreFinished];
-            self->cover.busy=NO;
             [self->cover cancelBlackout];
             [self prompt];
         }
@@ -169,8 +165,8 @@ typedef NS_ENUM(unsigned, HideResult) {
         if (![self advance:AuthAccepted]) return;
         uint64_t revision=flow.revision;
         [self endGuard];
-        cover.busy=YES;
-        [curtainTracking cancelTracking];
+        [cover beginTransition];
+        [cover cancelMenu];
         activity=now();
         CGFloat target=statusMenu.revealLevel;
         [cover animateTo:(EyePair){target,target} completion:^{
@@ -189,19 +185,13 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self refresh];
 }
 - (OSStatus)performSystemAction:(CurtainAction)action { return requestSystemAction(action); }
-- (void)chooseCurtainAction:(NSMenuItem *)sender {
-    if (!cover || cover.busy || helper) return;
-    curtainChoice=sender.tag;
-}
 - (void)showCurtainMenu:(NSButton *)button {
-    if (!cover || cover.busy || helper || curtainTracking || flow.pauses) return;
-    curtainChoice=0;
-    curtainTracking=curtainMenu(self,@selector(chooseCurtainAction:));
+    PrivacyCover *current=cover;
+    if (!current || current.busy || helper || current.trackingMenu || flow.pauses) return;
     [authentication menuWillOpen];
-    [(CurtainButton *)button presentMenu:curtainTracking];
-    curtainTracking=nil;
-    if (!cover || cover.busy || helper || flow.pauses) return;
-    [self handleCurtainChoice:curtainChoice];
+    CurtainAction choice=[current trackMenuFrom:button];
+    if (cover!=current || current.busy || helper || flow.pauses) return;
+    [self handleCurtainChoice:choice];
 }
 - (void)handleCurtainChoice:(CurtainAction)choice {
     if (choice && choice!=CurtainLock) {
@@ -223,7 +213,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self prompt];
 }
 - (void)prompt {
-    if (flow.phase!=Authenticating || flow.pauses || !cover || helper || cover.busy || curtainTracking) return;
+    if (flow.phase!=Authenticating || flow.pauses || !cover || helper || cover.busy || cover.trackingMenu) return;
     [authentication beginPromptDeferringResult:NO];
 }
 - (void)authenticationWillBegin {
@@ -380,7 +370,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 - (BOOL)canPrepareAttachment {
     NSArray<NSScreen *> *screens=NSScreen.screens;
     NSNumber *d=screens.firstObject.deviceDescription[@"NSScreenNumber"];
-    return screens.count==1 && d && reconnect.windows[d] && [reconnect.wakeCandidates containsObject:d];
+    return screens.count==1 && d && [reconnect coversWakeCandidate:d];
 }
 - (void)displayCoverCreated {
     if (!helper.controlling || cover || flow.pauses || (flow.phase==Reblanking)) return;
@@ -398,9 +388,9 @@ typedef NS_ENUM(unsigned, HideResult) {
 }
 - (void)connectedDisplaysSettled { [self displaysSettled:NO]; }
 - (void)displaysSettled:(BOOL)fast {
-    if (!reconnect.windows.count || !helper.controlling || cover || flow.pauses) return;
+    if (!reconnect.hasWindows || !helper.controlling || cover || flow.pauses) return;
     if (now()-lastDisplayChange<.10) { [self verifyBlack]; return; }
-    if (reconnect.wakeCandidates.count) {
+    if (reconnect.hasWakeCandidates) {
         displayLog("display attachment waking auth=%d",flow.requiresAuth);
         lastWake=activity=now();
         // Keep the temporary windows until the authentication cover is up.
@@ -431,7 +421,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     else [self restore];
 }
 - (void)helperDetectedSecondReset:(DisplayHelperConnection *)connection {
-    if (connection!=helper || cover || flow.pauses || !reconnect.windows.count) return;
+    if (connection!=helper || cover || flow.pauses || !reconnect.hasWindows) return;
     if (flow.phase!=Reconnecting || !flow.requiresAuth || !preparedCover ||
         ![self canPrepareAttachment] || now()-lastDisplayChange<.10) {
         [self verifyBlack];
@@ -490,7 +480,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     [self discardPreparedCover];
     // Keep the higher reconnect window through the hardware wake. The
     // authentication cover underneath may still be changing resolution.
-    if (!(flow.requiresAuth && cover && reconnect.windows.count)) {
+    if (!(flow.requiresAuth && cover && reconnect.hasWindows)) {
         [reconnect clear]; reconnect=nil;
     }
     BOOL watching=[helper restoreWatchingCurtain:flow.requiresAuth && cover];
@@ -509,10 +499,9 @@ typedef NS_ENUM(unsigned, HideResult) {
     failed=error;
     helper=nil;
     [cover cancelBlackout];
-    cover.busy=NO;
     BOOL raiseCover=flow.requiresAuth && !cover;
     if (raiseCover) [self showCover];
-    if (reconnect.windows.count && cover) {
+    if (reconnect.hasWindows && cover) {
         [cover layout];
         displayLog("attachment handing off to authentication cover");
     }
@@ -668,19 +657,18 @@ typedef NS_ENUM(unsigned, HideResult) {
         [authentication pause];
         [statusMenu pause];
         [poller invalidate]; poller=nil;
-        [curtainTracking cancelTracking];
+        [cover cancelMenu];
         power.enabled=NO;
         if (helper && flow.requiresAuth) [self showCover];
         if (helper) [self restore];
-        cover.clockTimer.fireDate=NSDate.distantFuture;
+        [cover pauseClock];
         return;
     }
     activity=now()-pausedIdle;
     [awakeSession resume];
     [self syncPower];
     if (cover) {
-        [cover tickClock];
-        [cover scheduleClock];
+        [cover resumeClock];
         [self prompt];
     }
     [self schedule];
@@ -804,10 +792,7 @@ typedef NS_ENUM(unsigned, HideResult) {
 - (void)applicationWillTerminate:(NSNotification *)note {
     [shortcut stop];
     if(commandPort){ CFMessagePortInvalidate(commandPort); CFRelease(commandPort); commandPort=NULL; }
-    if (displaySource) {
-        stopDisplayEvents(displayEvents[0]);
-        dispatch_source_cancel(displaySource);
-    }
+    cancelDisplayObservation(displaySource);
     power.enabled=NO;
     [self restore];
 }

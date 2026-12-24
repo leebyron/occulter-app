@@ -5,9 +5,12 @@
 #include <assert.h>
 @interface FakeButton : CurtainButton
 @property(copy) void (^track)(void);
+@property NSInteger choice;
 @end
 @implementation FakeButton
-- (void)presentMenu:(NSMenu *)menu { self.track(); }
+- (void)presentMenu:(NSMenu *)menu { self.track();
+    NSMenuItem *entry=[menu itemWithTag:self.choice];
+    if (self.choice) [NSApp sendAction:entry.action to:entry.target from:entry]; }
 @end
 @interface CurtainTest:AppDelegate { NSInteger requested; BOOL locked,failLock; }
 @end
@@ -39,7 +42,7 @@
     assert(spring && settled.left==1 && settled.right==1);
     cover=[PrivacyCover new];
     flow=(SessionState){.phase=Authenticating,.requiresAuth=YES};
-    NSMenu *m=curtainMenu(self,@selector(chooseCurtainAction:));
+    NSMenu *m=curtainMenu(nil,NULL);
     assert([m.appearance.name isEqual:NSAppearanceNameDarkAqua]);
     assert(m.numberOfItems==5 && ![m itemWithTitle:@"Quit"] && ![m itemWithTitle:@"Settings…"]);
     assert([m itemWithTitle:@"Lock Screen"].tag==CurtainLock);
@@ -51,7 +54,7 @@
     FakeButton *b=[FakeButton new];
     FakeContext *first=authentication.context;
     NSTimer *deadline=authentication.deadline;
-    b.track=^{ assert(self->authentication.context==first && self->curtainTracking); };
+    b.track=^{ assert(self->authentication.context==first && self->cover.trackingMenu); };
     [self showCurtainMenu:b];
     assert(authentication.context==first && authentication.deadline==deadline);
     NSError *interruption=[NSError errorWithDomain:LAErrorDomain code:LAErrorSystemCancel userInfo:nil];
@@ -70,9 +73,8 @@
     assert(authentication.context && authentication.context!=second && authentication.deadline==deadline);
     for (NSMenuItem *entry in m.itemArray) {
         if (entry.tag<CurtainLock) continue;
-        [self chooseCurtainAction:entry];
-        assert(curtainChoice==entry.tag);
-        [self handleCurtainChoice:curtainChoice];
+        b.choice=entry.tag;
+        [self showCurtainMenu:b];
         assert(requested==entry.tag && cover && flow.requiresAuth && authentication.deadline.valid);
     }
     failLock=YES;

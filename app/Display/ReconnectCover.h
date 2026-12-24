@@ -8,6 +8,11 @@
 
 @end
 @implementation ReconnectCover
+- (BOOL)hasWindows { return self.windows.count!=0; }
+- (BOOL)hasWakeCandidates { return self.wakeCandidates.count!=0; }
+- (BOOL)coversWakeCandidate:(NSNumber *)display {
+    return self.windows[display] && [self.wakeCandidates containsObject:display];
+}
 - (instancetype)init {
     if ((self=[super init])) {
         _windows=[NSMutableDictionary dictionary];

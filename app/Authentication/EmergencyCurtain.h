@@ -8,9 +8,7 @@
 @end
 @implementation EmergencyCurtain
 - (void)layout {
-    [self.shield layout];
-    for (NSWindow *window in self.shield.windows) {
-        NSView *root=window.contentView;
+    [self.shield layoutWithContent:^(NSView *root){
         NSTextField *label=[NSTextField labelWithString:@"Occulter couldn’t confirm that your Mac locked."];
         label.textColor=NSColor.whiteColor;
         NSButton *auth=[NSButton buttonWithTitle:@"Authenticate to Show Screen" target:self action:@selector(prompt)];
@@ -22,8 +20,7 @@
         [root addSubview:stack];
         [NSLayoutConstraint activateConstraints:@[[stack.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
                                                   [stack.centerYAnchor constraintEqualToAnchor:root.centerYAnchor]]];
-        [window display];
-    }
+    }];
 }
 - (void)applicationDidChangeScreenParameters:(NSNotification *)note { [self layout]; }
 - (void)finish {

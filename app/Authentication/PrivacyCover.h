@@ -1,5 +1,6 @@
 #import "Artwork/AlertEyes.h"
 #import "Authentication/MenuClock.h"
+#import "Authentication/CurtainActions.h"
 
 @interface CurtainButton : NSButton
 @property BOOL menuOpen;
@@ -57,7 +58,34 @@
 @property NSApplicationPresentationOptions savedOptions;
 @end
 
-@implementation PrivacyCover
+@implementation PrivacyCover {
+    NSMenu *tracking;
+    CurtainAction selection;
+}
+- (BOOL)trackingMenu { return tracking!=nil; }
+- (void)cancelMenu { [tracking cancelTracking]; }
+- (void)chooseCurtainAction:(NSMenuItem *)sender { selection=sender.tag; }
+- (CurtainAction)trackMenuFrom:(NSButton *)button {
+    selection=0;
+    tracking=curtainMenu(self,@selector(chooseCurtainAction:));
+    [(CurtainButton *)button presentMenu:tracking];
+    tracking=nil;
+    return selection;
+}
+- (void)beginTransition { self.busy=YES; }
+- (void)pauseClock { self.clockTimer.fireDate=NSDate.distantFuture; }
+- (void)resumeClock { [self tickClock]; [self scheduleClock]; }
+- (void)discard {
+    for (NSWindow *window in self.windows) [window orderOut:nil];
+    self.windows=nil;
+}
+- (void)layoutWithContent:(void (^)(NSView *))configure {
+    [self layout];
+    for (NSWindow *window in self.windows) {
+        configure(window.contentView);
+        [window display];
+    }
+}
 // During a mode switch the status window can still be positioned in
 // the previous screen's coordinates even after w.screen has changed.
 - (BOOL)acceptBarRect:(NSRect)r screenFrame:(NSRect)frame {
@@ -286,6 +314,7 @@
     self.hiddenCursorDisplay=0;
 }
 - (void)cancelBlackout {
+    self.busy=NO;
     if (!self.blanking) return;
     [self restoreCursor];
     self.blanking=NO;
@@ -304,8 +333,7 @@
     if (!self.blanking) { [self restoreMenu]; [self reactivatePrevious]; }
     [self restoreCursor];
     self.blanking=NO;
-    for (NSWindow *w in self.windows) [w orderOut:nil];
-    self.windows=nil;
+    [self discard];
     self.previous=nil;
 }
 @end
