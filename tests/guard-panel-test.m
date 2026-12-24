@@ -57,7 +57,8 @@ static void fakeRelease(CGDisplayFadeReservationToken t){ assert(t==123 && confi
 #define lockAfterCrash fakeLock
 #define emergencyBlack fakeMask
 #define CGReleaseDisplayFadeReservation fakeRelease
-#import "Display/Blackout.h"
+#import "Display/DarkDisplay.m"
+#import "Display/DisplayHelper.m"
 int main(){@autoreleasepool{
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
     loadBrightnessControls();readLevel=getBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;

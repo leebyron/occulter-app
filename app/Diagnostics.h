@@ -1,4 +1,5 @@
 #pragma once
+#import <Foundation/Foundation.h>
 #import <os/log.h>
 
 static os_log_t occulterLog(void) {

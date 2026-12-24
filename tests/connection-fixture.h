@@ -1,3 +1,4 @@
+#import "Display/DisplayHelperProtocol.h"
 // Supply a stand-in executable while using the production pipes, watchdogs,
 // message reader and termination handler. Never launch the real display helper.
 @interface DisplayHelperConnection (Fixture)

@@ -1,29 +1,32 @@
 #import "panel-fixture.h"
+@implementation DarkDisplays (Fixture)
+- (BOOL)testHalfFade { return fadeFrame(screens.allValues,.5); }
+@end
 int main(){@autoreleasepool{
     temp=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathComponent:@"restore.plist"]]];
     loadBrightnessControls();readLevel=getBrightness;writeLevel=setBrightness;adjustable=adjustablePanel;
     int lock=acquireFileLock(temp);assert(lock>=0);
-    NSMutableDictionary *screens=[NSMutableDictionary dictionary];
-    assert(syncDisplays(screens,YES)==0 && screens.count==2);
-    assert(fadeFrame(screens.allValues,.5));
+    DarkDisplays *screens=[DarkDisplays new];
+    assert([screens scan:"test" deferBlack:YES checkingAttachment:NO]==0 && screens.count==2);
+    assert([screens testHalfFade]);
     assert(gammaMax[1]==.5f && gammaMax[2]==.425f);
     assert(recoverDisplays()==NO); // helper still owns the session
     close(lock);
     assert(recoverDisplays() && gammaMax[1]==1 && gammaMax[2]==.85f);
     lock=acquireFileLock(temp);assert(lock>=0);
-    [screens removeAllObjects];
-    assert(syncDisplays(screens,YES)==0);
-    fadePanels(screens,NO);
+    screens=[DarkDisplays new];
+    assert([screens scan:"test" deferBlack:YES checkingAttachment:NO]==0);
+    assert(![screens fadeToBlack]);
     assert(!gammaMax[1] && !levels[1] && !gammaMax[2] && !levels[2]);
-    fadePanels(screens,YES);
+    [screens fadeToVisibleWatching:nil];
     assert(gammaMax[1]==1 && levels[1]==.65f && gammaMax[2]==.85f && levels[2]==.75f);
-    fadePanels(screens,NO);
+    assert(![screens fadeToBlack]);
     assert(!gammaMax[1] && !levels[1] && !gammaMax[2] && !levels[2]);
     connected[2]=0; connected[3]=1;
     gammaMax[1]=.94f;
-    assert(syncDisplays(screens,NO)==0 && !gammaMax[3] && !levels[3]);
+    assert([screens scan:"test" deferBlack:NO checkingAttachment:NO]==0 && !gammaMax[3] && !levels[3]);
     connected[2]=1;
-    assert(syncDisplays(screens,NO)==0 && !gammaMax[2] && !levels[2]);
+    assert([screens scan:"test" deferBlack:NO checkingAttachment:NO]==0 && !gammaMax[2] && !levels[2]);
     connected[1]=0;
     close(lock);
     assert(recoverDisplays());

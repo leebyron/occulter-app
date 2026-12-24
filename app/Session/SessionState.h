@@ -1,4 +1,5 @@
 #pragma once
+#import <Foundation/Foundation.h>
 // Main-thread session state. Pause reasons are independent and may overlap.
 // A protected session can end only via authentication or OS handoff.
 typedef NS_OPTIONS(NSUInteger, PauseReason) {

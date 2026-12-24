@@ -31,4 +31,5 @@ static NSURL *temp;
 #import "Display/Recovery.m"
 #import "Authentication/CurtainActions.h"
 #import "Display/CrashGuard.h"
-#import "Display/Blackout.h"
+#import "Display/DarkDisplay.m"
+#import "Display/DisplayHelper.m"

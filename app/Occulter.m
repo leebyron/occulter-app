@@ -1,43 +1,40 @@
 #import <Cocoa/Cocoa.h>
-#import "PreferenceKeys.h"
-#import "Authentication/PrivacyCover.h"
-#import "Authentication/AuthenticationCoordinator.h"
-#import "Authentication/CurtainActions.h"
-#import "Session/KeepAwake.h"
-#import "Artwork/AlertEyes.h"
-#import "Input/InputMonitor.h"
-#import "Input/InputBlocker.h"
-#import "Input/ShortcutRegistration.h"
-#import "Settings/Settings.h"
-#import "Automation/CommandServer.h"
-#import "Menu/StatusMenu.h"
-#import "Session/AwakeSession.h"
-#import <math.h>
-#import <poll.h>
-#import <signal.h>
-#import <unistd.h>
 #import <libproc.h>
-
-static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
-
-#ifndef MOCK_DISPLAY
-#import "Display/Recovery.h"
-#endif
+#import <math.h>
+#import <unistd.h>
 
 #import "Diagnostics.h"
-#import "Display/CrashGuard.h"
-#import "Display/DisplayRecovery.h"
-#import "Display/DisplayHelperConnection.h"
+#import "PreferenceKeys.h"
+#import "Artwork/AlertEyes.h"
+#import "Authentication/AuthenticationCoordinator.h"
+#import "Authentication/CurtainActions.h"
+#import "Authentication/PrivacyCover.h"
+#import "Automation/CommandServer.h"
+#import "Automation/IntentBridge.h"
 #import "Display/DisplayEvents.h"
+#import "Display/DisplayHelper.h"
+#import "Display/DisplayHelperConnection.h"
+#import "Display/DisplayRecovery.h"
 #import "Display/ReconnectCover.h"
-#import "Display/Blackout.h"
-
+#import "Display/Recovery.h"
+#import "Input/InputBlocker.h"
+#import "Input/InputMonitor.h"
+#import "Input/ShortcutRegistration.h"
+#import "Menu/StatusMenu.h"
+#import "Session/AwakeSession.h"
+#import "Session/KeepAwake.h"
 #import "Session/SystemSessionMonitor.h"
+#import "Settings/Settings.h"
+
+static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 /// Main-thread owner of display session policy. SessionState validates transitions.
 /// Keep the opaque cover through helper restoration and native authentication.
 /// Check connection identity or session revision before acting on asynchronous replies.
-@interface AppDelegate : NSObject <NSApplicationDelegate,CommandDelegate,SystemSessionDelegate,DisplayRecoveryDelegate,InputMonitorDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate, CommandDelegate,
+    SystemSessionDelegate, DisplayRecoveryDelegate, InputMonitorDelegate,
+    StatusMenuDelegate, ShortcutRegistrationDelegate, AwakeSessionDelegate,
+    DisplayHelperDelegate, AuthenticationDelegate> {
     CommandServer *commands;
     NSStatusItem *item;
     StatusMenu *statusMenu;
@@ -92,6 +89,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         event,phaseName(previous),phaseName(flow.phase));
     return YES;
 }
+
+#pragma mark - Authentication cover and curtain actions
+
 - (void)endGuard {
     [curtainGuard endProtection];
     curtainGuard=nil;
@@ -206,6 +206,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     displayLog("requesting native authentication");
     [cover beginPeek];
 }
+
+#pragma mark - Input and wake requests
+
 - (void)stopBlocking {
     [blocker stop];
     blocker=nil;
@@ -269,6 +272,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     [input schedule];
     [statusMenu rescheduleIcon];
 }
+
+#pragma mark - Display changes and helper handoffs
+
 - (BOOL)canPrepareAttachment {
     NSArray<NSScreen *> *screens=NSScreen.screens;
     NSNumber *d=screens.firstObject.deviceDescription[@"NSScreenNumber"];
@@ -415,6 +421,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     [self schedule];
     [self refresh];
 }
+
+#pragma mark - Hide Screen and Stay Awake
+
 - (BOOL)requiresAuthentication {
     return (flow.phase==Reblanking) || [NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
 }
@@ -516,6 +525,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     if ([self stayAwakeActive]) [awakeSession stop];
     else [awakeSession resumeLastChoice];
 }
+
+#pragma mark - System pauses and lock handoff
+
 - (void)handoffToSystem {
     [systemSession cancelLockRequest];
     if (!cover && !helper && !flow.requiresAuth) return;
@@ -569,12 +581,18 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     lastDisplayChange=now();
     [helper displayChanged];
 }
+
+#pragma mark - Automation
+
 - (SessionState)commandState { return flow; }
 - (BOOL)canHideFromCommand {
     return flow.phase==Awake && !cover && !helper && !recovery.incomplete;
 }
 - (HideResult)hideFromCommand { return [self dark:0]; }
 - (NSDictionary *)handleCommand:(NSArray *)args { return [commands handleCommand:args]; }
+
+#pragma mark - Application lifecycle
+
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     [input resetIdle];
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
@@ -595,10 +613,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         [self selectDelay:delay];
         fprintf(stderr,"Resumed %ld min idle delay\n",(long)awakeSession.idleMinutes);
     }
-#ifndef MOCK_DISPLAY
     recovery=[[DisplayRecovery alloc] initWithDelegate:self restore:^BOOL{ return recoverDisplays(); }];
     [recovery retry];
-#endif
     [self refresh];
     fprintf(stderr,"Native authentication available %d\n",AuthenticationCoordinator.available);
     fprintf(stderr,"Shortcut %s, activity wake always on\n",(shortcut.unavailable?@"Unavailable":shortcut.title).UTF8String);
@@ -655,7 +671,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 @end
 
-#import "Automation/IntentBridge.h"
 NSString *OcculterPerform(NSArray<NSString *> *args) {
     AppDelegate *owner=(AppDelegate *)NSApp.delegate;
     if (![owner isKindOfClass:AppDelegate.class]) return @"Occulter is starting. Try again.";
@@ -667,7 +682,6 @@ int main(int argc,char **argv) {
         BOOL guard=argc==4 && !strcmp(argv[3],"--guard");
         if ((argc==3 || guard) && (!strcmp(argv[1],"--blackout") || !strcmp(argv[1],"--blackout-fade")))
             return runDisplayHelper(MAX(0,atoi(argv[2])),!strcmp(argv[1],"--blackout-fade"),guard);
-#ifndef MOCK_DISPLAY
         // The kernel releases this lock on exit, including a crash.
         int instance=acquireFileLock([recoveryRecordURL().URLByDeletingLastPathComponent URLByAppendingPathComponent:@"app"]);
         if (instance<0 && errno==EWOULDBLOCK) {
@@ -675,14 +689,11 @@ int main(int argc,char **argv) {
             return 0;
         }
         if (instance<0) os_log_error(occulterLog(),"Menu app could not acquire the instance lock");
-#endif
         NSApplication *app=OcculterApplication.sharedApplication;
         __attribute__((objc_precise_lifetime)) AppDelegate *delegate=[AppDelegate new];
         app.delegate=delegate;
         [app run];
-#ifndef MOCK_DISPLAY
         if (instance>=0) close(instance);
-#endif
         return 0;
     }
 }

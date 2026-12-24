@@ -63,9 +63,9 @@ static void checkDisplay(void) {
     writeError=!strcmp(missing,"write-error");
     assert(loadBrightnessControls()==!unavailable && lookups==3);
     int lock=acquireFileLock(temp); assert(lock>=0);
-    NSMutableDictionary *screens=[NSMutableDictionary dictionary];
-    assert(!syncDisplays(screens,YES));
-    fadePanels(screens,NO);
+    DarkDisplays *screens=[DarkDisplays new];
+    assert(![screens scan:"test" deferBlack:YES checkingAttachment:NO]);
+    assert(![screens fadeToBlack]);
     assert(!gammaMax[1] && levels[1]==.65f);
     assert(writes==(writeError?1:0));
     close(lock);
@@ -76,10 +76,10 @@ static void checkDisplay(void) {
     float table[]={0,1,0,1,0,1};
     assert(saveDisplayState(url,1,table,2,2,.65f));
     levels[1]=0; writes=0;
-    [screens removeAllObjects];
-    assert(!syncDisplays(screens,NO) && !gammaMax[1]);
-    clampForLock(screens);
-    fadePanels(screens,YES);
+    screens=[DarkDisplays new];
+    assert(![screens scan:"test" deferBlack:NO checkingAttachment:NO] && !gammaMax[1]);
+    [screens clampForLock];
+    [screens fadeToVisibleWatching:nil];
     close(lock);
     assert(!recoverDisplays() && gammaMax[1]==1 && levels[1]==(readError?.65f:0));
     if (unavailable) assert(!writes);

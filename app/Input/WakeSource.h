@@ -1,3 +1,4 @@
+#import <Cocoa/Cocoa.h>
 #import <IOKit/pwr_mgt/IOPMLib.h>
 
 typedef NS_ENUM(unsigned, InputSource) { InputUnknown, InputScripted, InputDevice };

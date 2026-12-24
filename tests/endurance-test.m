@@ -39,12 +39,12 @@ static void exerciseRecovery(int cycles) {
     for (int i=0;i<cycles;i++) @autoreleasepool {
         int lock=acquireFileLock(temp);
         assert(lock>=0);
-        NSMutableDictionary *screens=[NSMutableDictionary dictionary];
-        assert(syncDisplays(screens,NO)==0 && gammaMax[1]==0 && levels[1]==0);
+        DarkDisplays *screens=[DarkDisplays new];
+        assert([screens scan:"test" deferBlack:NO checkingAttachment:NO]==0 && gammaMax[1]==0 && levels[1]==0);
         connected[1]=0;
-        assert(syncDisplays(screens,NO)==0 && !screens.count);
+        assert([screens scan:"test" deferBlack:NO checkingAttachment:NO]==0 && !screens.count);
         connected[1]=1;
-        assert(syncDisplays(screens,NO)==0 && screens.count==1);
+        assert([screens scan:"test" deferBlack:NO checkingAttachment:NO]==0 && screens.count==1);
         if (i%2==0) assert(restoreConnectedDisplays());
         close(lock);
         if (i%2) assert(recoverDisplays());  // Owner exited before restoration.

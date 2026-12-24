@@ -35,15 +35,13 @@ static int fakeSet(int d,int n,float *r,float *g,float *b) {
 #define CGGetDisplayTransferByTable fakeGet
 #define CGSetDisplayTransferByTable fakeSet
 #define poll fakePoll
-#define main appmain
-#include "Occulter.m"
-#undef main
+#import "Display/DarkDisplay.m"
+#import "Display/DisplayHelper.m"
 int main(void) { @autoreleasepool {
     endpoint[1]=1; endpoint[2]=.9; endpoint[3]=.7;
-    char *args[]={"Occulter","--blackout","0",NULL};
-    assert(appmain(3,args)==0 && step==5);
+    assert(runDisplayHelper(0,NO,NO)==0 && step==5);
     assert(endpoint[2]==.8f && endpoint[3]==.7f && writes[2]==3);
     step=0; broken=1; endpoint[1]=1;
-    assert(appmain(3,args)==2 && endpoint[1]==1 && endpoint[2]==.8f && endpoint[3]==.7f);
+    assert(runDisplayHelper(0,NO,NO)==2 && endpoint[1]==1 && endpoint[2]==.8f && endpoint[3]==.7f);
     puts("Multiple displays, reorder, connection, calibration and partial failure passed");
 }}

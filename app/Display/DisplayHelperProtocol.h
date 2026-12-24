@@ -5,10 +5,16 @@
 #import <fcntl.h>
 #import "Diagnostics.h"
 
-/// One byte per message on inherited pipes. While hidden the owner renews
-/// its lease with OwnerAlive. EOF or lease expiry never disarms protection.
-/// ShowCurtain requests restoration behind an opaque cover. Wait for
-/// WatchingCurtain before transferring heartbeat duty to the curtain.
+/// One byte per message on inherited pipes. HelperReady follows initial
+/// blackout. HelperHideFailed gives the owner time to cover before rollback.
+/// While hidden, OwnerAlive renews the lease and receives HelperAlive.
+/// DisplayChanged prompts a rescan. VerifyBlack waits for settled black
+/// readback. VerifyAttachment can also return SecondReset when a prepared
+/// single-display cover can take over before the backlight settles.
+///
+/// ShowCurtain requests restoration behind an opaque cover. WatchingCurtain
+/// transfers heartbeat duty to the curtain. Only explicit EndProtection
+/// disarms the guard. EOF or lease expiry triggers protected recovery.
 enum {
     // Menu app to helper
     OwnerAlive='H', DisplayChanged='C', VerifyAttachment='A', VerifyBlack='V',
