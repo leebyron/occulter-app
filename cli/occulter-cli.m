@@ -6,6 +6,8 @@ static int fail(NSString *message) {
     fprintf(stderr,"occulter: %s\n",message.UTF8String);
     return 1;
 }
+/// Launch the enclosing bundle only for awake, until, toggle or hide. Status must
+/// report a stopped app without starting it. The caller owns the returned port.
 static CFMessagePortRef connectApp(BOOL launch) {
     CFStringRef name=(__bridge CFStringRef)commandPortName();
     CFMessagePortRef port=CFMessagePortCreateRemote(NULL,name);

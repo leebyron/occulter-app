@@ -18,6 +18,8 @@
 - (void)deliverDeferredResult;
 - (BOOL)shouldCancelForActivationOfBundle:(NSString *)identifier;
 - (void)menuWillOpen;
+/// Invalidate the request and keep the remaining prompt budget for resumption.
 - (void)pause;
+/// Discard the request, deferred reply and deadline. Late replies are ignored.
 - (void)cancel;
 @end

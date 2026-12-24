@@ -55,6 +55,8 @@ static int acquire(NSURL *url) {
     return open(lock.fileSystemRepresentation,O_CREAT|O_CLOEXEC|O_RDWR|O_EXLOCK|O_NONBLOCK,0600);
 }
 
+/// With the display lock held, atomically save the panel UUID, original RGB ramps,
+/// stride, sample count and optional brightness before the first display write.
 static BOOL saveState(NSURL *url, CGDirectDisplayID d, float *rgb,uint32_t n,uint32_t count, float level) {
     NSString *uid=identity(d);
     if (!uid) return NO;
@@ -119,6 +121,8 @@ static CGError applySavedTable(CGDirectDisplayID d,NSDictionary *s) {
     free(converted);
     return error;
 }
+/// Missing records succeed. Keep malformed, disconnected or partially restored
+/// records for later recovery. Only the matching display can retire its record.
 static BOOL restoreState(NSURL *url) {
     if (![NSFileManager.defaultManager fileExistsAtPath:url.path]) return YES;
     NSDictionary *s=[NSDictionary dictionaryWithContentsOfURL:url error:nil];
@@ -162,6 +166,8 @@ static BOOL restoreConnected(void) {
     }
     return ok;
 }
+/// Acquire the helper lock and recover connected panels, including legacy records.
+/// A busy lock or incomplete restore is retryable. Run off the main thread.
 static BOOL recover(void) {
     int lock=acquire(recordURL());
     if (lock<0) return NO;

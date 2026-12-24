@@ -5,11 +5,17 @@
 #import <fcntl.h>
 #import "Diagnostics.h"
 
-// Read one command from the private, inherited pipe. EOF is never approval.
+/// One byte per message on inherited pipes. While hidden the owner renews
+/// its lease with OwnerAlive. EOF or lease expiry never disarms protection.
+/// ShowCurtain requests restoration behind an opaque cover. Wait for
+/// WatchingCurtain before transferring heartbeat duty to the curtain.
 enum {
-    VerifyAttachment='A', SecondReset='S', VerifyBlack='V', BlackConfirmed='B',
-    OwnerAlive='H', HelperAlive='P', DisplayChanged='C', ShowCurtain='W',
-    EndProtection='D', WatchingCurtain='R'
+    // Menu app to helper
+    OwnerAlive='H', DisplayChanged='C', VerifyAttachment='A', VerifyBlack='V',
+    ShowCurtain='W', EndProtection='D',
+    // Helper to menu app
+    HelperReady='1', HelperHideFailed='!', HelperAlive='P',
+    SecondReset='S', BlackConfirmed='B', WatchingCurtain='R'
 };
 static inline int guardCommand(int fd) {
     unsigned char byte;

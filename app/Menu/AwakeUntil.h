@@ -11,5 +11,7 @@
 
 @interface UntilTimePicker : NSObject
 - (void)dismiss;
+/// Track synchronously. Both input and result are local minutes since midnight.
+/// Return nil for cancellation or if the menu window is unavailable.
 - (NSNumber *)trackFrom:(UntilRow *)row initial:(NSInteger)minute;
 @end

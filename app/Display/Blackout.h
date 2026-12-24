@@ -242,6 +242,10 @@ static int awaitCurtain(int fd,double seconds,BOOL renewable) {
 #endif
 
 static const double ownerLeaseSeconds=25;
+/// Own the display lock from the first snapshot through restoration. On owner loss,
+/// secure the protected session before restoring. A bounded deadline is for tests.
+/// Failures: 1 capacity, 2 calibration, 3 blackout, 4 restoration, 5 poll,
+/// 6 inventory or identity, 7 recovery storage or lock.
 static int runDisplayHelper(int seconds,BOOL animate,BOOL protect) {
     signal(SIGPIPE,SIG_IGN);
 #ifndef MOCK_DISPLAY
@@ -292,7 +296,7 @@ static int runDisplayHelper(int seconds,BOOL animate,BOOL protect) {
 #endif
         if (status) {
             // Give the parent time to raise its curtain before rolling back.
-            if (write(STDOUT_FILENO,"!",1)==1) {
+            if (write(STDOUT_FILENO,&(unsigned char){HelperHideFailed},1)==1) {
 #ifndef MOCK_DISPLAY
                 if (protect) command=awaitCurtain(STDIN_FILENO,2,NO);
                 else
@@ -301,7 +305,7 @@ static int runDisplayHelper(int seconds,BOOL animate,BOOL protect) {
             }
             break;
         }
-        if (!ready && write(STDOUT_FILENO,"1",1)!=1) break;
+        if (!ready && write(STDOUT_FILENO,&(unsigned char){HelperReady},1)!=1) break;
         ready=YES;
         int interval=250;
 #ifndef MOCK_DISPLAY

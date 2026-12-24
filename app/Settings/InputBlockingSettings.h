@@ -10,6 +10,7 @@
 @end
 
 @interface InputBlockingSettings : NSObject
+/// Pending setup blocks hiding. A saved selection can outlive the actual grant.
 @property(readonly) BOOL awaitingAccess,hasSelection;
 @property(readonly) NSArray<NSView *> *views;
 - (void)configureWithHost:(id<InputBlockingHost>)owner popover:(NSPopover *)panel
@@ -17,6 +18,7 @@
 - (void)refresh;
 - (void)reset;
 - (void)willClose;
+/// Return NO when dismissal must wait for guide interaction to finish.
 - (BOOL)prepareToClose;
 @end
 

@@ -15,10 +15,13 @@
 // One child per connection. All methods and delegate callbacks run on the
 // main thread. A restored child may continue guarding the authentication cover.
 @interface DisplayHelperConnection : NSObject
+/// True while the command channel accepts blackout commands, before restoration.
 @property(nonatomic,readonly) BOOL controlling;
 - (instancetype)initWithDelegate:(id<DisplayHelperDelegate>)delegate;
 - (BOOL)launchForSeconds:(int)seconds animate:(BOOL)animate protect:(BOOL)protect;
+/// Disarm the startup watchdog after the caller has finished the blackout handoff.
 - (void)completeStartup;
+/// Pass system uptime from the input poll. A missed reply deadline requests wake.
 - (BOOL)heartbeatAt:(NSTimeInterval)time;
 - (void)displayChanged;
 - (BOOL)verifyAttachment;

@@ -1,5 +1,7 @@
 // Included inside AppDelegate's implementation. Handle each command on the
 // main run loop so menu actions and automation share one session.
+/// Accept an array of command strings on the main thread. Return an error string
+/// under "error" or a status snapshot with a human-readable message.
 - (NSDictionary *)handleCommand:(NSArray *)args {
     NSString *error=commandError(args);
     if(error) return @{@"error":error};

@@ -39,6 +39,9 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
+/// Main-thread owner of display session policy. SessionState validates transitions.
+/// Keep the opaque cover through helper restoration and native authentication.
+/// Check connection identity or session revision before acting on asynchronous replies.
 @interface AppDelegate : NSObject <NSApplicationDelegate,StatusMenuDelegate,ShortcutRegistrationDelegate,AwakeSessionDelegate,DisplayHelperDelegate,AuthenticationDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
@@ -447,6 +450,8 @@ typedef NS_ENUM(unsigned, HideResult) {
     displayLog("checking fade with controls hidden");
     [self verifyBlack];
 }
+/// Reverify black between raising the cover, restoring the menu, switching focus
+/// and removing the cover. Each operation can cause another display reset.
 - (void)helperConfirmedBlack:(DisplayHelperConnection *)connection {
     if (connection!=helper) return;
     if (flow.phase!=Reblanking) { [self connectedDisplaysSettled]; return; }

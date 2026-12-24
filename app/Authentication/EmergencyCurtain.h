@@ -68,6 +68,8 @@ static void runEmergency(void) {
     [emergency.shield hide];
     emergency=nil;
 }
+/// Install the surviving helper’s fallback before brightness returns. Keep it in
+/// place until the system lock is confirmed or native authentication succeeds.
 static void prepareEmergency(void) {
     [NSApplication sharedApplication];
     emergency=[EmergencyCurtain new];

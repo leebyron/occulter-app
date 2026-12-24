@@ -41,6 +41,8 @@
 - (BOOL)canBecomeMainWindow { return YES; }
 @end
 
+/// Opaque app windows. A prepared cover may be discarded before show. Once shown,
+/// keep it through authentication until reveal, verified blackout or system handoff.
 @interface PrivacyCover : NSObject
 @property(copy) NSArray<NSWindow *> *windows;
 @property(weak) NSStatusBarButton *anchor;

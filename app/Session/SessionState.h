@@ -4,6 +4,9 @@
 typedef NS_OPTIONS(NSUInteger, PauseReason) {
     PauseLock=1, PauseSleep=2, PauseSession=4, PauseSaver=8, PauseDisplays=16
 };
+/// PanelReady completes both initial hiding and reblanking. Reconnecting may enter
+/// AttachmentWake with a prepared cover. Restoration enters Authenticating for
+/// protected sessions. Only acceptance permits Revealing, except for OS handoff.
 typedef NS_ENUM(unsigned, SessionPhase) {
     Awake, HidingScreen, ScreenHidden, Reconnecting, Waking, AttachmentWake,
     Authenticating, Reblanking, Revealing, PhaseCount
@@ -26,6 +29,8 @@ static const char *phaseName(SessionPhase phase) {
         "attachment wake","authenticating","reblanking","revealing"};
     return phase<PhaseCount?names[phase]:"unknown";
 }
+/// Reject invalid transitions without mutation. Capture revision before async work
+/// and discard its result if another accepted transition has advanced the session.
 static BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigured) {
     SessionPhase p=s->phase, next=p;
     switch (event) {
@@ -66,6 +71,8 @@ static BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigur
     s->revision++;
     return YES;
 }
+/// Returns whether the aggregate paused state changed. A new reason can still
+/// require a system handoff even when another pause is already active.
 static BOOL setPauseReason(SessionState *s,PauseReason reason,BOOL active) {
     BOOL paused=s->pauses!=0;
     if (active) s->pauses|=reason;

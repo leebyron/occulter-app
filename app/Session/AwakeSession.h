@@ -25,11 +25,17 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute);
 
 - (void)load;
 - (void)select:(NSInteger)choice;
+/// Save the local minute of day and start an Until session.
 - (void)startUntilMinute:(NSInteger)minute;
+/// Update the local minute of day (0–1439). Only reschedule an existing Until session.
 - (void)editUntilMinute:(NSInteger)minute;
+/// Return nil on success or a user-facing error without changing the deadline.
 - (NSString *)extendByMinutes:(NSInteger)extra;
+/// End the session and remember the last choice. Explicitly selecting Off instead
+/// resets the next toggle to Always.
 - (void)stop;
 - (void)resumeLastChoice;
+/// Freeze fixed durations. Until retains its wall-clock deadline.
 - (void)pause;
 - (void)resume;
 

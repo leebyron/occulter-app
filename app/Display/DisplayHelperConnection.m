@@ -69,7 +69,7 @@ static const NSTimeInterval heartbeatInterval=5;
             if (!data.length) return;
             unsigned char byte=*(const unsigned char *)data.bytes;
             dispatch_async(dispatch_get_main_queue(), ^{ [owner receive:byte]; });
-            if (byte=='!' || byte==WatchingCurtain) return;
+            if (byte==HelperHideFailed || byte==WatchingCurtain) return;
         }
     });
     return YES;
@@ -96,8 +96,8 @@ static const NSTimeInterval heartbeatInterval=5;
     if (!self.controlling) return;
     switch (byte) {
         case HelperAlive: break;
-        case '1': [delegate helperReady:self]; break;
-        case '!': [delegate helperFailedToHide:self]; break;
+        case HelperReady: [delegate helperReady:self]; break;
+        case HelperHideFailed: [delegate helperFailedToHide:self]; break;
         case SecondReset: [delegate helperDetectedSecondReset:self]; break;
         case BlackConfirmed: [delegate helperConfirmedBlack:self]; break;
     }

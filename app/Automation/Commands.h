@@ -18,6 +18,7 @@ static NSArray *matchCommand(NSString *pattern,NSString *input) {
     return parts;
 }
 
+/// Parse minutes or hours with optional minutes. Return 0 outside 1–1440 minutes.
 static NSInteger commandMinutes(NSString *value) {
     NSArray *parts=matchCommand(@"^([0-9]{1,4})m?$",value);
     NSInteger n;
@@ -30,6 +31,7 @@ static NSInteger commandMinutes(NSString *value) {
     return n>0 && n<=1440?n:0;
 }
 
+/// Parse local 12- or 24-hour time. Return minutes from midnight or -1 for invalid input.
 static NSInteger commandTime(NSString *value) {
     NSArray *parts=matchCommand(@"^([0-9]{1,2})(?::([0-9]{2}))? *(am|pm)?$",value);
     if (!parts) return -1;

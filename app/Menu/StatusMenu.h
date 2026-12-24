@@ -29,11 +29,17 @@ typedef NS_ENUM(unsigned, StatusMenuWarning) {
 @property(nonatomic,readonly) NSMenu *menu;
 - (instancetype)initWithItem:(NSStatusItem *)item session:(AwakeSession *)session
                     delegate:(id<StatusMenuDelegate>)delegate;
+/// Refresh menu presentation from current state without restarting timer schedules.
 - (void)refresh;
+/// Refresh the menu and recalculate countdown and icon schedules after a session edit.
 - (void)sessionChanged;
+/// Sample the current pose during an idle poll.
 - (void)updateIcon;
+/// Update now and schedule future pose changes when polling no longer drives them.
 - (void)rescheduleIcon;
 - (void)pause;
+/// Target eye opening for the cover animation. Call finishReveal at its end
+/// to match the status item without a second animation.
 - (CGFloat)revealLevel;
 - (void)finishReveal;
 @end
