@@ -22,7 +22,7 @@ typedef NS_ENUM(unsigned, InputMode) {
 @interface InputMonitor : NSObject
 - (instancetype)initWithDelegate:(id<InputMonitorDelegate>)delegate;
 + (BOOL)countersAvailable;
-@property(nonatomic,readonly) NSTimeInterval idleRemaining;
+@property(nonatomic,readonly) NSTimeInterval idleRemaining, idleSeconds;
 @property(nonatomic,readonly) BOOL settling, recentlyWoke;
 - (void)resetIdle;
 - (void)noteWake;

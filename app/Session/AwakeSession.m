@@ -34,10 +34,12 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
     NSTimeInterval originalSeconds, pausedRemaining;
     BOOL paused;
 }
-@synthesize choice=_choice, deadline=_deadline, idleMinutes=_idleMinutes;
+@synthesize choice=_choice, deadline=_deadline, hideChoice=_hideChoice;
 
-+ (NSArray<NSNumber *> *)idleChoices { return @[@1,@5,@10,@30,@0]; }
+- (NSInteger)idleMinutes { return MAX(0,_hideChoice); }
++ (NSArray<NSNumber *> *)idleChoices { return @[@(HideWalkingAway),@1,@5,@10,@30,@0]; }
 - (BOOL)canSelectDelay:(NSInteger)delay {
+    if (delay==HideWalkingAway) return _choice!=0;
     // Eligibility is fixed for the session, independent of countdown or pauses.
     return [AwakeSession.idleChoices containsObject:@(delay)] &&
         (delay==0 || _choice<0 || delay*60<originalSeconds);
@@ -45,18 +47,25 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
 - (BOOL)selectDelay:(NSInteger)delay {
     if (paused || ![self canSelectDelay:delay]) return NO;
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    if (delay || _idleMinutes) [prefs setInteger:(delay?:_idleMinutes) forKey:lastIdleMinutesKey];
+    if (delay || _hideChoice) [prefs setInteger:(delay?:_hideChoice) forKey:lastIdleMinutesKey];
     [prefs setInteger:delay forKey:idleMinutesKey];
-    _idleMinutes=delay;
+    _hideChoice=delay;
     return YES;
 }
 - (NSInteger)lastDelay {
     NSInteger last=[NSUserDefaults.standardUserDefaults integerForKey:lastIdleMinutesKey];
     return last && [self canSelectDelay:last]?last:1;
 }
+- (void)clearWalkingAway {
+    // Permission loss can happen while paused or with Stay Awake off.
+    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+    for (NSString *key in @[idleMinutesKey,lastIdleMinutesKey])
+        if ([prefs integerForKey:key]==HideWalkingAway) [prefs removeObjectForKey:key];
+    if (_hideChoice==HideWalkingAway) _hideChoice=0;
+}
 - (void)suspendAutomaticHide {
     // Display failure disables retries without erasing the preferred delay.
-    _idleMinutes=0;
+    _hideChoice=0;
 }
 - (NSTimeInterval)remaining {
     if (!_deadline) return INFINITY;
@@ -92,9 +101,9 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
     originalSeconds=choice==AwakeUntilTime ?
         (seconds>0?seconds:end.timeIntervalSinceNow) : MAX(0,choice)*60;
     [self armTimer];
-    NSInteger previous=_idleMinutes;
+    NSInteger previous=self.idleMinutes;
     NSInteger preferred=[NSUserDefaults.standardUserDefaults integerForKey:idleMinutesKey];
-    _idleMinutes=[self canSelectDelay:preferred]?preferred:0;
+    _hideChoice=[self canSelectDelay:preferred]?preferred:0;
     [_delegate awakeSessionDidChangeFromIdleMinutes:previous];
 }
 - (void)load {

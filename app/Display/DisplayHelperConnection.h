@@ -29,7 +29,7 @@
 // YES means the request to guard the curtain was written to the pipe.
 // Wait for helperWatchingCurtain: before treating restoration as complete.
 - (BOOL)restoreWatchingCurtain:(BOOL)watch;
-/// Release a protected child after successful authentication or system
-/// handoff. During blackout this also starts the restoration watchdog.
+/// Release a protected child after authentication, a permitted nearby wake
+/// or system handoff. During blackout this also starts the restoration watchdog.
 - (void)endProtection;
 @end

@@ -45,6 +45,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     ShortcutRegistration *shortcut;
     DisplayHelperConnection *helper,*curtainGuard;
     InputMonitor *input;
+    Proximity *proximity;
     AwakeSession *awakeSession;
     BOOL failed;
     DisplayRecovery *recovery;
@@ -84,7 +85,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (BOOL)advance:(SessionEvent)event {
     SessionPhase previous=flow.phase;
     if (!advanceState(&flow,event,awakeSession.choice!=0)) return NO;
+    if (event==StartProtectedHide && proximity.whenAway)
+        flow.nearbyTicket=[proximity ticketAt:now()];
     [self syncPower];
+    [self updateProximity];
     os_log(occulterLog(),"Session event %{public}u moved from %{public}s to %{public}s",
         event,phaseName(previous),phaseName(flow.phase));
     return YES;
@@ -233,7 +237,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)requestWake { [self wakeWithEvent:WakeInput]; }
 - (void)wakeWithEvent:(SessionEvent)event {
     if (flow.pauses || !helper.controlling || cover) return;
+    if (event==WakeInput && flow.nearbyTicket &&
+        flow.nearbyTicket==[proximity ticketAt:now()]) event=WakeNearby;
     if (![self advance:event]) return;
+    if (event==WakeNearby) [helper endProtection];
     if (!flow.requiresAuth) { [self restore]; return; }
     [self showCover];
     [input stop];
@@ -250,7 +257,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (InputMode)inputMode {
     if (flow.pauses || cover) return InputStopped;
-    if (!helper) return awakeSession.idleMinutes?InputIdle:InputStopped;
+    if (!helper) return (awakeSession.idleMinutes || ([self watchingDeparture] && proximity.checkingActivity))?InputIdle:InputStopped;
     if (!helper.controlling) return InputStopped;
     if (blocker) return InputBlocked;
     return flow.requiresAuth?InputProtected:InputHidden;
@@ -258,7 +265,17 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (NSTimeInterval)idleDelay { return awakeSession.idleMinutes*60; }
 - (NSTimeInterval)awakeRemaining { return awakeSession.remaining; }
 - (BOOL)inputPollAt:(NSTimeInterval)time {
-    if (helper && ![helper heartbeatAt:time]) { [self requestWake]; return NO; }
+    // Reuse the hidden-screen heartbeat. Once continuity breaks, scanning
+    // cannot restore this hide's allowance, even if the device returns.
+    if (flow.nearbyTicket && flow.nearbyTicket!=[proximity ticketAt:time]) {
+        flow.nearbyTicket=0;
+        [self updateProximity];
+    }
+    if (helper && ![helper heartbeatAt:time]) {
+        flow.nearbyTicket=0;
+        [self requestWake];
+        return NO;
+    }
     if (blocker && !blocker.active) {
         blockingWarning=YES;
         [self requestWake];
@@ -267,7 +284,25 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     return YES;
 }
 - (void)idleExpired { [self dark:0]; }
-- (void)idleProgress { [statusMenu updateIcon]; }
+- (BOOL)watchingDeparture {
+    return awakeSession.hideChoice==HideWalkingAway && proximity.selection.length;
+}
+- (void)updateProximity {
+    // After Being Away also covers manual hides with Stay Awake off.
+    BOOL visible=flow.phase==Awake;
+    BOOL watch=visible && [self watchingDeparture];
+    BOOL conditional=proximity.whenAway && (visible || flow.nearbyTicket);
+    ProximityMode mode=watch?ProximityDeparture:conditional?ProximityContinuity:ProximityStopped;
+    [proximity monitor:flow.pauses?ProximityStopped:mode];
+}
+- (void)idleProgress {
+    if ([self watchingDeparture] && [proximity consumeDepartureAt:now()] &&
+        input.idleSeconds>=3 && !failed) {
+        [self dark:0];
+        return;
+    }
+    [statusMenu updateIcon];
+}
 - (void)schedule {
     [input schedule];
     [statusMenu rescheduleIcon];
@@ -325,6 +360,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (void)helperFailedToHide:(DisplayHelperConnection *)connection {
     if (connection!=helper) return;
+    flow.nearbyTicket=0;
     if (flow.requiresAuth && !cover && !flow.pauses) [self requestWake];
     else [self restore];
 }
@@ -415,7 +451,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     }
     [reconnect clear]; reconnect=nil;
     [input resetIdle];
-    if (failed) [awakeSession suspendAutomaticHide];
+    if (failed) { [awakeSession suspendAutomaticHide]; [self updateProximity]; }
     if (!flow.pauses && cover) [authentication deliverDeferredResult];
     [recovery restartAfter:raiseCover?.08:0];
     [self schedule];
@@ -458,6 +494,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         [self stopBlocking];
         [self advance:RestoreFinished];
         failed=YES; helper=nil; [awakeSession suspendAutomaticHide];
+        [self updateProximity];
         if (flow.requiresAuth && !cover) { [self showCover]; [self prompt]; }
     } else {
         reconnect=[ReconnectCover new];
@@ -474,7 +511,16 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     }
 }
 - (void)selectDelay:(NSInteger)delay {
-    if (flow.pauses || ![awakeSession selectDelay:delay]) return;
+    if (flow.pauses || helper || cover || ![awakeSession canSelectDelay:delay]) return;
+    if (delay==HideWalkingAway && !proximity.selectionReady) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!self->helper && !self->cover && !self->flow.pauses)
+                [self->settings chooseWalkingDeviceFrom:self->item];
+        });
+        return;
+    }
+    if (![awakeSession selectDelay:delay]) return;
+    [self updateProximity];
     [input resetIdle];
     [self schedule];
     [self refresh];
@@ -500,8 +546,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)awakeSessionDidChangeFromIdleMinutes:(NSInteger)previous {
     flow.temporaryAwake=NO;
     [self syncPower];
-    if (previous!=awakeSession.idleMinutes) {
-        if (awakeSession.idleMinutes) [input resetIdle];
+    [self updateProximity];
+    if (previous!=awakeSession.idleMinutes || proximity.selection.length) {
+        if (previous!=awakeSession.idleMinutes && awakeSession.idleMinutes) [input resetIdle];
         [self schedule];
     }
     [statusMenu sessionChanged];
@@ -547,6 +594,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     if (active && (reason==PauseSleep || (reason==PauseLock && systemSession.locked)))
         [self handoffToSystem];
     if (!changed) return;
+    [self updateProximity];
     os_log_info(occulterLog(),"Pause reasons %{public}lu",(unsigned long)flow.pauses);
     if (flow.pauses) {
         [awakeSession pause];
@@ -593,6 +641,21 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 #pragma mark - Application lifecycle
 
+- (void)proximityActivityChanged {
+    if (flow.phase!=Awake || ![self watchingDeparture]) return;
+    // A delayed timer may have missed physical input. Count only seconds
+    // observed by the sampler before permitting an automatic hide.
+    if (proximity.checkingActivity) [input resetIdle];
+    [input schedule];
+}
+- (void)proximityPreferencesChanged {
+    if (!proximity.selection) {
+        [awakeSession clearWalkingAway];
+        [self refresh];
+    }
+    [self updateProximity];
+    [self schedule];
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     [input resetIdle];
     [NSUserDefaults.standardUserDefaults registerDefaults:@{authenticateOnRestoreKey:@YES}];
@@ -604,6 +667,17 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     [shortcut start];
     settings=[OcculterSettings new];
     settings.shortcut=shortcut;
+    proximity=[Proximity new];
+    settings.proximity=proximity;
+    __weak AppDelegate *owner=self;
+    [proximity validateSelection];
+    proximity.activityCheckChanged=^{ [owner proximityActivityChanged]; };
+    proximity.selectionInvalidated=^{ [owner proximityPreferencesChanged]; };
+    settings.walkingDeviceChosen=^{
+        [owner selectDelay:HideWalkingAway];
+    };
+    settings.preferencesChanged=^{ [owner proximityPreferencesChanged]; };
+    [self proximityPreferencesChanged];
     [settings firstLaunch];
     item.menu=statusMenu.menu;
     // Import the in-memory selection when upgrading from an older build.
@@ -619,7 +693,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     fprintf(stderr,"Native authentication available %d\n",AuthenticationCoordinator.available);
     fprintf(stderr,"Shortcut %s, activity wake always on\n",(shortcut.unavailable?@"Unavailable":shortcut.title).UTF8String);
     fprintf(stderr,"Aggregate counters available %d\n",InputMonitor.countersAvailable);
-    __weak AppDelegate *owner=self;
     displaySource=observeDisplayEvents(dispatch_get_main_queue(),^(NSSet *added){
         [owner displayConfigurationChanged];
         [owner coverNewDisplays:added];

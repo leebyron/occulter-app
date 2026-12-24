@@ -7,14 +7,14 @@
 #import "Input/ShortcutRegistration.h"
 #import <Carbon/Carbon.h>
 
-static const CGFloat settingsWidth=320;
+static const CGFloat settingsWidth=352;
 static const CGFloat resetInset=12, resetHeight=32;
 #ifdef OCCULTER_APP_STORE
 static const CGFloat cliRowHeight=0;
 #else
 static const CGFloat cliRowHeight=46;
 #endif
-static const CGFloat baseHeight=248+cliRowHeight;
+static const CGFloat baseHeight=294+cliRowHeight;
 static const CGFloat expandedHeight=baseHeight+resetInset+resetHeight;
 static const CGFloat pickerHeight=24;
 
@@ -56,7 +56,15 @@ static const CGFloat pickerHeight=24;
     NSStatusItem *statusItem;
     NSMenu *savedMenu;
     NSButton *record,*reset,*clearButton,*approval;
-    NSSwitch *login,*authenticate,*awakeOnLaunch,*cliSwitch;
+    NSSwitch *login,*awakeOnLaunch,*cliSwitch;
+    NSPopUpButton *authenticate,*device;
+    BOOL choosingDevice, selectWalkingAway, openDeviceMenu, lookingForDevices;
+    NSButton *selectDevice;
+    BOOL awaitingBluetooth;
+    NSBox *deviceLoading;
+    NSProgressIndicator *deviceSpinner;
+    NSTextField *deviceProgress;
+    id outsideClick;
     NSTextField *hint;
     NSArray<NSView *> *belowShortcut;
     NSTimer *resizeTimer;
@@ -69,7 +77,8 @@ static const CGFloat pickerHeight=24;
     if (!hint) return;
     BOOL defaults=self.shortcut.isDefault &&
         !blocking.hasSelection &&
-        awakeOnLaunch.state==NSControlStateValueOff && authenticate.state==NSControlStateValueOn && login.state==NSControlStateValueOn && !login.hidden;
+        awakeOnLaunch.state==NSControlStateValueOff && authenticate.indexOfSelectedItem==0 &&
+        login.state==NSControlStateValueOn && !login.hidden;
     CGFloat height=(defaults?baseHeight:expandedHeight)+(hint.hidden?0:24);
     if (resizeTimer.valid && targetHeight==height && popover.shown) return;
     [resizeTimer invalidate];
@@ -107,14 +116,168 @@ static const CGFloat pickerHeight=24;
 - (BOOL)awaitingAccess { return blocking.awaitingAccess; }
 - (void)syncAuthentication {
     BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
-    if ((authenticate.state==NSControlStateValueOn)!=enabled)
-        authenticate.state=enabled?NSControlStateValueOn:NSControlStateValueOff;
+    [authenticate itemAtIndex:1].enabled=self.proximity.selection.length>0;
+    [authenticate selectItemAtIndex:!enabled?2:self.proximity.whenAway?1:0];
     [self updateLayout];
 }
-- (void)toggleAuthentication:(NSSwitch *)sender {
+- (void)toggleAuthentication:(NSPopUpButton *)sender {
     [self stopRecording];
-    [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:authenticateOnRestoreKey];
+    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+    [prefs setBool:sender.indexOfSelectedItem!=2 forKey:authenticateOnRestoreKey];
+    [prefs setBool:sender.indexOfSelectedItem==1 forKey:authenticateWhenAwayKey];
+    if (self.preferencesChanged) self.preferencesChanged();
     [self syncAuthentication];
+}
+// Bluetooth display names can use nonbreaking or narrow spaces. Only fold
+// them for comparison, preserving the actual name and identifier in the UI.
+static BOOL nameContainsFamily(NSString *name, NSString *family) {
+    if (!family.length) return NO;
+    NSCharacterSet *spaces=NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSString *compact=[[name componentsSeparatedByCharactersInSet:spaces] componentsJoinedByString:@""];
+    NSString *type=[[family componentsSeparatedByCharactersInSet:spaces] componentsJoinedByString:@""];
+    return [compact localizedCaseInsensitiveContainsString:type];
+}
+static NSInteger familyOrder(NSString *family, NSString *name) {
+    // A name can guide ordering for an offline device, never trust or pairing.
+    if (!family.length) {
+        if (nameContainsFamily(name,@"Apple Watch")) return 0;
+        if (nameContainsFamily(name,@"iPhone")) return 1;
+    }
+    if ([family isEqual:@"Apple Watch"]) return 0;
+    if ([family isEqual:@"iPhone"]) return 1;
+    return 2;
+}
+- (void)syncDeviceControl {
+    BOOL granted=self.proximity.deviceAccess==DeviceAccessGranted;
+    device.hidden=lookingForDevices || !granted;
+    selectDevice.hidden=lookingForDevices || granted;
+}
+- (void)setDeviceLookupActive:(BOOL)active {
+    lookingForDevices=active;
+    [self syncDeviceControl];
+    deviceLoading.hidden=!active;
+    if (active) [deviceSpinner startAnimation:nil];
+    else [deviceSpinner stopAnimation:nil];
+}
+- (void)refreshDevices {
+    if (!device) return;
+    [self syncDeviceControl];
+    if (device.hidden) { [self syncAuthentication]; return; }
+    Proximity *p=self.proximity;
+    [device removeAllItems];
+    NSString *none=@"None";
+    [device addItemWithTitle:none];
+    NSCountedSet *names=[[NSCountedSet alloc] initWithArray:p.devices.allValues];
+    NSString *current=p.selection;
+    if (p.status) {
+        [device addItemWithTitle:p.status];
+        device.lastItem.enabled=NO;
+        if (current || choosingDevice) [device selectItem:device.lastItem];
+    }
+    NSArray *keys=[p.devices.allKeys sortedArrayUsingComparator:^NSComparisonResult(NSString *a,NSString *b){
+        NSInteger left=familyOrder([p familyForDevice:a],p.devices[a]);
+        NSInteger right=familyOrder([p familyForDevice:b],p.devices[b]);
+        if (left!=right) return left<right?NSOrderedAscending:NSOrderedDescending;
+        NSComparisonResult order=[p.devices[a] localizedStandardCompare:p.devices[b]];
+        return order==NSOrderedSame?[a compare:b]:order;
+    }];
+    for (NSString *key in keys) {
+        NSString *name=p.devices[key];
+        if ([names countForObject:name]>1 || [name isEqual:none])
+            name=[name stringByAppendingFormat:@" (%@)",[key substringToIndex:MIN(4,key.length)]];
+        NSString *family=[p familyForDevice:key];
+        if (family.length && !nameContainsFamily(name,family))
+            name=[name stringByAppendingFormat:@" (%@)",family];
+        NSMenuItem *entry=[[NSMenuItem alloc] initWithTitle:name action:NULL keyEquivalent:@""];
+        entry.representedObject=key;
+        [device.menu addItem:entry];
+        if ([current isEqual:key]) [device selectItem:entry];
+    }
+    [device.menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *refresh=[[NSMenuItem alloc] initWithTitle:keys.count?@"Refresh Devices":@"Choose Device…"
+        action:NULL keyEquivalent:@""];
+    refresh.tag=1;
+    [device.menu addItem:refresh];
+    if (!current && !(choosingDevice && p.status)) [device selectItemAtIndex:0];
+    [self syncAuthentication];
+}
+- (void)selectDevice:(id)sender {
+    [self stopRecording];
+    selectWalkingAway=NO;
+    if (self.proximity.deviceAccess==DeviceAccessDenied) {
+        // macOS won't repeat a denied prompt. Take the user to the grant.
+        [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"]];
+        return;
+    }
+    [self prepareDevicesFrom:statusItem];
+}
+- (void)finishBluetoothPrompt {
+    if (!awaitingBluetooth) return;
+    awaitingBluetooth=NO;
+    if (!blocking.awaitingAccess) popover.behavior=NSPopoverBehaviorTransient;
+}
+- (void)chooseWalkingDeviceFrom:(NSStatusItem *)item {
+    selectWalkingAway=YES;
+    [self prepareDevicesFrom:item];
+}
+- (void)prepareDevicesFrom:(NSStatusItem *)item {
+    choosingDevice=YES;
+    __weak OcculterSettings *owner=self;
+    if (popover.shown) {
+        // The system prompt steals focus and its Allow click is outside the
+        // popover. Resume normal dismissal before the device lookup finishes.
+        if (self.proximity.deviceAccess==DeviceAccessUndetermined) {
+            awaitingBluetooth=YES;
+            popover.behavior=NSPopoverBehaviorApplicationDefined;
+        }
+        [self setDeviceLookupActive:YES];
+    }
+    [self.proximity preparePicker:^{
+        OcculterSettings *s=owner;
+        if (!s || !s->choosingDevice) return;
+        [s finishBluetoothPrompt];
+        [s setDeviceLookupActive:YES];
+        if (!s->popover.shown) [s showFrom:item];
+    } ready:^{
+        // Finish tracking the previous menu before presenting a new popup.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            OcculterSettings *s=owner;
+            if (!s || !s->choosingDevice) return;
+            [s finishBluetoothPrompt];
+            BOOL presented=s->lookingForDevices;
+            [s setDeviceLookupActive:NO];
+            s->openDeviceMenu=!s->device.hidden && s.proximity.devices.count>0;
+            if (!presented && !s->popover.shown) [s showFrom:item];
+            else {
+                [s refreshDevices];
+                [s openPickerIfReady];
+            }
+        });
+    }];
+}
+- (void)popoverDidShow:(NSNotification *)note { [self openPickerIfReady]; }
+- (void)openPickerIfReady {
+    if (!openDeviceMenu || !popover.shown) return;
+    openDeviceMenu=NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self->popover.shown && self->choosingDevice) [self->device performClick:nil];
+    });
+}
+- (void)chooseDevice:(NSPopUpButton *)sender {
+    NSMenuItem *choice=sender.selectedItem;
+    [self stopRecording];
+    if (choice.tag==1) {
+        [self prepareDevicesFrom:statusItem];
+        return;
+    }
+    choosingDevice=NO;
+    BOOL enable=selectWalkingAway && choice.representedObject!=nil;
+    selectWalkingAway=NO;
+    if ([self.proximity choose:choice.representedObject]) {
+        if (enable && self.walkingDeviceChosen) self.walkingDeviceChosen();
+        if (self.preferencesChanged) self.preferencesChanged();
+    }
+    [self refreshDevices];
 }
 - (instancetype)init {
     if ((self=[super init])) loginItem=[LoginItem new];
@@ -166,8 +329,11 @@ static const CGFloat pickerHeight=24;
 - (void)reset:(id)sender {
     [self stopRecording];
     [blocking reset];
+    [self cancelDeviceSetup];
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:authenticateOnRestoreKey];
-    [self syncAuthentication];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:authenticateWhenAwayKey];
+    if (self.preferencesChanged) self.preferencesChanged();
+    [self refreshDevices];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:stayAwakeOnLaunchKey];
     [self syncLaunchPreference];
     [loginItem restoreDefault];
@@ -196,10 +362,28 @@ static const CGFloat pickerHeight=24;
 - (void)popoverWillShow:(NSNotification *)note {
     // An attached menu takes the click before the status button's action.
     // Keep it detached through the switch rollback and popover animation.
+    // A popup menu can consume AppKit's transient popover dismissal.
+    // Keep outside clicks working after menu tracking, except during AX setup.
+    __weak OcculterSettings *owner=self;
+    self.proximity.changed=^{ [owner refreshDevices]; };
+    outsideClick=[NSEvent addGlobalMonitorForEventsMatchingMask:
+        NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown
+        handler:^(NSEvent *event){ [owner dismissForOutsideClick:nil]; }];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(dismissForOutsideClick:)
+        name:NSApplicationDidResignActiveNotification object:NSApp];
     savedMenu=statusItem.menu;
     statusItem.menu=nil;
     statusItem.button.target=self;
     statusItem.button.action=@selector(closeFromStatusItem:);
+}
+- (void)dismissForOutsideClick:(NSNotification *)note {
+    if (popover.shown && !awaitingBluetooth && !blocking.awaitingAccess) [self close];
+}
+- (void)cancelDeviceSetup {
+    [self finishBluetoothPrompt];
+    choosingDevice=selectWalkingAway=openDeviceMenu=NO;
+    [self setDeviceLookupActive:NO];
+    [self.proximity cancelPicker];
 }
 - (void)closeFromStatusItem:(id)sender { [self close]; }
 - (void)popoverDidClose:(NSNotification *)note {
@@ -211,10 +395,15 @@ static const CGFloat pickerHeight=24;
 }
 - (BOOL)popoverShouldClose:(NSPopover *)sender { return [blocking prepareToClose]; }
 - (void)popoverWillClose:(NSNotification *)note {
+    self.proximity.changed=nil;
+    if (outsideClick) { [NSEvent removeMonitor:outsideClick]; outsideClick=nil; }
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSApplicationDidResignActiveNotification object:NSApp];
+    [self cancelDeviceSetup];
     [blocking willClose];
     [self stopRecording];
 }
 - (void)close {
+    [self cancelDeviceSetup];
     [self stopRecording];
     if ([self popoverShouldClose:popover]) [popover close];
 }
@@ -236,7 +425,7 @@ static const CGFloat pickerHeight=24;
 - (InputBlockingSettings *)newBlockingSettings { return [InputBlockingSettings new]; }
 - (void)buildPopover {
     NSViewController *controller=[NSViewController new];
-    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,settingsWidth,302+cliRowHeight)];
+    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,settingsWidth,348+cliRowHeight)];
     controller.view.clipsToBounds=YES;
     popover=[NSPopover new];
     popover.contentViewController=controller;
@@ -279,15 +468,48 @@ static const CGFloat pickerHeight=24;
     NSBox *divider=[NSBox new];
     divider.boxType=NSBoxSeparator;
     divider.frame=NSMakeRect(18,154,settingsWidth-36,1);
-    NSTextField *authLabel=[NSTextField labelWithString:@"Authenticate to Show Screen"];
+    NSTextField *authLabel=[NSTextField labelWithString:@"Require Authentication"];
     authLabel.frame=NSMakeRect(17,168,settingsWidth-82,19);
-    authenticate=[NSSwitch new];
+    authenticate=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(settingsWidth-168,164,154,28) pullsDown:NO];
+    authenticate.autoenablesItems=NO;
+    [authenticate addItemsWithTitles:@[@"Always",@"After Being Away",@"Never"]];
+    authenticate.toolTip=@"After Being Away skips the prompt only if your selected device stayed nearby.";
     authenticate.target=self;
     authenticate.action=@selector(toggleAuthentication:);
     authenticate.accessibilityLabel=authLabel.stringValue;
     authenticate.controlSize=NSControlSizeRegular;
-    [authenticate sizeToFit];
-    authenticate.frame=NSOffsetRect(login.frame,0,46);
+    NSTextField *deviceLabel=[NSTextField labelWithString:@"Walking Away Device"];
+    device=[[NSPopUpButton alloc] initWithFrame:NSOffsetRect(authenticate.frame,0,92) pullsDown:NO];
+    selectDevice=[NSButton buttonWithTitle:@"Select Device" target:self action:@selector(selectDevice:)];
+    selectDevice.frame=device.frame;
+    selectDevice.toolTip=@"Allow Bluetooth access to select a walking away device.";
+    // Match the popup bezel, title inset and trailing indicator column.
+    deviceLoading=[[NSBox alloc] initWithFrame:NSInsetRect(device.frame,0,2)];
+    deviceLoading.boxType=NSBoxCustom;
+    deviceLoading.borderWidth=0;
+    deviceLoading.cornerRadius=7;
+    deviceLoading.fillColor=[NSColor.labelColor colorWithAlphaComponent:.07];
+    deviceLoading.contentViewMargins=NSZeroSize;
+    CGFloat width=NSWidth(deviceLoading.frame), height=NSHeight(deviceLoading.frame);
+    deviceSpinner=[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(width-24,(height-16)/2,16,16)];
+    deviceSpinner.style=NSProgressIndicatorStyleSpinning;
+    deviceSpinner.controlSize=NSControlSizeSmall;
+    deviceProgress=[NSTextField labelWithString:@"Looking…"];
+    deviceProgress.accessibilityLabel=@"Looking for devices";
+    deviceProgress.font=device.font;
+    deviceProgress.textColor=NSColor.secondaryLabelColor;
+    deviceProgress.frame=NSMakeRect(10,(height-18)/2,width-38,18);
+    [deviceLoading.contentView addSubview:deviceProgress];
+    [deviceLoading.contentView addSubview:deviceSpinner];
+    [self setDeviceLookupActive:lookingForDevices];
+    device.autoenablesItems=NO;
+    device.accessibilityLabel=deviceLabel.stringValue;
+    device.toolTip=@"Used by Hide Screen After → Walking Away and Require Authentication → After Being Away.";
+    device.target=self;
+    device.action=@selector(chooseDevice:);
+    NSBox *deviceDivider=[NSBox new];
+    deviceDivider.boxType=NSBoxSeparator;
+    deviceDivider.frame=NSOffsetRect(divider.frame,0,92);
     approval=[NSButton buttonWithTitle:@"Open Login Items" target:self action:@selector(openLogin:)];
     approval.frame=NSMakeRect(settingsWidth-165,116,152,32);
     NSBox *launchDivider=[NSBox new];
@@ -309,10 +531,14 @@ static const CGFloat pickerHeight=24;
     blockDivider.boxType=NSBoxSeparator;
     blockDivider.frame=NSOffsetRect(divider.frame,0,46);
     blocking=[self newBlockingSettings];
-    [blocking configureWithHost:self popover:popover labelFrame:authLabel.frame switchFrame:authenticate.frame];
-    for (NSView *v in @[shortcutLabel,record,clearButton,line,authLabel,authenticate,hint])
+    [blocking configureWithHost:self popover:popover labelFrame:authLabel.frame switchFrame:NSOffsetRect(login.frame,0,46)];
+    authLabel.frame=NSMakeRect(17,168,settingsWidth-190,19);
+    deviceLabel.frame=NSOffsetRect(authLabel.frame,0,92);
+    for (NSView *v in @[authLabel,authenticate])
         v.frame=NSOffsetRect(v.frame,0,46);
-    belowShortcut=@[line,authLabel,authenticate,blockDivider,divider,loginLabel,login,approval,launchDivider,launchLabel,awakeOnLaunch,hint,reset];
+    for (NSView *v in @[shortcutLabel,record,clearButton,line,hint])
+        v.frame=NSOffsetRect(v.frame,0,92);
+    belowShortcut=@[line,deviceLabel,device,selectDevice,deviceLoading,deviceDivider,authLabel,authenticate,blockDivider,divider,loginLabel,login,approval,launchDivider,launchLabel,awakeOnLaunch,hint,reset];
     belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:blocking.views];
     for (NSView *v in [belowShortcut arrayByAddingObjectsFromArray:@[shortcutLabel,record,clearButton]]) {
         v.autoresizingMask=NSViewMinYMargin;
@@ -365,7 +591,7 @@ static const CGFloat pickerHeight=24;
     ]];
     [self syncCLI];
 #endif
-    [self syncAuthentication];
+    [self refreshDevices];
     [self syncLaunchPreference];
 }
 - (void)showFrom:(NSStatusItem *)item {
@@ -377,7 +603,17 @@ static const CGFloat pickerHeight=24;
     [self syncCLI];
 #endif
     [self stopRecording];
-    [self syncAuthentication];
+    if (!choosingDevice && (self.proximity.selection || self.proximity.devices.count)) {
+        // A saved selection carries its own family only. Resolve the other
+        // labels once per launch without requesting access or opening the menu.
+        [self setDeviceLookupActive:YES];
+        __weak OcculterSettings *owner=self;
+        [self.proximity loadSettingsDevices:^{
+            [owner setDeviceLookupActive:NO];
+            [owner refreshDevices];
+        }];
+    }
+    [self refreshDevices];
     [self syncLaunchPreference];
     [loginItem clearError];
     [self syncLogin];

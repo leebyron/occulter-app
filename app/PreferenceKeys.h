@@ -13,3 +13,7 @@ static NSString *const awakeUntilMinuteKey=@"AwakeUntilMinute";
 static NSString *const lastAwakeMinutesKey=@"LastAwakeMinutes";
 static NSString *const idleMinutesKey=@"IdleMinutes";
 static NSString *const lastIdleMinutesKey=@"LastIdleMinutes";
+static NSString *const walkingFamilyKey=@"WalkingDeviceFamily";
+static NSString *const walkingSetupKey=@"WalkingAwayConfigured";
+static NSString *const walkAwayDeviceKey=@"WalkAwayDevice";
+static NSString *const authenticateWhenAwayKey=@"AuthenticateWhenAway";

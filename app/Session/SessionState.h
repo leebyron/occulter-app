@@ -1,7 +1,7 @@
 #pragma once
 #import <Foundation/Foundation.h>
 // Main-thread session state. Pause reasons are independent and may overlap.
-// A protected session can end only via authentication or OS handoff.
+// Conditional hides start protected and can disarm only on a verified nearby wake.
 typedef NS_OPTIONS(NSUInteger, PauseReason) {
     PauseLock=1, PauseSleep=2, PauseSession=4, PauseSaver=8, PauseDisplays=16
 };
@@ -15,12 +15,13 @@ typedef NS_ENUM(unsigned, SessionPhase) {
 typedef NS_ENUM(unsigned, SessionEvent) {
     StartHide, StartProtectedHide, PanelReady, PanelChanged, PanelSettled,
     WakeInput, WakeAttachment, RestoreFinished, RequestBlack, AuthAccepted,
-    RevealFinished, SystemHandoff, EventCount
+    RevealFinished, SystemHandoff, WakeNearby, EventCount
 };
 typedef struct {
     SessionPhase phase;
     PauseReason pauses;
     BOOL requiresAuth;
+    NSUInteger nearbyTicket;
     BOOL temporaryAwake; // Owned by this hide until reveal, handoff or an explicit choice.
     uint64_t revision;
 } SessionState;
@@ -33,7 +34,7 @@ static inline const char *phaseName(SessionPhase phase) {
 /// Reject invalid transitions without mutation. Capture revision before async work
 /// and discard its result if another accepted transition has advanced the session.
 static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeConfigured) {
-    SessionPhase p=s->phase, next=p;
+    SessionPhase p=s->phase, next;
     switch (event) {
         case StartHide: case StartProtectedHide:
             if (p!=Awake || s->pauses) return NO;
@@ -49,6 +50,11 @@ static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeC
         case PanelSettled:
             if (p!=Reconnecting) return NO;
             next=ScreenHidden; break;
+        case WakeNearby:
+            if (s->pauses || !s->requiresAuth || !s->nearbyTicket ||
+                (p!=ScreenHidden && p!=HidingScreen)) return NO;
+            s->requiresAuth=NO;
+            next=Waking; break;
         case WakeInput: case WakeAttachment:
             if (s->pauses || (p!=ScreenHidden && p!=HidingScreen && p!=Reconnecting)) return NO;
             if (event==WakeAttachment && (p!=Reconnecting || !s->requiresAuth)) return NO;
@@ -68,6 +74,7 @@ static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeC
         default: return NO;
     }
     if (next==Awake) s->temporaryAwake=NO;
+    if (next!=HidingScreen && next!=ScreenHidden) s->nearbyTicket=0;
     s->phase=next;
     s->revision++;
     return YES;

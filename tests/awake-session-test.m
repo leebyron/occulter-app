@@ -41,5 +41,22 @@ int main(void) { @autoreleasepool {
     [session load];
     assert([session.deadline isEqual:extended] && session.idleMinutes==10);
     [session stop];
+    assert(![session canSelectDelay:HideWalkingAway]);
+    [session select:5];
+    assert([session selectDelay:HideWalkingAway] && !session.idleMinutes);
+    [session stop];
+    assert(!session.hideChoice);
+    [session resumeLastChoice];
+    assert(session.hideChoice==HideWalkingAway);
+    assert([session selectDelay:0] && session.lastDelay==HideWalkingAway);
+    assert([session selectDelay:HideWalkingAway]);
+    [session pause];
+    [session clearWalkingAway];
+    assert(!session.hideChoice && session.lastDelay==1);
+    [session resume];
+    assert([session selectDelay:1] && session.hideChoice==1);
+    [session clearWalkingAway];
+    assert(session.hideChoice==1);
+    [session stop];
     puts("Stay Awake choices, delay eligibility, paused deadlines and saved Until extension passed");
 }}

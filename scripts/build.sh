@@ -17,6 +17,7 @@ cat >build/Occulter.app/Contents/Info.plist <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>120</string>
 <key>CFBundleShortVersionString</key><string>0.120</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Occulter uses Bluetooth to detect when you walk away with your selected device and hide the screen.</string>
 <key>NSAppleEventsUsageDescription</key><string>Occulter asks macOS to confirm when you choose Restart or Shut Down.</string>
 <key>LSMinimumSystemVersion</key><string>${MACOSX_DEPLOYMENT_TARGET}</string>
 <key>LSUIElement</key><true/>
@@ -38,7 +39,7 @@ xcrun swiftc -O -target "$target" -parse-as-library -module-name Occulter -impor
     -emit-const-values-path "$tmp/Occulter.swiftconstvalues" \
     -c app/Automation/OcculterIntents.swift -o "$tmp/Occulter.o"
 xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/OcculterApp.o" "$tmp"/*.m.o -framework Cocoa -framework Carbon -framework LocalAuthentication \
-    -framework IOKit -framework QuartzCore -framework ServiceManagement -o build/Occulter.app/Contents/MacOS/Occulter
+    -framework IOKit -framework QuartzCore -framework CoreBluetooth -framework ServiceManagement -o build/Occulter.app/Contents/MacOS/Occulter
 xcrun appintentsmetadataprocessor --module-name Occulter --platform-family macOS \
     --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
     --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "$(xcodebuild -version | awk '/Build version/{print $3}')" \

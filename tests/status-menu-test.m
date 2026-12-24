@@ -65,6 +65,16 @@
     assert(message.hidden && quit.enabled && automatic.enabled && info.enabled && preferences.enabled);
     chooseMenuItem([automatic.submenu itemWithTag:10]);
     assert(delay==10);
+    NSMenuItem *walking=[automatic.submenu itemWithTitle:@"Walking Away"];
+    assert(walking.enabled);
+    chooseMenuItem(walking);
+    assert(delay==HideWalkingAway);
+    [session selectDelay:delay];
+    [status refresh];
+    assert(walking.state && automatic.state && ![automatic.submenu itemWithTag:0].state);
+    [status toggleParent:automatic];
+    assert(!delay);
+    [session selectDelay:0];
     assert(status.revealLevel==1);
     [status finishReveal];
     assert([item.button.image.accessibilityDescription isEqual:@"Occulter, Stay Awake is on"]);

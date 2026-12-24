@@ -2,6 +2,7 @@
 #define main appmain
 #include "Occulter.m"
 #undef main
+#import "proximity-fixture.h"
 #import "authentication-fixture.h"
 #import "connection-fixture.h"
 #include <assert.h>
@@ -14,13 +15,20 @@ static void unexpectedLock(void){_exit(45);}
 - (void)showCover { cover=[PrivacyCover new]; }
 - (void)check {
     authentication=[[FakeAuthentication alloc] initWithDelegate:self];
-    for(int i=0;i<4;i++){
+    for(int i=0;i<5;i++){
         flow=(SessionState){.phase=ScreenHidden,.requiresAuth=YES,.temporaryAwake=YES};
         helper=[[DisplayHelperConnection alloc] initWithDelegate:self];
         NSTask *child=[NSTask new];
         child.executableURL=NSBundle.mainBundle.executableURL;
         child.arguments=@[@"guard"];
         assert([helper launchTask:child]);
+        if(i==4) {
+            // A nearby wake must send EndProtection before closing the pipe.
+            proximity=[Proximity new];
+            for(int j=0;j<3;j++) [proximity.signal observeRSSI:-55 at:now()];
+            flow.nearbyTicket=[proximity.signal ticketAt:now()];
+            assert(flow.nearbyTicket);
+        }
         if(i==3) [self setPause:PauseSleep active:YES]; else [self requestWake];
         if (i==0) [self handoffToSystem];
         for(int j=0;j<50 && (i==1 || i==2) && helper;j++)
@@ -52,5 +60,5 @@ int main(int argc,char **argv){@autoreleasepool{
         return 0;
     }
     [[GuardIntegration new] check];
-    puts("Protected helper, prompt, success and sleep handoffs passed");
+    puts("Protected helper, prompt, success, nearby wake and sleep handoffs passed");
 }}

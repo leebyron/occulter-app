@@ -27,6 +27,7 @@ static double inputTime(void) { return NSProcessInfo.processInfo.systemUptime; }
     [self stop];
 }
 - (void)resume { activity=inputTime()-pausedIdle; }
+- (double)idleSeconds { return inputTime()-activity; }
 - (double)idleRemaining {
     double delay=delegate.idleDelay;
     return delay?delay-(inputTime()-activity):INFINITY;

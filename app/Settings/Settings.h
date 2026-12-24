@@ -1,10 +1,15 @@
 #import <Cocoa/Cocoa.h>
+#import "Session/Proximity.h"
 #import "Input/ShortcutRegistration.h"
 
 /// Shared Settings popover. A provisional permission grant blocks new hides.
 @interface OcculterSettings : NSObject
 @property(nonatomic,strong) id<ShortcutSelection> shortcut;
 @property(readonly) BOOL awaitingAccess;
+@property(nonatomic,strong) Proximity *proximity;
+@property(nonatomic,copy) void (^preferencesChanged)(void);
+@property(nonatomic,copy) void (^walkingDeviceChosen)(void);
+- (void)chooseWalkingDeviceFrom:(NSStatusItem *)item;
 - (void)firstLaunch;
 - (void)refreshShortcut;
 - (void)showFrom:(NSStatusItem *)item;

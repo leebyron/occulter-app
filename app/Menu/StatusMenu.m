@@ -229,7 +229,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)toggleParent:(NSMenuItem *)row {
     if (!row.enabled || delegate.statusMenuState.paused) return;
     if (row==keepAwake) [delegate toggleAwake];
-    else if (row==automatic) [delegate selectDelay:awakeSession.idleMinutes?0:awakeSession.lastDelay];
+    else if (row==automatic) [delegate selectDelay:awakeSession.hideChoice?0:awakeSession.lastDelay];
 }
 - (void)handleMenuRelease:(NSEvent *)event {
     NSWindow *window=shortcutRow.window;
@@ -315,12 +315,12 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (void)refreshDelayChoices:(BOOL)available {
     BOOL hasDelay=NO;
-    automatic.state=awakeSession.idleMinutes?NSControlStateValueOn:NSControlStateValueOff;
+    automatic.state=awakeSession.hideChoice?NSControlStateValueOn:NSControlStateValueOff;
     for (NSMenuItem *entry in automatic.submenu.itemArray) {
-        entry.state=awakeSession.idleMinutes==entry.tag;
+        entry.state=awakeSession.hideChoice==entry.tag;
         BOOL selectable=available && [awakeSession canSelectDelay:entry.tag];
         entry.enabled=selectable;
-        if (selectable && entry.tag>0) hasDelay=YES;
+        if (selectable && entry.tag!=0) hasDelay=YES;
     }
     automatic.enabled=hasDelay;
 }
@@ -364,7 +364,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     automatic.submenu.autoenablesItems=NO;
     automatic.submenu.delegate=self;
     for (NSNumber *n in AwakeSession.idleChoices) {
-        NSMenuItem *entry=[automatic.submenu addItemWithTitle:n.intValue?[NSString stringWithFormat:@"%@ min",n]:@"Off" action:@selector(chooseDelay:) keyEquivalent:@""];
+        NSString *title=n.integerValue==HideWalkingAway?@"Walking Away":
+            n.intValue?[NSString stringWithFormat:@"%@ min",n]:@"Off";
+        NSMenuItem *entry=[automatic.submenu addItemWithTitle:title action:@selector(chooseDelay:) keyEquivalent:@""];
         entry.tag=n.intValue; entry.target=self;
     }
     input=[menu addItemWithTitle:@"" action:nil keyEquivalent:@""]; input.enabled=NO;

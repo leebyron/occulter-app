@@ -42,7 +42,7 @@
     assert(menu.itemArray.firstObject==keepAwake);
     NSArray *titles=@[@"Always",@"5m",@"15m",@"30m",@"1h",@"6h",@"Until",@"Off"];
     assert([[keepAwake.submenu.itemArray valueForKey:@"title"] isEqual:titles]);
-    NSArray *delays=@[@1,@5,@10,@30,@0];
+    NSArray *delays=@[@(HideWalkingAway),@1,@5,@10,@30,@0];
     assert([[automatic.submenu.itemArray valueForKey:@"tag"] isEqual:delays]);
     assert([automatic.submenu.itemArray.lastObject.title isEqual:@"Off"]);
     NSMenuItem *about=[menu itemWithTitle:@"About Occulter…"];

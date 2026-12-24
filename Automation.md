@@ -36,7 +36,7 @@ When `hide` temporarily keeps the Mac awake, `status --json` reports both `awake
 
 While hidden, `awake` or `until` replaces the temporary setting and stays in effect after you show the screen. Use `stop` to allow normal sleep immediately without showing the desktop. During a temporary session, `toggle` does the same thing. If a timer expires, Occulter leaves Stay Awake off.
 
-The CLI-only `show` requests a normal wake. If **Authenticate to Show Screen** is enabled, complete authentication on the Mac. A successful request only confirms that the request was accepted. Check the `covered` status field for the current state.
+The CLI-only `show` requests a normal wake. The **Require Authentication** setting applies just as it does for physical input. Complete any prompt on the Mac. A successful request only confirms that the request was accepted. Check the `covered` status field for the current state.
 
 ## Building
 

@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 
 // Stored choices are Off (0), Always (-1), a duration in minutes, or Until.
-enum { AwakeUntilTime = 1441 };
+enum { AwakeUntilTime = 1441, HideWalkingAway = -1 };
 
 NSString *countdownText(NSTimeInterval remaining);
 NSInteger minuteOfDay(NSCalendar *calendar,NSDate *date);
@@ -21,6 +21,7 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute);
 @property(nonatomic,readonly) NSTimeInterval remaining; // INFINITY without a deadline.
 @property(nonatomic,readonly) NSDate *preferredUntilDeadline;
 @property(nonatomic,readonly) NSInteger idleMinutes;
+@property(nonatomic,readonly) NSInteger hideChoice; // Minutes, HideWalkingAway, or Off.
 @property(class,nonatomic,readonly) NSArray<NSNumber *> *idleChoices;
 
 - (void)load;
@@ -43,4 +44,5 @@ NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute);
 - (BOOL)selectDelay:(NSInteger)delay;
 - (NSInteger)lastDelay;
 - (void)suspendAutomaticHide;
+- (void)clearWalkingAway;
 @end

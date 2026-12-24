@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/occulter-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
-    set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
+    set -- proximity private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-connection helper-transport display-recovery recovery-record panel-recovery display display-events \
         reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command login-item cli-settings accessibility-guide intents
 fi
@@ -29,7 +29,7 @@ for test in "$@"; do
         continue
     fi
     clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
-        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/components.a" -o "$work/$test"
+        -framework IOKit -framework QuartzCore -framework CoreBluetooth -framework ServiceManagement "tests/$test-test.m" "$work/components.a" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do
