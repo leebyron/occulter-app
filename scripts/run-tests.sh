@@ -7,19 +7,25 @@ trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     set -- private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-transport recovery-record panel-recovery display display-events \
-        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain duration until command cli-settings accessibility-guide intents
+        reconnect-settle reconnect-cover power-timers attachment-auth auth cover-handoff curtain awake-session duration until command cli-settings accessibility-guide intents
 fi
+clang -O2 -fobjc-arc -Wall -c app/AwakeSession.m -o "$work/AwakeSession.o"
 for test in "$@"; do
     case "$test" in
         *[!a-z-]*|'') exit 2 ;;
     esac
+    if [ "$test" = awake-session ]; then
+        clang -Iapp -O2 -fobjc-arc -framework Foundation tests/awake-session-test.m "$work/AwakeSession.o" -o "$work/$test"
+        "$work/$test"
+        continue
+    fi
     if [ "$test" = intents ]; then
         xcrun swiftc -parse-as-library app/OcculterIntents.swift tests/intents-test.swift -o "$work/intents"
         "$work/intents"
         continue
     fi
     clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
-        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" -o "$work/$test"
+        -framework IOKit -framework QuartzCore -framework ServiceManagement "tests/$test-test.m" "$work/AwakeSession.o" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do

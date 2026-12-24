@@ -1,6 +1,7 @@
 #define main appmain
 #import "Occulter.m"
 #undef main
+#import "awake-fixture.h"
 #include <assert.h>
 @interface FakePower:NSObject
 @property BOOL enabled;
@@ -27,7 +28,7 @@
     assert([self advance:RevealFinished]);
 }
 - (void)testSleepDuringHide {
-    assert(!awakeMinutes);
+    assert(!awakeSession.choice);
     [self dark:0];
     [self requestWake];
     helper=nil;
@@ -39,22 +40,22 @@
     [self setPause:PauseDisplays active:NO];
     assert(flow.phase==Awake && !flow.requiresAuth && !flow.temporaryAwake && !power.enabled);
 
-    [self applyAwake:-1 until:nil];
+    [awakeSession select:-1];
     [self setPause:PauseSleep active:YES];
     assert(!power.enabled);
     [self setPause:PauseSleep active:NO];
-    assert(power.enabled && awakeMinutes==-1);
-    [self applyAwake:0 until:nil];
+    assert(power.enabled && awakeSession.choice==-1);
+    [awakeSession stop];
 }
 - (void)testTemporaryAwake {
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     [prefs setInteger:30 forKey:@"LastAwakeMinutes"];
     [prefs setInteger:5 forKey:@"IdleMinutes"];
-    [self applyAwake:0 until:nil];
-    assert(toggle.enabled && !power.enabled);
+    [awakeSession stop];
+    assert(!power.enabled);
     NSDictionary *hidden=[self handleCommand:@[@"hide"]];
     assert([hidden[@"awake"] boolValue] && [hidden[@"temporaryAwake"] boolValue]);
-    assert(power.enabled && !awakeMinutes && !awakeTimer && !awakeUntil && !minutes);
+    assert(power.enabled && !awakeSession.choice && !awakeSession.timer && !awakeSession.deadline && !awakeSession.idleMinutes);
     assert(![prefs objectForKey:@"AwakeSession"] && [prefs integerForKey:@"LastAwakeMinutes"]==30);
     assert([self handleCommand:@[@"extend"]][@"error"]);
     assert([self handleCommand:@[@"hide"]][@"error"]);
@@ -64,20 +65,20 @@
     assert([self advance:RequestBlack] && power.enabled);
     assert([self advance:PanelReady] && power.enabled);
     [self showAndAuthenticate];
-    assert(!power.enabled && !flow.temporaryAwake && !awakeMinutes);
+    assert(!power.enabled && !flow.temporaryAwake && !awakeSession.choice);
 
-    [self toggle:toggle];
+    [self handleCommand:@[@"hide"]];
     assert(flow.temporaryAwake && power.enabled);
     [self handleCommand:@[@"toggle"]];
     assert(!power.enabled && !flow.temporaryAwake && flow.phase==ScreenHidden);
     [self handleCommand:@[@"toggle"]];
-    assert(awakeMinutes==30 && minutes==5);
-    NSDate *end=awakeUntil;
+    assert(awakeSession.choice==30 && awakeSession.idleMinutes==5);
+    NSDate *end=awakeSession.deadline;
     [self showAndAuthenticate];
-    assert(awakeUntil==end && power.enabled);
+    assert(awakeSession.deadline==end && power.enabled);
     [self handleCommand:@[@"hide"]];
-    assert(!flow.temporaryAwake && awakeUntil==end);
-    [self expireAwake:awakeTimer];
+    assert(!flow.temporaryAwake && awakeSession.deadline==end);
+    [awakeSession expire:awakeSession.timer];
     assert(!power.enabled && flow.phase==ScreenHidden);
     [self showAndAuthenticate];
     assert(!power.enabled);
@@ -85,7 +86,7 @@
     [self handleCommand:@[@"hide"]];
     [self handleCommand:@[@"awake"]];
     [self showAndAuthenticate];
-    assert(power.enabled && awakeMinutes==-1 && !flow.temporaryAwake);
+    assert(power.enabled && awakeSession.choice==-1 && !flow.temporaryAwake);
     [self handleCommand:@[@"stop"]];
     [self handleCommand:@[@"hide"]];
     [self handleCommand:@[@"stop"]];
@@ -100,7 +101,7 @@
 }
 - (void)run {
     power=(id)[FakePower new];
-    [self makeStatusMenu];
+    assert(!keepAwake && !untilItem); // Automation must work before menu construction.
     assert(commandMinutes(@"1h30m")==90 && commandMinutes(@"24h")==1440);
     assert(!commandMinutes(@"1h88m") && !commandMinutes(@"0m") && !commandMinutes(@"25h"));
     assert(commandTime(@"12am")==0 && commandTime(@"12pm")==720 && commandTime(@"17:30")==1050);
@@ -112,17 +113,29 @@
     assert([self handleCommand:@[@"extend"]][@"error"]);
     assert(([self handleCommand:@[@"stop",@"1"]][@"error"]));
     [self handleCommand:@[@"awake",@"1h30m"]];
-    assert(awakeMinutes==90 && awakeUntil.timeIntervalSinceNow>5399);
+    assert(awakeSession.choice==90 && awakeSession.deadline.timeIntervalSinceNow>5399);
+    [self setPause:PauseDisplays active:YES];
+    NSDictionary *paused=[self handleCommand:@[@"status"]];
+    assert([paused[@"paused"] boolValue] && [paused[@"secondsRemaining"] integerValue]==5400);
+    assert([self handleCommand:@[@"toggle"]][@"error"]);
+    [self setPause:PauseDisplays active:NO];
+    assert(([self handleCommand:@[@"extend",@"24h"]][@"error"]));
+    assert(awakeSession.choice==90);
     [self handleCommand:@[@"extend",@"30m"]];
-    assert(awakeMinutes==120 && awakeUntil.timeIntervalSinceNow>7199);
-    [self handleCommand:@[@"toggle"]]; assert(!awakeMinutes);
-    [self handleCommand:@[@"toggle"]]; assert(awakeMinutes==90);
-    [self handleCommand:@[@"until",@"5pm"]]; assert(awakeMinutes==AwakeUntilTime);
-    [self handleCommand:@[@"awake"]]; assert(awakeMinutes==-1);
+    assert(awakeSession.choice==120 && awakeSession.deadline.timeIntervalSinceNow>7199);
+    [self handleCommand:@[@"toggle"]]; assert(!awakeSession.choice);
+    [self handleCommand:@[@"toggle"]]; assert(awakeSession.choice==90);
+    [self handleCommand:@[@"until",@"5pm"]]; assert(awakeSession.choice==AwakeUntilTime);
+    NSDate *until=awakeSession.deadline;
+    [self handleCommand:@[@"stop"]];
+    [self handleCommand:@[@"toggle"]];
+    assert(awakeSession.choice==AwakeUntilTime && [awakeSession.deadline isEqual:until]);
+    [self handleCommand:@[@"awake"]]; assert(awakeSession.choice==-1);
+    assert(!keepAwake && !untilItem);
     flow.requiresAuth=YES; flow.phase=ScreenHidden;
     assert([self handleCommand:@[@"hide"]][@"error"]);
     [self handleCommand:@[@"stop"]];
-    assert(!awakeMinutes && flow.phase==ScreenHidden && flow.requiresAuth);
+    assert(!awakeSession.choice && flow.phase==ScreenHidden && flow.requiresAuth);
     flow.pauses=PauseLock;
     assert([self handleCommand:@[@"show"]][@"error"] && flow.phase==ScreenHidden);
     flow.pauses=0;
@@ -141,4 +154,4 @@
     puts("Command parsing, timers, protected screen and opt-in link checks passed");
 }
 @end
-int main(void){@autoreleasepool{[NSApplication sharedApplication];[[CommandTest new] run];return 0;}}
+int main(void){@autoreleasepool{[[CommandTest new] run];return 0;}}

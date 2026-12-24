@@ -6,7 +6,6 @@
     NSString *op=args[0],*value=args.lastObject;
     BOOL status=[op isEqual:@"status"];
     if(!status && flow.pauses) return @{@"error":@"Occulter is paused by macOS."};
-    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     if([op isEqual:@"hide"]) {
         if(flow.phase!=Awake || cover || helper || pending || recovering)
             return @{@"error":@"The screen is already hidden or changing state."};
@@ -22,27 +21,20 @@
             return @{@"error":@"The display is changing state. Try again."};
         }
     } else if([op isEqual:@"toggle"]) {
-        [self toggleParent:keepAwake];
+        [self toggleAwake];
     } else if([op isEqual:@"stop"]) {
-        [self applyAwake:0 until:nil];
+        [awakeSession stop];
     } else if([op isEqual:@"until"]) {
-        [prefs setInteger:commandTime(value) forKey:@"AwakeUntilMinute"];
-        [self selectAwake:untilItem];
+        [awakeSession startUntilMinute:commandTime(value)];
     } else if([op isEqual:@"awake"]) {
-        NSInteger n=args.count==1 || [value isEqual:@"forever"]?-1:commandMinutes(value);
-        [prefs setInteger:n forKey:@"LastAwakeMinutes"];
-        [self applyAwake:n until:n<0?nil:[NSDate dateWithTimeIntervalSinceNow:n*60]];
+        BOOL forever=args.count==1 || [value isEqual:@"forever"];
+        [awakeSession select:forever?-1:commandMinutes(value)];
     } else if([op isEqual:@"extend"]) {
-        if(!awakeUntil || awakeUntil.timeIntervalSinceNow<=0) return @{@"error":@"Start a timed session first."};
-        NSInteger extra=commandMinutes(value);
-        NSDate *end=[awakeUntil dateByAddingTimeInterval:extra*60];
-        if (end.timeIntervalSinceNow>86400) return @{@"error":@"The remaining time would exceed 24 hours."};
-        NSInteger duration=awakeMinutes;
-        if(duration!=AwakeUntilTime) duration=MIN(1440,duration+extra);
-        [self applyAwake:duration until:end originalSeconds:originalAwakeSeconds+extra*60];
+        error=[awakeSession extendByMinutes:commandMinutes(value)];
+        if(error) return @{@"error":error};
     }
-    double remaining=flow.pauses && awakeMinutes!=AwakeUntilTime?pausedAwake:awakeUntil.timeIntervalSinceNow;
-    NSString *label=flow.temporaryAwake?@"Stay Awake · While hidden":!awakeMinutes?@"Stay Awake off":awakeUntil?
+    double remaining=awakeSession.remaining;
+    NSString *label=flow.temporaryAwake?@"Stay Awake · While hidden":!awakeSession.choice?@"Stay Awake off":awakeSession.deadline?
         [@"Stay Awake · " stringByAppendingString:countdownText(remaining)]:@"Stay Awake · Forever";
     if(flow.pauses) label=[label stringByAppendingString:@" (paused)"];
     if(flow.phase!=Awake) label=[label stringByAppendingString:flow.phase==HidingScreen?@" · Hiding screen":@" · Screen covered"];
@@ -53,8 +45,8 @@
     }
     NSMutableDictionary *result=[@{@"running":@YES,@"awake":@([self stayAwakeActive]),
         @"temporaryAwake":@(flow.temporaryAwake),@"paused":@(flow.pauses!=0),
-        @"covered":@(flow.phase!=Awake),@"idleMinutes":@(minutes),@"message":label} mutableCopy];
-    if(awakeUntil) result[@"secondsRemaining"]=@(MAX(0,ceil(remaining)));
+        @"covered":@(flow.phase!=Awake),@"idleMinutes":@(awakeSession.idleMinutes),@"message":label} mutableCopy];
+    if(awakeSession.deadline) result[@"secondsRemaining"]=@(MAX(0,ceil(remaining)));
     return result;
 }
 

@@ -1,6 +1,7 @@
 #define main appmain
 #import "Occulter.m"
 #undef main
+#import "awake-fixture.h"
 #include <assert.h>
 
 static NSDate *date(NSString *iso) {
@@ -23,7 +24,7 @@ static NSDate *date(NSString *iso) {
     assert(keepAwake.submenu.itemArray.lastObject.tag==0);
     assert(toggle.enabled);
     // A custom duration has no matching checkmark. Only the title should move.
-    [self applyAwake:45 until:[NSDate dateWithTimeIntervalSinceNow:45*60]];
+    [awakeSession apply:45 until:[NSDate dateWithTimeIntervalSinceNow:45*60] originalSeconds:0];
     [self menuWillOpen:keepAwake.submenu];
     assert(NSMinX(untilRow.titleLabel.frame)==14 && untilRow.checkLabel.hidden);
     NSRect timeFrame=untilRow.displayField.frame;
@@ -35,30 +36,29 @@ static NSDate *date(NSString *iso) {
     [prefs setInteger:selected forKey:@"AwakeUntilMinute"];
     [prefs setInteger:0 forKey:@"IdleMinutes"];
     [self selectAwake:untilItem];
-    assert(awakeMinutes==AwakeUntilTime && untilItem.state==NSControlStateValueOn && toggle.enabled);
+    assert(awakeSession.choice==AwakeUntilTime && untilItem.state==NSControlStateValueOn && toggle.enabled);
     assert(NSMinX(untilRow.titleLabel.frame)==28 && !untilRow.checkLabel.hidden);
-    assert(awakeUntil.timeIntervalSinceNow>3500 && awakeUntil.timeIntervalSinceNow<=3600);
-    assert([self canSelectDelay:30] && ![self canSelectDelay:120]);
-    NSDate *deadline=awakeUntil;
+    assert(awakeSession.deadline.timeIntervalSinceNow>3500 && awakeSession.deadline.timeIntervalSinceNow<=3600);
+    assert([awakeSession canSelectDelay:30] && ![awakeSession canSelectDelay:120]);
+    NSDate *deadline=awakeSession.deadline;
     [self setPause:PauseDisplays active:YES];
     [self setPause:PauseDisplays active:NO];
-    assert([awakeUntil isEqual:deadline] && awakeTimer.valid);
+    assert([awakeSession.deadline isEqual:deadline] && awakeSession.timer.valid);
     [self toggleParent:keepAwake];
-    assert(!awakeUntil && !awakeMinutes && toggle.enabled);
+    assert(!awakeSession.deadline && !awakeSession.choice && toggle.enabled);
     [self toggleParent:keepAwake];
-    assert(awakeMinutes==AwakeUntilTime && [awakeUntil isEqual:deadline]);
-    [self expireAwake:awakeTimer];
-    assert(!awakeUntil && !awakeMinutes && toggle.enabled);
-    [self applyAwake:AwakeUntilTime until:[NSDate dateWithTimeIntervalSinceNow:25*60]];
-    awakeUntil=[NSDate dateWithTimeIntervalSinceNow:8*60];
+    assert(awakeSession.choice==AwakeUntilTime && [awakeSession.deadline isEqual:deadline]);
+    [awakeSession expire:awakeSession.timer];
+    assert(!awakeSession.deadline && !awakeSession.choice && toggle.enabled);
+    [awakeSession apply:AwakeUntilTime until:[NSDate dateWithTimeIntervalSinceNow:8*60] originalSeconds:25*60];
     [self setPause:PauseDisplays active:YES];
     [self setPause:PauseDisplays active:NO];
     [prefs setBool:YES forKey:@"StayAwakeOnLaunch"];
-    [self loadAwake];
-    assert([self canSelectDelay:10] && ![self canSelectDelay:30]);
-    [self applyAwake:AwakeUntilTime until:[NSDate dateWithTimeIntervalSinceNow:8*60]];
-    assert([self canSelectDelay:5] && ![self canSelectDelay:10]);
-    [self applyAwake:0 until:nil];
+    [awakeSession load];
+    assert([awakeSession canSelectDelay:10] && ![awakeSession canSelectDelay:30]);
+    [awakeSession apply:AwakeUntilTime until:[NSDate dateWithTimeIntervalSinceNow:8*60] originalSeconds:0];
+    assert([awakeSession canSelectDelay:5] && ![awakeSession canSelectDelay:10]);
+    [awakeSession stop];
     for (NSString *key in keys) {
         if (original[key]) [prefs setObject:original[key] forKey:key];
         else [prefs removeObjectForKey:key];

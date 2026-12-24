@@ -2,22 +2,7 @@
 #import <Cocoa/Cocoa.h>
 #import <Carbon/Carbon.h>
 
-enum { AwakeUntilTime = 1441 };
-
-static NSInteger minuteOfDay(NSCalendar *calendar,NSDate *date) {
-    NSDateComponents *parts=[calendar components:NSCalendarUnitHour|NSCalendarUnitMinute fromDate:date];
-    return parts.hour*60+parts.minute;
-}
-
-static NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute) {
-    if (minute<0 || minute>=24*60) return nil;
-    NSDateComponents *match=[NSDateComponents new];
-    match.hour=minute/60;
-    match.minute=minute%60;
-    match.second=0;
-    return [calendar nextDateAfterDate:now matchingComponents:match
-        options:NSCalendarMatchNextTimePreservingSmallerUnits|NSCalendarMatchFirst];
-}
+#import "AwakeSession.h"
 
 static NSString *awakeTimeLabel(NSCalendar *calendar,NSDate *date) {
     NSDateFormatter *formatter=[NSDateFormatter new];

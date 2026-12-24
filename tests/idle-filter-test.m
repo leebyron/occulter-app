@@ -22,7 +22,8 @@ static uint32_t events;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.15]];
 }
 - (void)run {
-    minutes=1;
+    [awakeSession select:-1];
+    assert([awakeSession selectDelay:1]);
     double old=activity=now()-58;
     scripted=YES;
     [self sample];

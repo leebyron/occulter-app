@@ -1,6 +1,7 @@
 #define main appmain
 #include "Occulter.m"
 #undef main
+#import "awake-fixture.h"
 #include <assert.h>
 @interface FakePower:NSObject
 @property BOOL enabled;
@@ -25,14 +26,14 @@
     assert([countdownText(754) isEqual:@"12:34"]);
     assert([countdownText(.1) isEqual:@"0:01"]);
     [prefs setBool:YES forKey:@"KeepMacAwake"];
-    [self loadAwake];
+    [awakeSession load];
     assert(!power.enabled && ![prefs boolForKey:@"StayAwakeOnLaunch"]);
-    [self applyAwake:-1 until:nil];
-    [self loadAwake];
+    [awakeSession select:-1];
+    [awakeSession load];
     assert(!power.enabled);
     [prefs setBool:YES forKey:@"StayAwakeOnLaunch"];
-    [self loadAwake];
-    assert(power.enabled && awakeMinutes==-1);
+    [awakeSession load];
+    assert(power.enabled && awakeSession.choice==-1);
     assert(menu.itemArray.firstObject==keepAwake);
     NSArray *titles=@[@"Always",@"5m",@"15m",@"30m",@"1h",@"6h",@"Until",@"Off"];
     assert([[keepAwake.submenu.itemArray valueForKey:@"title"] isEqual:titles]);
@@ -93,110 +94,121 @@
             assert(!countdownTimer);
         } else assert(!countdown.superview && !countdown.stringValue.length);
         assert(choice.state && power.enabled==(duration!=0));
-        assert((awakeTimer!=nil)==(duration>0));
-        if (duration>0) assert(fabs(awakeUntil.timeIntervalSinceNow-duration*60)<1);
+        assert((awakeSession.timer!=nil)==(duration>0));
+        if (duration>0) assert(fabs(awakeSession.deadline.timeIntervalSinceNow-duration*60)<1);
         for (NSMenuItem *entry in automatic.submenu.itemArray) {
             assert(entry.enabled==((duration<0 || duration>1) && (entry.tag==0 || duration<0 || entry.tag<duration)));
         }
     }
     [self selectAwake:[keepAwake.submenu itemWithTag:-1]];
     [self timer:[automatic.submenu itemWithTag:30]];
-    assert(minutes==30 && automatic.state && [automatic.title isEqual:@"Hide Screen After"]);
+    assert(awakeSession.idleMinutes==30 && automatic.state && [automatic.title isEqual:@"Hide Screen After"]);
     [self selectAwake:[keepAwake.submenu itemWithTag:30]];
-    assert(!minutes && !automatic.state && [automatic.title isEqual:@"Hide Screen After"]);
+    assert(!awakeSession.idleMinutes && !automatic.state && [automatic.title isEqual:@"Hide Screen After"]);
     [self timer:[automatic.submenu itemWithTag:30]];
-    assert(!minutes && !automatic.state && [automatic.title isEqual:@"Hide Screen After"]);
+    assert(!awakeSession.idleMinutes && !automatic.state && [automatic.title isEqual:@"Hide Screen After"]);
     [self selectAwake:[keepAwake.submenu itemWithTag:60]];
-    assert(minutes==30 && automatic.state && [automatic.submenu itemWithTag:30].state);
+    assert(awakeSession.idleMinutes==30 && automatic.state && [automatic.submenu itemWithTag:30].state);
     [self selectAwake:[keepAwake.submenu itemWithTag:0]];
-    assert(!minutes && !automatic.enabled);
+    assert(!awakeSession.idleMinutes && !automatic.enabled);
     activity=0;
-    [self loadAwake];
-    assert(awakeMinutes==-1 && minutes==30 && now()-activity<1);
+    [awakeSession load];
+    assert(awakeSession.choice==-1 && awakeSession.idleMinutes==30 && now()-activity<1);
     [self selectAwake:[keepAwake.submenu itemWithTag:5]];
-    assert(!minutes && automatic.enabled);
+    assert(!awakeSession.idleMinutes && automatic.enabled);
     [self timer:[automatic.submenu itemWithTag:0]];
     [self selectAwake:[keepAwake.submenu itemWithTag:30]];
     [self selectAwake:[keepAwake.submenu itemWithTag:-1]];
-    assert(!minutes && !automatic.state);
+    assert(!awakeSession.idleMinutes && !automatic.state);
     [self selectAwake:[keepAwake.submenu itemWithTag:30]];
     [self timer:[automatic.submenu itemWithTag:10]];
-    assert(minutes==10);
+    assert(awakeSession.idleMinutes==10);
     // 22 minutes into a 30-minute session, a new 10-minute delay is still valid.
-    [self applyAwake:30 until:[NSDate dateWithTimeIntervalSinceNow:8*60]];
+    [awakeSession apply:30 until:[NSDate dateWithTimeIntervalSinceNow:8*60] originalSeconds:0];
     assert([automatic.submenu itemWithTag:10].enabled && ![automatic.submenu itemWithTag:30].enabled);
     [self timer:[automatic.submenu itemWithTag:0]];
     [self timer:[automatic.submenu itemWithTag:10]];
-    assert(minutes==10 && [automatic.submenu itemWithTag:10].state);
-    minutes=0; // Simulate a fresh launch.
-    NSTimer *old=awakeTimer;
-    NSDate *end=awakeUntil;
-    [self loadAwake];
-    assert(minutes==10 && [end isEqual:awakeUntil] && !old.valid);
-    [self expireAwake:old];
+    assert(awakeSession.idleMinutes==10 && [automatic.submenu itemWithTag:10].state);
+    [awakeSession suspendAutomaticHide]; // Clear the live delay, keeping the preference.
+    NSTimer *old=awakeSession.timer;
+    NSDate *end=awakeSession.deadline;
+    [awakeSession load];
+    assert(awakeSession.idleMinutes==10 && [end isEqual:awakeSession.deadline] && !old.valid);
+    [awakeSession expire:old];
     assert(power.enabled);
-    [self applyAwake:5 until:[NSDate dateWithTimeIntervalSinceNow:65]];
+    [awakeSession apply:5 until:[NSDate dateWithTimeIntervalSinceNow:65] originalSeconds:0];
     [self menuWillOpen:menu];
     assert([countdown.stringValue hasSuffix:@"1:05"]);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.2]];
     assert([countdown.stringValue hasSuffix:@"1:04"]);
     [self menuDidClose:menu];
-    [self applyAwake:5 until:[NSDate dateWithTimeIntervalSinceNow:60.5]];
+    [awakeSession apply:5 until:[NSDate dateWithTimeIntervalSinceNow:60.5] originalSeconds:0];
     [self menuWillOpen:menu];
     assert(automatic.enabled && [automatic.submenu itemWithTag:1].enabled);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.1]];
     [self refresh];
     assert(automatic.enabled && [automatic.submenu itemWithTag:1].enabled && power.enabled);
     [self menuDidClose:menu];
-    [self applyAwake:10 until:[NSDate dateWithTimeIntervalSinceNow:.12]];
-    assert(!minutes && power.enabled);
+    [awakeSession apply:10 until:[NSDate dateWithTimeIntervalSinceNow:.12] originalSeconds:0];
+    assert(!awakeSession.idleMinutes && power.enabled);
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.3]];
-    assert(!power.enabled && !awakeTimer && !awakeMinutes && !awakeUntil);
+    assert(!power.enabled && !awakeSession.timer && !awakeSession.choice && !awakeSession.deadline);
     assert(!automatic.enabled);
-    [self loadAwake];
-    assert(power.enabled && awakeMinutes==-1);
-    [self applyAwake:5 until:[NSDate dateWithTimeIntervalSinceNow:300]];
+    [awakeSession load];
+    assert(power.enabled && awakeSession.choice==-1);
+    [awakeSession apply:5 until:[NSDate dateWithTimeIntervalSinceNow:300] originalSeconds:0];
     [prefs setBool:NO forKey:@"StayAwakeOnLaunch"];
-    assert(power.enabled && awakeTimer.valid);
-    [self loadAwake];
-    assert(!power.enabled && !awakeTimer);
+    assert(power.enabled && awakeSession.timer.valid);
+    [awakeSession load];
+    assert(!power.enabled && !awakeSession.timer);
     [self selectAwake:[keepAwake.submenu itemWithTag:60]];
-    assert(minutes==10 && automatic.state);
+    assert(awakeSession.idleMinutes==10 && automatic.state);
     [self timer:[automatic.submenu itemWithTag:0]];
-    [self applyAwake:60 until:[NSDate distantPast]];
+    [awakeSession apply:60 until:[NSDate distantPast] originalSeconds:0];
     assert(!power.enabled);
     [self selectAwake:[keepAwake.submenu itemWithTag:30]];
     [self timer:[automatic.submenu itemWithTag:5]];
-    [self toggleParent:automatic]; assert(!minutes);
-    [self toggleParent:automatic]; assert(minutes==5);
-    [self toggleParent:keepAwake]; assert(!awakeMinutes && !minutes);
-    [self toggleParent:keepAwake]; assert(awakeMinutes==30 && minutes==5);
+    [self toggleParent:automatic]; assert(!awakeSession.idleMinutes);
+    [self toggleParent:automatic]; assert(awakeSession.idleMinutes==5);
+    [self toggleParent:keepAwake]; assert(!awakeSession.choice && !awakeSession.idleMinutes);
+    [self toggleParent:keepAwake]; assert(awakeSession.choice==30 && awakeSession.idleMinutes==5);
     [self selectAwake:[keepAwake.submenu itemWithTag:0]];
-    [self toggleParent:keepAwake]; assert(awakeMinutes==-1 && minutes==5);
+    [self toggleParent:keepAwake]; assert(awakeSession.choice==-1 && awakeSession.idleMinutes==5);
     // A saved 10-minute session still resumes without a menu preset.
     [self toggleParent:keepAwake];
     [prefs setInteger:10 forKey:@"LastAwakeMinutes"];
     [self toggleParent:keepAwake];
-    assert(awakeMinutes==10);
+    assert(awakeSession.choice==10);
     activity=now()-12;
     [self setPause:PauseLock active:YES];
-    assert(!awakeTimer && !power.enabled && (flow.pauses!=0));
+    assert(!awakeSession.timer && !power.enabled && (flow.pauses!=0));
     [self setPause:PauseSleep active:YES];
     [self setPause:PauseDisplays active:YES];
     [self setPause:PauseSaver active:YES];
     [self setPause:PauseSession active:YES];
-    awakeUntil=[NSDate distantPast]; activity=0;
+    activity=0;
     [self tick];
     [self setPause:PauseSleep active:NO];
     [self setPause:PauseLock active:NO];
     [self setPause:PauseDisplays active:NO];
     [self setPause:PauseSession active:NO];
-    assert((flow.pauses!=0) && !power.enabled && !awakeTimer);
+    assert((flow.pauses!=0) && !power.enabled && !awakeSession.timer);
     [self setPause:PauseSaver active:NO];
-    assert(!(flow.pauses!=0) && power.enabled && awakeTimer.valid && awakeUntil.timeIntervalSinceNow>599);
+    assert(!(flow.pauses!=0) && power.enabled && awakeSession.timer.valid && awakeSession.deadline.timeIntervalSinceNow>599);
     assert(fabs(now()-activity-12)<.2);
     assert(countdownTilt(closeDuration)==0 && countdownTilt(closeDuration/2)>.06);
-    [self applyAwake:0 until:nil];
+    // Custom automation durations and menu selections share one session.
+    assert((![self handleCommand:@[@"awake",@"45m"]][@"error"]));
+    assert(keepAwake.state && ![keepAwake.submenu itemWithTag:45]);
+    [self toggleParent:keepAwake];
+    assert(![[self handleCommand:@[@"status"]][@"awake"] boolValue]);
+    [self toggleParent:keepAwake];
+    assert([[self handleCommand:@[@"status"]][@"secondsRemaining"] integerValue]==2700);
+    [self selectAwake:[keepAwake.submenu itemWithTag:15]];
+    assert((![self handleCommand:@[@"extend",@"15m"]][@"error"]));
+    assert([keepAwake.submenu itemWithTag:30].state);
+    [self handleCommand:@[@"stop"]];
+    assert(!keepAwake.state && !power.enabled);
 }
 @end
 int main(){@autoreleasepool{

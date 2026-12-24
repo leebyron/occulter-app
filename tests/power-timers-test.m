@@ -24,7 +24,8 @@
 }
 - (void)run {
     [self sample:"Awake (no idle timer)" seconds:1 low:0 high:0];
-    minutes=5;
+    [awakeSession select:-1];
+    assert([awakeSession selectDelay:5]);
     activity=now();
     [self sample:"Awake (idle timer enabled)" seconds:2 low:3 high:5];
     flow.phase=ScreenHidden;

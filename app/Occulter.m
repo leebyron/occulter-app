@@ -64,7 +64,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     HideStarted, HideUnavailable, HideAwaitingAccess, HideBlockingFailed
 };
 
-@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate> {
+@interface AppDelegate : NSObject <NSApplicationDelegate,NSMenuDelegate,AwakeSessionDelegate> {
     CFMessagePortRef commandPort;
     NSStatusItem *item;
     KeepAwake *power;
@@ -83,12 +83,10 @@ typedef NS_ENUM(unsigned, HideResult) {
     NSTimer *poller,*curtainHeartbeat,*helperWatchdog;
     EventHotKeyRef hotkey;
     NSTimeInterval activity, ignoreUntil, lastWake;
-    NSInteger minutes, awakeMinutes;
-    NSTimer *awakeTimer, *countdownTimer;
+    AwakeSession *awakeSession;
+    NSTimer *countdownTimer;
     CountdownLabel *countdown;
     BOOL awakeHighlighted, durationHasFocus, menuTracking;
-    NSDate *awakeUntil;
-    NSTimeInterval originalAwakeSeconds;
     NSTimer *eyeAnimation, *poseTimer;
     NSInteger eyePose;
     CGFloat eyeLevel, rightEyeLevel, eyeTilt;
@@ -104,7 +102,7 @@ typedef NS_ENUM(unsigned, HideResult) {
     __weak LAContext *menuAuth;
     NSTimer *authTimeout;
     InputSample sample;
-    NSTimeInterval pausedAwake,pausedIdle,pausedAuth,lockRequestUntil;
+    NSTimeInterval pausedIdle,pausedAuth,lockRequestUntil;
     NSTimer *lockCheck;
     uint64_t lockObservation;
     double nextHeartbeat, lastHelperReply;
@@ -129,8 +127,15 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 
 @implementation AppDelegate
+- (instancetype)init {
+    if ((self=[super init])) {
+        awakeSession=[AwakeSession new];
+        awakeSession.delegate=self;
+    }
+    return self;
+}
 - (BOOL)stayAwakeActive {
-    return awakeMinutes!=0 || flow.temporaryAwake;
+    return awakeSession.choice!=0 || flow.temporaryAwake;
 }
 - (void)syncPower {
     BOOL enabled=!flow.pauses && [self stayAwakeActive];
@@ -138,7 +143,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (BOOL)advance:(SessionEvent)event {
     SessionPhase previous=flow.phase;
-    if (!advanceState(&flow,event,awakeMinutes!=0)) return NO;
+    if (!advanceState(&flow,event,awakeSession.choice!=0)) return NO;
     [self syncPower];
     os_log(occulterLog(),"Session event %{public}u moved from %{public}s to %{public}s",
         event,phaseName(previous),phaseName(flow.phase));
@@ -251,12 +256,12 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         cover.busy=YES;
         [curtainTracking cancelTracking];
         activity=now();
-        CGFloat target=poseLevel(awakeMinutes?alertPose(awakeUntil?awakeUntil.timeIntervalSinceNow:INFINITY,INFINITY):0);
+        CGFloat target=poseLevel(awakeSession.choice?alertPose(awakeSession.remaining,INFINITY):0);
         [cover animateTo:(EyePair){target,target} completion:^{
             if (self->flow.revision!=revision) return;
             self->activity=now();
             // Hand off to the actual status item without a second open animation.
-            int pose=self->awakeMinutes?alertPose(self->awakeUntil?self->awakeUntil.timeIntervalSinceNow:INFINITY,INFINITY):0;
+            int pose=self->awakeSession.choice?alertPose(self->awakeSession.remaining,INFINITY):0;
             [self->eyeAnimation invalidate];
             self->eyePose=pose;
             [self renderEyes:poseLevel(pose) right:poseLevel(pose) tilt:0];
@@ -403,7 +408,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (InputSource)sourceWithin:(double)window { return recentInputSource(window); }
 - (void)checkInputSince:(double)start {
-    if (flow.pauses || cover || (helper ? !pipe : !minutes)) return;
+    if (flow.pauses || cover || (helper ? !pipe : !awakeSession.idleMinutes)) return;
     NSTask *session=helper;
     uint64_t generation=sample.generation;
     double observed=now();
@@ -440,7 +445,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)evaluateIdle {
     if (flow.pauses || helper || cover) return;
-    if (minutes && now()-activity>=minutes*60) {
+    if (awakeSession.idleMinutes && now()-activity>=awakeSession.idleMinutes*60) {
         [self dark:0];
         return;
     }
@@ -478,7 +483,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 - (double)pollInterval {
     // At 50 ms, idle wakeups more than doubled in the hidden-screen benchmark.
     if (helper) return .12;
-    double remaining=MIN(minutes*60-(now()-activity),awakeUntil?awakeUntil.timeIntervalSinceNow:INFINITY);
+    double remaining=MIN(awakeSession.idleMinutes*60-(now()-activity),awakeSession.remaining);
     // Stay within the 650 ms attribution window, including the 100 ms delay.
     return remaining<=2?.125:remaining<=61?.25:.45;
 }
@@ -490,7 +495,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self scheduleAwakePose];
     [poller invalidate];
     poller=nil;
-    if (flow.pauses || cover || (!helper && !minutes)) return;
+    if (flow.pauses || cover || (!helper && !awakeSession.idleMinutes)) return;
     if (!blocker) beginInputSample(&sample,now(),helper!=nil);
     poller=[NSTimer timerWithTimeInterval:[self pollInterval] target:self
         selector:@selector(poll:) userInfo:nil repeats:YES];
@@ -685,7 +690,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
     [reconnect clear]; reconnect=nil;
     activity=now();
-    if (failed) minutes=0;
+    if (failed) [awakeSession suspendAutomaticHide];
     recoveryAttempts=0;
     if (earlyAuthResult && auth && !flow.pauses && cover)
         [self completeAuth:auth success:earlyAuthResult.boolValue];
@@ -751,7 +756,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!launched) {
         [self stopBlocking];
         [self advance:RestoreFinished];
-        failed=YES; helper=nil; pipe=nil; minutes=0;
+        failed=YES; helper=nil; pipe=nil; [awakeSession suspendAutomaticHide];
         if (flow.requiresAuth && !cover) { [self showCover]; [self prompt]; }
     } else {
         reconnect=[ReconnectCover new];
@@ -770,13 +775,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         if ([self dark:0]==HideBlockingFailed) { NSBeep(); [self showSettings:nil]; }
     }
 }
-- (NSArray<NSNumber *> *)idleChoices { return @[@1,@5,@10,@30,@0]; }
-- (void)timer:(NSMenuItem *)sender {
-    if (flow.pauses || ![self canSelectDelay:sender.tag]) return;
-    if (sender.tag || minutes) [NSUserDefaults.standardUserDefaults setInteger:(sender.tag?:minutes) forKey:@"LastIdleMinutes"];
-    [NSUserDefaults.standardUserDefaults setInteger:sender.tag forKey:@"IdleMinutes"];
-    minutes=sender.tag; activity=now(); [self schedule]; [self refresh];
+- (void)selectDelay:(NSInteger)delay {
+    if (flow.pauses || ![awakeSession selectDelay:delay]) return;
+    activity=now();
+    [self schedule];
+    [self refresh];
 }
+- (void)timer:(NSMenuItem *)sender { [self selectDelay:sender.tag]; }
 - (BOOL)installShortcut:(NSDictionary *)choice {
     if (helper || cover) return NO;
     // An empty dictionary is an explicit opt-out. A missing preference
@@ -824,8 +829,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)updateIcon {
     if (flow.pauses || !item) return;
-    double idle=minutes?minutes*60-(now()-activity):INFINITY;
-    double awake=awakeUntil?awakeUntil.timeIntervalSinceNow:INFINITY;
+    double idle=awakeSession.idleMinutes?awakeSession.idleMinutes*60-(now()-activity):INFINITY;
+    double awake=awakeSession.remaining;
     int pose=power.enabled && !helper && !cover?alertPose(awake,idle):0;
     // Keep the final motion on the countdown clock, including late idle polls.
     BOOL timedClose=pose==0 && power.enabled && !helper && !cover;
@@ -875,10 +880,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 // absolute awake deadline, including when automatic hiding is disabled.
 - (void)scheduleAwakePose {
     [poseTimer invalidate]; poseTimer=nil;
-    if (flow.pauses || !awakeUntil || minutes || helper || cover) return;
-    int pose=alertPose(awakeUntil.timeIntervalSinceNow,INFINITY);
+    if (flow.pauses || !awakeSession.deadline || awakeSession.idleMinutes || helper || cover) return;
+    int pose=alertPose(awakeSession.remaining,INFINITY);
     if (pose<=1) return;
-    NSDate *boundary=[awakeUntil dateByAddingTimeInterval:-(pose-1)/4.0+.001];
+    NSDate *boundary=[awakeSession.deadline dateByAddingTimeInterval:-(pose-1)/4.0+.001];
     __weak AppDelegate *owner=self;
     poseTimer=[[NSTimer alloc] initWithFireDate:boundary interval:0 repeats:NO block:^(NSTimer *timer) {
         [owner updateIcon];
@@ -886,82 +891,25 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }];
     [NSRunLoop.mainRunLoop addTimer:poseTimer forMode:NSRunLoopCommonModes];
 }
-// -1 means Always, 0 means Off. Timed choices have an absolute deadline.
-- (BOOL)canSelectDelay:(NSInteger)delay {
-    return delay==0 || awakeMinutes<0 || delay*60<originalAwakeSeconds;
+- (void)awakeSessionWillExpire {
+    // Finish the timed eye animation while the old deadline is still available.
+    [self updateIcon];
 }
-- (void)armAwakeTimer {
-    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    if (awakeUntil) {
-        [prefs setObject:@{@"minutes":@(awakeMinutes), @"until":awakeUntil, @"originalSeconds":@(originalAwakeSeconds)} forKey:@"AwakeSession"];
-        awakeTimer=[[NSTimer alloc] initWithFireDate:awakeUntil interval:0 target:self
-            selector:@selector(expireAwake:) userInfo:nil repeats:NO];
-        [NSRunLoop.mainRunLoop addTimer:awakeTimer forMode:NSRunLoopCommonModes];
-    } else {
-        [prefs removeObjectForKey:@"AwakeSession"];
-    }
-}
-- (void)applyAwake:(NSInteger)duration until:(NSDate *)end originalSeconds:(NSTimeInterval)seconds {
-    [awakeTimer invalidate];
-    awakeTimer=nil;
-    if (duration>0 && end.timeIntervalSinceNow<=0) duration=0;
-    // Explicit choices and timer expiration take precedence, even during authentication.
+- (void)awakeSessionDidChangeFromIdleMinutes:(NSInteger)previous {
     flow.temporaryAwake=NO;
-    awakeMinutes=duration;
-    awakeUntil=duration>0?end:nil;
-    // Eligibility belongs to the session, independent of countdown or pauses.
-    // Older Until sessions only have a deadline, so snapshot their remaining time once.
-    originalAwakeSeconds=duration==AwakeUntilTime ?
-        (seconds>0?seconds:end.timeIntervalSinceNow) : MAX(0,duration)*60;
-    [self armAwakeTimer];
     [self scheduleCountdown];
     [self syncPower];
-    // Only an explicit submenu choice replaces the saved delay.
-    NSInteger preferred=[NSUserDefaults.standardUserDefaults integerForKey:@"IdleMinutes"];
-    NSInteger active=[[self idleChoices] containsObject:@(preferred)] && [self canSelectDelay:preferred]?preferred:0;
-    if (minutes!=active) {
-        minutes=active;
-        if (minutes) activity=now();
+    if (previous!=awakeSession.idleMinutes) {
+        if (awakeSession.idleMinutes) activity=now();
         [self schedule];
     }
     [self scheduleAwakePose];
     [self updateIcon];
     [self refresh];
 }
-- (void)applyAwake:(NSInteger)duration until:(NSDate *)end {
-    [self applyAwake:duration until:end originalSeconds:0];
-}
-- (void)expireAwake:(NSTimer *)timer {
-    if (flow.pauses || timer!=awakeTimer) return;
-    [self updateIcon];
-    [self applyAwake:0 until:nil];
-}
-- (void)loadAwake {
-    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    NSDictionary *session=[prefs dictionaryForKey:@"AwakeSession"];
-    // A previous session being active is not an opt-in to automatic activation.
-    [prefs removeObjectForKey:@"KeepMacAwake"];
-    BOOL enabled=[prefs boolForKey:@"StayAwakeOnLaunch"] ||
-        [[prefs volatileDomainForName:NSArgumentDomain][@"ResumeAwake"] boolValue];
-    BOOL active=[session[@"until"] timeIntervalSinceNow]>0;
-    NSInteger saved=[session[@"minutes"] integerValue];
-    NSInteger duration=enabled?(active?saved:saved==AwakeUntilTime?0:-1):0;
-    [self applyAwake:duration until:session[@"until"] originalSeconds:[session[@"originalSeconds"] doubleValue]];
-}
-- (NSInteger)preferredUntilMinute {
-    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    NSNumber *stored=[prefs objectForKey:@"AwakeUntilMinute"];
-    if ([stored isKindOfClass:NSNumber.class] && stored.integerValue>=0 && stored.integerValue<1440)
-        return stored.integerValue;
-    NSInteger minute=minuteOfDay(NSCalendar.currentCalendar,NSDate.date);
-    return ((minute/60+1)*60)%1440;
-}
-- (NSDate *)preferredUntilDeadline {
-    return nextAwakeDeadline(NSCalendar.currentCalendar,NSDate.date,[self preferredUntilMinute]);
-}
 - (void)refreshUntil {
     if (!untilRow) return;
-    NSDate *date=awakeMinutes==AwakeUntilTime?awakeUntil:[self preferredUntilDeadline];
+    NSDate *date=awakeSession.choice==AwakeUntilTime?awakeSession.deadline:awakeSession.preferredUntilDeadline;
     [untilRow setDisplayedTime:date];
     untilRow.needsDisplay=YES;
 }
@@ -973,10 +921,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     NSNumber *picked=[picker trackFrom:untilRow initial:current];
     untilPicker=nil;
     if (!picked || flow.pauses || picked.integerValue==current) return;
-    [NSUserDefaults.standardUserDefaults setInteger:picked.integerValue forKey:@"AwakeUntilMinute"];
-    if (awakeMinutes==AwakeUntilTime && picked.integerValue!=current)
-        [self applyAwake:AwakeUntilTime until:[self preferredUntilDeadline]];
-    else [self refreshUntil];
+    [awakeSession editUntilMinute:picked.integerValue];
+    if (awakeSession.choice!=AwakeUntilTime) [self refreshUntil];
 }
 - (void)activateUntil {
     [self selectAwake:untilItem];
@@ -1017,28 +963,16 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     }
 }
 - (void)selectAwake:(NSMenuItem *)sender {
-    if (flow.pauses) return;
-    NSInteger duration=sender.tag;
-    [NSUserDefaults.standardUserDefaults setInteger:(duration?:-1) forKey:@"LastAwakeMinutes"];
-    NSDate *deadline=nil;
-    if (duration==AwakeUntilTime) deadline=[self preferredUntilDeadline];
-    else if (duration>0) deadline=[NSDate dateWithTimeIntervalSinceNow:duration*60];
-    [self applyAwake:duration until:deadline];
+    if (!flow.pauses) [awakeSession select:sender.tag];
+}
+- (void)toggleAwake {
+    if ([self stayAwakeActive]) [awakeSession stop];
+    else [awakeSession resumeLastChoice];
 }
 - (void)toggleParent:(NSMenuItem *)row {
     if (!row.enabled || flow.pauses) return;
-    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    if (row==keepAwake) {
-        NSInteger last=[prefs integerForKey:@"LastAwakeMinutes"];
-        if (!last || last < -1 || last>AwakeUntilTime) last=-1;
-        if ([self stayAwakeActive]) [self applyAwake:0 until:nil];
-        else if ([row.submenu itemWithTag:last]) [self selectAwake:[row.submenu itemWithTag:last]];
-        else [self applyAwake:last until:[NSDate dateWithTimeIntervalSinceNow:last*60]];
-    } else if (row==automatic) {
-        NSInteger last=[prefs integerForKey:@"LastIdleMinutes"];
-        if (!last || ![row.submenu itemWithTag:last] || ![self canSelectDelay:last]) last=1;
-        [self timer:[row.submenu itemWithTag:minutes?0:last]];
-    }
+    if (row==keepAwake) [self toggleAwake];
+    else if (row==automatic) [self selectDelay:awakeSession.idleMinutes?0:awakeSession.lastDelay];
 }
 - (void)handleMenuRelease:(NSEvent *)event {
     NSWindow *window=shortcutRow.window;
@@ -1063,13 +997,13 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)updateCountdown {
     if (!keepAwake || flow.pauses) return;
-    if (!awakeUntil) {
+    if (!awakeSession.deadline) {
         [countdown removeFromSuperview];
         countdown.stringValue=@"";
-        keepAwake.accessibilityValue=flow.temporaryAwake?@"While Hidden":awakeMinutes?@"Always":@"Off";
+        keepAwake.accessibilityValue=flow.temporaryAwake?@"While Hidden":awakeSession.choice?@"Always":@"Off";
         return;
     }
-    NSString *value=countdownText(awakeUntil.timeIntervalSinceNow);
+    NSString *value=countdownText(awakeSession.remaining);
     // Leave submenu tracking and the disclosure arrow to AppKit.
     NSFont *font=[NSFont menuFontOfSize:0];
     NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
@@ -1098,7 +1032,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [self updateCountdown];
     keepAwake.state=[self stayAwakeActive]?NSControlStateValueOn:NSControlStateValueOff;
     for (NSMenuItem *entry in keepAwake.submenu.itemArray)
-        entry.state=!flow.temporaryAwake && entry.tag==awakeMinutes;
+        entry.state=!flow.temporaryAwake && entry.tag==awakeSession.choice;
     [self refreshUntil];
     [shortcutRow configure:toggle.title keys:hotkey?shortcutTitle(combination):@""];
     shortcutRow.needsDisplay=YES;
@@ -1117,10 +1051,10 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)refreshDelayChoices {
     BOOL hasDelay=NO;
-    automatic.state=minutes?NSControlStateValueOn:NSControlStateValueOff;
+    automatic.state=awakeSession.idleMinutes?NSControlStateValueOn:NSControlStateValueOff;
     for (NSMenuItem *entry in automatic.submenu.itemArray) {
-        entry.state=minutes==entry.tag;
-        BOOL selectable=!helper && !cover && [self canSelectDelay:entry.tag];
+        entry.state=awakeSession.idleMinutes==entry.tag;
+        BOOL selectable=!helper && !cover && [awakeSession canSelectDelay:entry.tag];
         entry.enabled=selectable;
         if (selectable && entry.tag>0) hasDelay=YES;
     }
@@ -1165,7 +1099,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     automatic.submenu=[NSMenu new];
     automatic.submenu.autoenablesItems=NO;
     automatic.submenu.delegate=self;
-    for (NSNumber *n in [self idleChoices]) {
+    for (NSNumber *n in AwakeSession.idleChoices) {
         NSMenuItem *entry=[automatic.submenu addItemWithTitle:n.intValue?[NSString stringWithFormat:@"%@ min",n]:@"Off" action:@selector(timer:) keyEquivalent:@""];
         entry.tag=n.intValue; entry.target=self;
     }
@@ -1203,8 +1137,8 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
 }
 - (void)scheduleCountdown {
     [countdownTimer invalidate]; countdownTimer=nil;
-    if (!menuTracking || flow.pauses || !awakeUntil) return;
-    double remaining=awakeUntil.timeIntervalSinceNow;
+    if (!menuTracking || flow.pauses || !awakeSession.deadline) return;
+    double remaining=awakeSession.remaining;
     if (remaining<=0) return;
     double period=remaining>900?60:1;
     double delay=remaining-(ceil(remaining/period)-1)*period+.01;
@@ -1285,10 +1219,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     if (!changed) return;
     os_log_info(occulterLog(),"Pause reasons %{public}lu",(unsigned long)flow.pauses);
     if (flow.pauses) {
-        pausedAwake=MAX(0,awakeUntil.timeIntervalSinceNow);
-        pausedIdle=minutes?MAX(0,now()-activity):0;
+        [awakeSession pause];
+        pausedIdle=awakeSession.idleMinutes?MAX(0,now()-activity):0;
         pausedAuth=authTimeout.valid?MAX(.01,authTimeout.fireDate.timeIntervalSinceNow):0;
-        [awakeTimer invalidate]; awakeTimer=nil;
         [poller invalidate]; poller=nil;
         [poseTimer invalidate]; poseTimer=nil;
         [eyeAnimation invalidate]; eyeAnimation=nil;
@@ -1303,15 +1236,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
         return;
     }
     activity=now()-pausedIdle;
-    if (awakeUntil) {
-        if (awakeMinutes==AwakeUntilTime) {
-            if (awakeUntil.timeIntervalSinceNow>0) [self armAwakeTimer];
-            else [self applyAwake:0 until:nil];
-        } else if (pausedAwake>0) {
-            awakeUntil=[NSDate dateWithTimeIntervalSinceNow:pausedAwake];
-            [self armAwakeTimer];
-        } else [self applyAwake:0 until:nil];
-    }
+    [awakeSession resume];
     [self syncPower];
     if (cover) {
         [cover tickClock];
@@ -1367,7 +1292,7 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{@"AuthenticateOnRestore":@YES}];
     power=[KeepAwake new];
     item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
-    [self loadAwake];
+    [awakeSession load];
     EventTypeSpec type={kEventClassKeyboard,kEventHotKeyPressed};
     InstallApplicationEventHandler(key,1,&type,(__bridge void *)self,NULL);
     settings=[OcculterSettings new];
@@ -1399,10 +1324,9 @@ static OSStatus key(EventHandlerCallRef next,EventRef event,void *ctx) {
     // Import the in-memory selection when upgrading from an older build.
     NSDictionary *args=[NSUserDefaults.standardUserDefaults volatileDomainForName:NSArgumentDomain];
     NSInteger delay=[args[@"ResumeIdleMinutes"] integerValue];
-    NSMenuItem *selection=[automatic.submenu itemWithTag:delay];
-    if (delay>0 && selection && [self canSelectDelay:delay]) {
-        [self timer:selection];
-        fprintf(stderr,"Resumed %ld min idle delay\n",(long)minutes);
+    if (delay>0 && [awakeSession canSelectDelay:delay]) {
+        [self selectDelay:delay];
+        fprintf(stderr,"Resumed %ld min idle delay\n",(long)awakeSession.idleMinutes);
     }
     [self retryRestore];
     [self refresh];
