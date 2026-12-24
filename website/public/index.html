@@ -63,13 +63,13 @@
         <button class="stay" aria-pressed="false" aria-controls="durations" aria-expanded="false">Stay Awake <span class="remaining"></span><span class="chevron"></span></button>
         <hr>
         <button class="hide">Hide Screen <span>⌃⌥⌘S</span></button>
-        <button disabled class="after">Hide Screen After <span class="chevron"></span></button>
+        <button disabled class="after" aria-pressed="false" aria-controls="delays" aria-expanded="false">Hide Screen After <span class="chevron"></span></button>
         <hr>
         <button disabled>About Occulter… <span>v0.120</span></button>
         <button disabled>Settings… <span>⌘ ,</span></button>
         <button disabled>Quit <span>⌘Q</span></button>
       </div>
-      <div class="panel durations" id="durations" role="group" aria-label="Stay Awake" hidden>
+      <div class="panel submenu" id="durations" role="group" aria-label="Stay Awake" hidden>
         <button data-duration="-1">Always</button>
         <button data-duration="5">5m</button>
         <button data-duration="15">15m</button>
@@ -78,6 +78,13 @@
         <button data-duration="360">6h</button>
         <button data-duration="until">Until <span></span></button>
         <button data-duration="0">Off</button>
+      </div>
+      <div class="panel submenu delays" id="delays" role="group" aria-label="Hide Screen After" hidden>
+        <button data-delay="1">1 min</button>
+        <button data-delay="5">5 min</button>
+        <button data-delay="10">10 min</button>
+        <button data-delay="30">30 min</button>
+        <button data-delay="0">Off</button>
       </div>
       <button class="black" aria-label="Wake the hidden screen" hidden></button>
       <div class="auth" role="status" hidden>

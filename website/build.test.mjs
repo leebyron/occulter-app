@@ -44,10 +44,18 @@ test("published URLs follow content changes through CSS and the halo preload", t
   assert.match(read("_headers"), /\/assets\/\*\s+Cache-Control: public, max-age=31536000, immutable/);
 });
 
-test("the demo starts with Hide Screen available and the Stay Awake choices in menu order", () => {
+test("the demo starts with Hide Screen available and both submenus in app order", () => {
   const html = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
   assert.match(html, /<button class="hide">Hide Screen/);
   assert.match(html, /aria-controls="durations"/);
-  assert.deepEqual([...html.matchAll(/data-duration="([^"]+)"/g)].map(match => match[1]),
-    ["-1", "5", "15", "30", "60", "360", "until", "0"]);
+  assert.match(html, /disabled class="after"[^>]*aria-controls="delays"/);
+  const options = name => [...html.matchAll(new RegExp('data-' + name + '="([^"]+)">([^<]+)', 'g'))]
+    .map(([, value, label]) => [value, label.trim()]);
+  assert.deepEqual(options("duration"), [
+    ["-1", "Always"], ["5", "5m"], ["15", "15m"], ["30", "30m"],
+    ["60", "1h"], ["360", "6h"], ["until", "Until"], ["0", "Off"],
+  ]);
+  assert.deepEqual(options("delay"), [
+    ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"], ["0", "Off"],
+  ]);
 });

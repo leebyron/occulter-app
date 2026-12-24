@@ -4,7 +4,8 @@
   const get = selector => demo.querySelector(selector);
   const screen = get(".screen"), status = get(".status"), panel = get(".panel");
   const stay = get(".stay"), hide = get(".hide"), black = get(".black");
-  const durations = get(".durations"), choices = [...durations.children];
+  const after = get(".after"), durations = get("#durations"), delays = get("#delays");
+  const submenus = new Map([[stay, durations], [after, delays]]);
   const until = get('[data-duration="until"]'), hour = get('[data-duration="60"]');
   const auth = get(".auth"), cursor = get(".pointer"), eyes = get(".status .eyes");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,20 +31,23 @@
   }
   new ResizeObserver(alignMenu).observe(get("time"));
   new ResizeObserver(alignMenu).observe(screen);
-  let closeTimer, untilTime;
-  function submenu(open) {
+  let closeTimer, untilTime, activeRow;
+  function submenu(row) {
     clearTimeout(closeTimer);
-    durations.hidden = !open;
-    stay.setAttribute("aria-expanded", open);
+    activeRow = row;
+    for (const [button, list] of submenus) {
+      list.hidden = button !== row;
+      button.setAttribute("aria-expanded", button === row);
+    }
     hour.classList.remove("over");
-    if (open && selection !== "until") {
+    if (row === stay && selection !== "until") {
       untilTime = new Date();
       untilTime.setHours(untilTime.getHours()+1, 0, 0, 0);
       until.querySelector("span").textContent = time.format(untilTime).replace(/\s/, "\u202f");
     }
   }
   function menu(open) {
-    submenu(false);
+    submenu();
     if (open) alignMenu();
     panel.hidden = !open;
     status.setAttribute("aria-expanded", open);
@@ -80,6 +84,23 @@
     if (deadline && visible && !document.hidden)
       tick = setTimeout(countdown, (seconds <= 900 ? 1 : (seconds-1)%60+1) * 1000);
   }
+  let preferredDelay = "0", lastDelay = "1", idleTimer;
+  function resetIdleTimer() {
+    clearTimeout(idleTimer);
+    if (screen.dataset.stage === "desktop" && after.getAttribute("aria-pressed") === "true")
+      idleTimer = setTimeout(() => stage("dark"), preferredDelay * 60000);
+  }
+  function updateDelay() {
+    const value = delays.querySelector(`[data-delay="${preferredDelay}"]:enabled`) ? preferredDelay : "0";
+    after.setAttribute("aria-pressed", value !== "0");
+    for (const choice of delays.children) choice.setAttribute("aria-pressed", choice.dataset.delay === value);
+    resetIdleTimer();
+  }
+  function chooseDelay(value) {
+    preferredDelay = value;
+    if (value !== "0") lastDelay = value;
+    updateDelay();
+  }
   function awake(value) {
     const on = value !== "0";
     if (on !== (selection !== "0") && screen.dataset.stage === "desktop")
@@ -89,8 +110,14 @@
     if (value === "until" && untilTime <= Date.now()) untilTime.setDate(untilTime.getDate()+1);
     deadline = value === "until" ? +untilTime : value > 0 ? Date.now() + value * 60000 : 0;
     stay.setAttribute("aria-pressed", on);
-    get(".after").classList.toggle("available", on && (!deadline || deadline - Date.now() > 60000));
-    for (const choice of choices) choice.setAttribute("aria-pressed", choice.dataset.duration === value);
+    // Like AwakeSession, compare against the original duration, not the countdown.
+    const length = value === "until" ? deadline - Date.now() : value === "-1" ? Infinity : value * 60000;
+    for (const choice of delays.children)
+      choice.disabled = choice.dataset.delay !== "0" && choice.dataset.delay * 60000 >= length;
+    after.disabled = delays.firstElementChild.disabled;
+    if (after.disabled && activeRow === after) submenu();
+    updateDelay();
+    for (const choice of durations.children) choice.setAttribute("aria-pressed", choice.dataset.duration === value);
     countdown();
   }
   function stage(name) {
@@ -98,6 +125,7 @@
     menu(false);
     const previous = screen.dataset.stage;
     screen.dataset.stage = name;
+    resetIdleTimer();
     status.disabled = name !== "desktop";
     black.hidden = name !== "dark";
     auth.hidden = name !== "auth";
@@ -137,10 +165,10 @@
     [520, () => menu(true)],
     [620, () => pointAt(stay, 108)],
     [540, () => stay.classList.add("over")],
-    [500, () => submenu(true)],
+    [500, () => submenu(stay)],
     [650, () => { stay.classList.remove("over"); pointAt(hour, 58); }],
     [530, () => hour.classList.add("over")],
-    [750, () => { awake("60"); submenu(false); }],
+    [750, () => { awake("60"); submenu(); }],
     [500, () => { stay.classList.remove("over"); pointAt(hide, 115); }],
     [680, () => hide.classList.add("over")],
     [1650, () => stage("dark")],
@@ -193,34 +221,49 @@
       if (manual && !screen.matches(":hover, :focus-within")) resume();
     });
   });
+  for (const type of ["pointermove", "pointerdown", "keydown", "wheel"])
+    screen.addEventListener(type, resetIdleTimer, {passive:true});
   screen.addEventListener("keydown", event => {
-    if (event.target === stay && event.key === "ArrowRight") {
+    const list = submenus.get(activeRow);
+    if (submenus.has(event.target) && event.key === "ArrowRight") {
       event.preventDefault();
-      submenu(true);
-      durations.querySelector('[aria-pressed=true]').focus();
-    } else if (!durations.hidden && ["Escape", "ArrowLeft"].includes(event.key)) {
-      submenu(false);
-      stay.focus();
-    } else if (durations.contains(event.target) && ["ArrowDown","ArrowUp"].includes(event.key)) {
+      submenu(event.target);
+      submenus.get(event.target).querySelector('[aria-pressed=true]').focus();
+    } else if (list && ["Escape", "ArrowLeft"].includes(event.key)) {
+      activeRow.focus();
+      submenu();
+    } else if (list?.contains(event.target) && ["ArrowDown","ArrowUp"].includes(event.key)) {
       event.preventDefault();
+      const choices = [...list.querySelectorAll("button:enabled")];
       const index = choices.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
       choices[(index + choices.length) % choices.length].focus();
     } else if (event.key === "Escape" && !panel.hidden) { menu(false); status.focus(); }
   });
   status.onclick = () => menu(panel.hidden);
-  for (const element of [stay, durations]) {
-    element.onpointerenter = event => { if (event.pointerType === "mouse") submenu(true); };
-    element.onpointerleave = () => { closeTimer = setTimeout(() => submenu(false), 240); };
+  for (const [row, list] of submenus) {
+    for (const element of [row, list]) {
+      element.onpointerenter = event => {
+        if (event.pointerType === "mouse" && !row.disabled) submenu(row);
+      };
+      element.onpointerleave = event => {
+        if (event.pointerType === "mouse" && activeRow === row)
+          closeTimer = setTimeout(() => submenu(), 240);
+      };
+    }
+    row.onclick = event => {
+      if (event.pointerType === "touch" || event.target.matches(".chevron")) return submenu(row);
+      if (row === stay) awake(selection === "0" ? last : "0");
+      else if (row.getAttribute("aria-pressed") === "true") chooseDelay("0");
+      else chooseDelay(delays.querySelector(`[data-delay="${lastDelay}"]:enabled`) ? lastDelay : "1");
+      submenu();
+    };
+    for (const choice of list.children) choice.onclick = event => {
+      if (row === stay) awake(choice.dataset.duration);
+      else chooseDelay(choice.dataset.delay);
+      submenu();
+      if (!event.detail) row.focus();
+    };
   }
-  stay.onclick = event => {
-    if (event.pointerType === "touch" || event.target.matches(".chevron")) submenu(true);
-    else { awake(selection === "0" ? last : "0"); submenu(false); }
-  };
-  for (const choice of choices) choice.onclick = event => {
-    awake(choice.dataset.duration);
-    submenu(false);
-    if (!event.detail) stay.focus();
-  };
   hide.onclick = event => { stage("dark"); if (!event.detail) black.focus(); };
   black.onclick = () => stage("auth");
   screen.onclick = event => { if (!event.target.closest(".bar button, .panel")) menu(false); };
