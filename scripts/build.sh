@@ -8,8 +8,12 @@ version=${OCCULTER_VERSION:-0.120}
 out=${OCCULTER_OUTPUT:-build}
 app="$out/Occulter.app"
 
+. ./scripts/sparkle.sh
 export MACOSX_DEPLOYMENT_TARGET=13.0
 mkdir -p "$app"/Contents/Helpers "$app"/Contents/MacOS "$app"/Contents/Resources
+mkdir -p "$app/Contents/Frameworks"
+ditto "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+cp "$sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE"
 sh app/Artwork/build-icon.sh
 cp build/Occulter.icns "$app"/Contents/Resources/
 cat >"$app"/Contents/Info.plist <<PLIST
@@ -26,6 +30,12 @@ cat >"$app"/Contents/Info.plist <<PLIST
 <key>NSBluetoothAlwaysUsageDescription</key><string>Occulter uses Bluetooth to detect when you walk away with your selected device and hide the screen.</string>
 <key>NSAppleEventsUsageDescription</key><string>Occulter asks macOS to confirm when you choose Restart or Shut Down.</string>
 <key>LSMinimumSystemVersion</key><string>${MACOSX_DEPLOYMENT_TARGET}</string>
+<key>SUFeedURL</key><string>https://github.com/leebyron/occulter-app/releases/latest/download/appcast-$arch.xml</string>
+<key>SUPublicEDKey</key><string>GQfG3IdS1UFF2V9Xiew8EH3r30OITOy6T26gMUEf2Us=</string>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUAutomaticallyUpdate</key><true/>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
@@ -33,9 +43,9 @@ PLIST
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/occulter-intents.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 target="$arch-apple-macosx$MACOSX_DEPLOYMENT_TARGET"
-clang -target "$target" -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -Iapp -c app/Occulter.m -o "$tmp/OcculterApp.o"
+clang -target "$target" -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -F "$sparkle" -Iapp -c app/Occulter.m -o "$tmp/OcculterApp.o"
 for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m app/Automation/*.m app/Settings/*.m; do
-    clang -target "$target" -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c -Iapp "$source" -o "$tmp/${source##*/}.o"
+    clang -target "$target" -Werror=unguarded-availability-new -O2 -fobjc-arc -Wall -c -F "$sparkle" -Iapp "$source" -o "$tmp/${source##*/}.o"
 done
 printf '%s\n' '["AppIntent","AppShortcutsProvider","AppEnum","AppEntity","AppShortcut","AppIntentsPackage"]' > "$tmp/protocols.json"
 printf '%s\n' "$PWD/app/Automation/OcculterIntents.swift" > "$tmp/sources"
@@ -44,7 +54,8 @@ xcrun swiftc -O -target "$target" -parse-as-library -module-name Occulter -impor
     -Xfrontend -const-gather-protocols-file -Xfrontend "$tmp/protocols.json" \
     -emit-const-values-path "$tmp/Occulter.swiftconstvalues" \
     -c app/Automation/OcculterIntents.swift -o "$tmp/Occulter.o"
-xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/OcculterApp.o" "$tmp"/*.m.o -framework Cocoa -framework Carbon -framework LocalAuthentication \
+xcrun swiftc -target "$target" "$tmp/Occulter.o" "$tmp/OcculterApp.o" "$tmp"/*.m.o -F "$sparkle" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+    -framework Cocoa -framework Carbon -framework LocalAuthentication \
     -framework IOKit -framework QuartzCore -framework CoreBluetooth -framework ServiceManagement -o "$app"/Contents/MacOS/Occulter
 xcrun appintentsmetadataprocessor --module-name Occulter --platform-family macOS \
     --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
@@ -63,6 +74,11 @@ if [ "${OCCULTER_DISTRIBUTION:-0}" = 1 ]; then
     test "$identity" != -
     set -- --options runtime --timestamp
 fi
+framework="$app/Contents/Frameworks/Sparkle.framework"
+for component in XPCServices/Downloader.xpc XPCServices/Installer.xpc Autoupdate Updater.app; do
+    codesign --force "$@" -s "$identity" "$framework/Versions/B/$component"
+done
+codesign --force "$@" -s "$identity" "$framework"
 codesign --force "$@" -s "$identity" "$app"/Contents/Helpers/occulter
 codesign --force "$@" -s "$identity" "$app"
 codesign --verify --deep --strict "$app"

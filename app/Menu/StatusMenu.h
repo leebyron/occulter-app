@@ -8,7 +8,7 @@
 @end
 
 typedef struct {
-    BOOL paused, covered, requiresAuth, temporaryAwake, powerEnabled;
+    BOOL paused, covered, requiresAuth, temporaryAwake, powerEnabled, canRestartToUpdate;
     NSTimeInterval idleRemaining;
 } StatusMenuState;
 
@@ -23,6 +23,7 @@ typedef NS_ENUM(unsigned, StatusMenuWarning) {
 - (void)toggleAwake;
 - (void)selectDelay:(NSInteger)delay;
 - (void)toggle:(id)sender;
+- (void)restartToUpdate:(id)sender;
 - (void)showAbout:(id)sender;
 - (void)showSettings:(id)sender;
 @end

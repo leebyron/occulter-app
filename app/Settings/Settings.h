@@ -2,8 +2,11 @@
 #import "Session/Proximity.h"
 #import "Input/ShortcutRegistration.h"
 
+@class SPUUpdater;
+
 /// Shared Settings popover. A provisional permission grant blocks new hides.
 @interface OcculterSettings : NSObject
+@property(nonatomic,strong) SPUUpdater *updater;
 @property(nonatomic,strong) id<ShortcutSelection> shortcut;
 @property(readonly) BOOL awaitingAccess;
 @property(nonatomic,strong) Proximity *proximity;

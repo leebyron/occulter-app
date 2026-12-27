@@ -37,7 +37,7 @@ jobs:
       - name: Sign, notarize and verify both downloads
         if: github.event_name == 'push'
         run: caffeinate -i ./scripts/package.sh "$GITHUB_REF_NAME"
-      - name: Publish the pair
+      - name: Publish both downloads and signed Sparkle feeds
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,4 +47,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
             --title "Occulter ${GITHUB_REF_NAME#v}" \
             "build/release/Occulter-${GITHUB_REF_NAME#v}-arm64.zip" \
-            "build/release/Occulter-${GITHUB_REF_NAME#v}-x86_64.zip" build/release/SHA256SUMS
+            "build/release/Occulter-${GITHUB_REF_NAME#v}-x86_64.zip" build/release/SHA256SUMS \
+            build/release/appcast-arm64.xml build/release/appcast-x86_64.xml

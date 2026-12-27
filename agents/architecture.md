@@ -8,6 +8,12 @@ Source folders group Session (timers and power), Display (helper and recovery), 
 
 On the first launch of each CFBundleShortVersionString, show Settings after attaching the status menu. Record successful presentations in SettingsShownVersions independently of Launch at Login. Ignore outside clicks and deactivation during this presentation, including across permission prompts. The eyes and Escape still dismiss it. Hiding the screen still closes Settings. Normal dismissal rules below apply to subsequent presentations.
 
+## Updates
+
+The menu process starts Sparkle’s standard updater after session setup. Settings uses Sparkle’s persisted automatic check preference. The app defaults to automatic checks and downloads. Turning checks off leaves an already staged installation intact.
+
+Sparkle calls willInstallUpdateOnQuit after staging. Hold its immediate installation block for Restart to Update. Return YES to keep Sparkle from presenting a separate reminder. The regular menu and action both consult canRestartToUpdate. Only an unpaused Awake session with no helper, cover, authentication requirement or outstanding recovery qualifies. Reject new hides while relaunch is pending. The curtain menu has no update action.
+
 ## Session lifecycle
 
 - AwakeSession.m owns the explicit Stay Awake choice, saved preferences, deadline, expiration timer and Hide Screen After eligibility. Fixed timers freeze across pauses. Until keeps its wall-clock deadline. The original duration determines which automatic hide delays remain selectable. Preserve the preferred delay when temporarily unavailable. Choosing Off resets the next toggle to Always. Stopping or expiring preserves the last choice.

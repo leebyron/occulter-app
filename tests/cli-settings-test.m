@@ -19,6 +19,12 @@ static NSString *testTranslation(NSString *key) {
 
 #import "shortcut-fixture.h"
 
+@interface TestUpdater : NSObject
+@property BOOL automaticallyChecksForUpdates;
+@end
+@implementation TestUpdater
+@end
+
 @interface EnabledLoginItem : LoginItem
 @end
 @implementation EnabledLoginItem
@@ -81,6 +87,8 @@ static NSString *testTranslation(NSString *key) {
         if ([view isKindOfClass:NSStackView.class]) label=(NSStackView *)view;
     assert(label.arrangedSubviews.count==3);
     assert(NSMidY(awakeOnLaunch.frame)-NSMidY(cliSwitch.frame)==46);
+    assert(NSEqualRects(automaticUpdate.frame,NSOffsetRect(cliSwitch.frame,0,-46)));
+    assert(NSMinY(automaticUpdate.frame)>=0);
     assert(NSMaxX(label.frame)<NSMinX(cliSwitch.frame));
     for (NSView *part in label.arrangedSubviews) {
         NSRect frame=[pane convertRect:part.bounds fromView:part];
@@ -132,6 +140,17 @@ static NSString *testTranslation(NSString *key) {
     [self syncLogin];
     [self stopRecording];
     assert(cliSwitch.state==NSControlStateValueOff);
+    self.updater=(id)[TestUpdater new];
+    assert([automaticUpdate.accessibilityLabel isEqual:@"Automatically Update"]);
+    automaticUpdate.state=NSControlStateValueOn;
+    [self toggleAutomaticUpdate:automaticUpdate];
+    assert(self.updater.automaticallyChecksForUpdates);
+    automaticUpdate.state=NSControlStateValueOff;
+    [self syncLaunchPreference];
+    assert(automaticUpdate.state==NSControlStateValueOn);
+    automaticUpdate.state=NSControlStateValueOff;
+    [self toggleAutomaticUpdate:automaticUpdate];
+    assert(!self.updater.automaticallyChecksForUpdates);
     NSSize initialSize=popover.contentSize;
     assert([record.title isEqual:@"⌃⌥⌘S"] && !clearButton.hidden);
     [self clearShortcut:nil];

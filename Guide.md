@@ -4,6 +4,12 @@
 
 Unzip the download, drag Occulter into Applications, and open it. Settings opens automatically the first time you launch each version. Click the eyes in the menu bar to close Settings. Click them again to open the menu.
 
+## Update Occulter
+
+**Settings… → Automatically Update** is on by default. Occulter checks for updates in the background and downloads them when available. Turn it off to stop future checks.
+
+Once an update is ready, choose **Restart to Update** below **Quit** to reopen Occulter in the new version. This option appears only while your screen is visible and authentication is complete. If you quit normally, Occulter installs the update without reopening.
+
 ## Hide and show the screen
 
 - **Hide** — Choose **Hide Screen** or press **⌃⌥⌘S**. If you customize the shortcut, **✦** stands for **⌃⌥⇧⌘**. Your Mac stays awake while the screen is dark. If a timer is already running, it keeps its original deadline.

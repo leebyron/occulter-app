@@ -43,7 +43,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     NSMenuItem *keepAwake,*untilItem;
     UntilRow *untilRow;
     UntilTimePicker *untilPicker;
-    NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem;
+    NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem, *restartItem;
     ShortcutRow *shortcutRow;
     BOOL awakeHighlighted, durationHasFocus, menuTracking;
     NSTimer *eyeAnimation, *poseTimer;
@@ -305,6 +305,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     }
     aboutItem.enabled=settingsItem.enabled=!state.covered;
     [keepAwake.menu itemWithTitle:@"Quit"].enabled=!state.requiresAuth;
+    restartItem.hidden=!state.canRestartToUpdate;
     [self refreshDelayChoices:!state.covered];
     // Both custom rows follow AppKit's shared checkmark column.
     if (hadCheckmark!=(keepAwake.state || automatic.state)) {
@@ -377,6 +378,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     aboutItem.view=aboutRow;
     settingsItem=[menu addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","];
     [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"].target=NSApp;
+    restartItem=[menu addItemWithTitle:@"Restart to Update" action:@selector(restartToUpdate:) keyEquivalent:@""];
+    restartItem.hidden=YES;
     for (NSMenuItem *entry in menu.itemArray) if (entry.action && !entry.target) entry.target=delegate;
     return menu;
 }

@@ -22,6 +22,7 @@
 - (void)toggleAwake { toggles++; }
 - (void)selectDelay:(NSInteger)value { delay=value; }
 - (void)toggle:(id)sender { hides++; }
+- (void)restartToUpdate:(id)sender { abort(); }
 - (void)showAbout:(id)sender { about++; }
 - (void)showSettings:(id)sender { settings++; }
 - (void)run {

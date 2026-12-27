@@ -12,6 +12,8 @@ cd occulter-app
 open build/Occulter.app
 ```
 
+The first build or fixture run downloads the pinned Sparkle binary archive from GitHub into build/. scripts/sparkle.sh checks its SHA-256. The app embeds the framework, its signed helpers and the license. Run `./scripts/run-tests.sh update status-menu cli-settings` to exercise staging, menu visibility, stale clicks, restart routing and the preference without starting an updater.
+
 To cross-compile for Intel, run `OCCULTER_ARCH=x86_64 ./scripts/build.sh`. Live testing has been on Apple silicon. Native Intel hardware and macOS 13 still need validation. See [Release from a tag](#release-from-a-tag) for packaging both architectures.
 
 For regular use, quit the test copy while the screen is visible and move Occulter.app into Applications before enabling login or Terminal integration.
@@ -80,7 +82,7 @@ untrusted code for this runner or add a pull request trigger to the release job.
 
 Run **Release Occulter** manually on main for native fixtures and ad hoc packaging
 of both architectures. Locally use `./scripts/package.sh`. Check both extracted
-CLIs and signatures. Intel runs through Rosetta here. Check display hardware on
+CLIs and signatures. A dry run signs both ZIPs and appcasts with a disposable key. These feeds are only for packaging tests. Intel runs through Rosetta here. Check display hardware on
 a real Intel Mac separately.
 
 For a final release push a new `vMAJOR.MINOR` or `vMAJOR.MINOR.PATCH` tag
@@ -89,6 +91,8 @@ without leading zeros. Other v-number tags fail validation. The tag supplies the
 marketing version. The build number is 120 plus the workflow run number.
 The workflow signs both executables with hardened runtime and timestamps,
 notarizes each app, staples it and verifies the extracted ZIP with Gatekeeper.
-Only then does it publish both versioned ZIPs and SHA256SUMS together.
+The release signer uses the Sparkle Keychain account `com.leebyron.occulter` on this Mac. Keep a secure backup separate from the repo. Confirm `build/sparkle-2.10.1/bin/generate_keys --account com.leebyron.occulter -p` matches SUPublicEDKey and authorize sign_update for unattended use before tagging. Do not generate a replacement key for an existing release.
+
+After stapling, package.sh signs and verifies each final ZIP and its appcast. The workflow publishes both versioned ZIPs, SHA256SUMS, appcast-arm64.xml and appcast-x86_64.xml together. Each build reads its architecture’s feed from GitHub Releases at `releases/latest/download/appcast-ARCH.xml`. The enclosure must point to the matching ZIP under its immutable version tag. After publication, fetch both latest feeds and verify their signatures, build numbers and ZIP lengths. Check a previous Sparkle-enabled build on a disposable Mac. Wait for Restart to Update, confirm it disappears throughout hiding and authentication, then restart from the visible desktop and verify the new build. Releases predating Sparkle need one manual upgrade.
 Inspect any draft left after an upload failure before retrying. Never replace
 published assets. Check the website redirects after publication.

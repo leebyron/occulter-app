@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <Sparkle/Sparkle.h>
 #import <libproc.h>
 #import <math.h>
 #import <unistd.h>
@@ -34,7 +35,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 @interface AppDelegate : NSObject <NSApplicationDelegate, CommandDelegate,
     SystemSessionDelegate, DisplayRecoveryDelegate, InputMonitorDelegate,
     StatusMenuDelegate, ShortcutRegistrationDelegate, AwakeSessionDelegate,
-    DisplayHelperDelegate, AuthenticationDelegate> {
+    DisplayHelperDelegate, AuthenticationDelegate, SPUUpdaterDelegate> {
+    SPUStandardUpdaterController *updates;
+    void (^installUpdate)(void);
+    BOOL restarting;
     CommandServer *commands;
     NSStatusItem *item;
     StatusMenu *statusMenu;
@@ -466,7 +470,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     return (flow.phase==Reblanking) || [NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
 }
 - (HideResult)dark:(int)duration {
-    if (flow.pauses || helper || (flow.phase!=Awake && flow.phase!=Reblanking)) return HideUnavailable;
+    if (restarting || flow.pauses || helper || (flow.phase!=Awake && flow.phase!=Reblanking)) return HideUnavailable;
     if (recovery.incomplete) { [recovery retry]; return HideUnavailable; }
     // The switch is provisional during setup. Leave the guide open even
     // when a shortcut or an idle timer requests a hide.
@@ -556,11 +560,34 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     [statusMenu sessionChanged];
 }
 - (void)refresh { [statusMenu refresh]; }
+// Sparkle stages the update for normal quit. Only the visible desktop can
+// request an immediate relaunch, even if menu tracking outlives that state.
+- (BOOL)updater:(SPUUpdater *)updater willInstallUpdateOnQuit:(SUAppcastItem *)item
+        immediateInstallationBlock:(void (^)(void))install {
+    installUpdate=[install copy];
+    [statusMenu refresh];
+    return YES;
+}
+- (void)updater:(SPUUpdater *)updater didAbortWithError:(NSError *)error {
+    restarting=NO;
+    installUpdate=nil;
+    [statusMenu refresh];
+}
+- (BOOL)canRestartToUpdate {
+    return installUpdate && !restarting && flow.phase==Awake && !flow.pauses &&
+        !flow.requiresAuth && !helper && !cover && !recovery.incomplete;
+}
+- (void)restartToUpdate:(id)sender {
+    if (![self canRestartToUpdate]) return;
+    restarting=YES;
+    [statusMenu refresh];
+    installUpdate();
+}
 - (StatusMenuState)statusMenuState {
     return (StatusMenuState){
         .paused=flow.pauses!=0, .covered=helper || cover, .requiresAuth=flow.requiresAuth,
         .temporaryAwake=flow.temporaryAwake, .powerEnabled=power.enabled,
-        .idleRemaining=input.idleRemaining
+        .canRestartToUpdate=[self canRestartToUpdate], .idleRemaining=input.idleRemaining
     };
 }
 - (StatusMenuWarning)statusMenuWarning {
@@ -721,6 +748,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         }];
     [systemSession start];
     [commands start];
+    updates=[[SPUStandardUpdaterController alloc] initWithUpdaterDelegate:self userDriverDelegate:nil];
+    settings.updater=updates.updater;
     [self showLaunchSettingsWithRetries:40];
 }
 - (void)showLaunchSettingsWithRetries:(NSUInteger)remaining {

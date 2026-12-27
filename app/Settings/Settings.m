@@ -6,16 +6,17 @@
 #import "Settings/LoginItem.h"
 
 #import "Input/ShortcutRegistration.h"
+#import <Sparkle/Sparkle.h>
 #import <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
 
 static const CGFloat minimumWidth=360, labelGap=18;
 #ifdef OCCULTER_APP_STORE
-static const CGFloat cliRowHeight=0;
+static const CGFloat extraRowHeight=0;
 #else
-static const CGFloat cliRowHeight=46;
+static const CGFloat extraRowHeight=46;
 #endif
-static const CGFloat baseHeight=294+cliRowHeight;
+static const CGFloat baseHeight=294+2*extraRowHeight;
 static const CGFloat pickerHeight=24, pickerRadius=7, arrowInset=14;
 
 // Keep the native push button and its pressed state. Its 32 pt frame
@@ -91,7 +92,7 @@ static CGFloat panelWidth(CGFloat label, CGFloat picker, CGFloat loginLabel, CGF
     NSStatusItem *statusItem;
     NSMenu *savedMenu;
     NSButton *record,*clearButton,*approval;
-    NSSwitch *login,*awakeOnLaunch,*cliSwitch;
+    NSSwitch *login,*awakeOnLaunch,*cliSwitch,*automaticUpdate;
     NSPopUpButton *authenticate;
     DevicePicker *device;
     BOOL choosingDevice, selectWalkingAway, openDeviceMenu, lookingForDevices;
@@ -133,7 +134,12 @@ static CGFloat panelWidth(CGFloat label, CGFloat picker, CGFloat loginLabel, CGF
     }];
     [NSRunLoop.mainRunLoop addTimer:resizeTimer forMode:NSRunLoopCommonModes];
 }
+- (void)toggleAutomaticUpdate:(NSSwitch *)sender {
+    [self stopRecording];
+    self.updater.automaticallyChecksForUpdates=sender.state==NSControlStateValueOn;
+}
 - (void)syncLaunchPreference {
+    automaticUpdate.state=self.updater.automaticallyChecksForUpdates?NSControlStateValueOn:NSControlStateValueOff;
     BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:stayAwakeOnLaunchKey];
     awakeOnLaunch.state=enabled?NSControlStateValueOn:NSControlStateValueOff;
 }
@@ -456,7 +462,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 - (void)buildPopover {
     SettingsController *controller=[SettingsController new];
     controller.settings=self;
-    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,minimumWidth,348+cliRowHeight)];
+    controller.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,minimumWidth,348+2*extraRowHeight)];
     controller.view.clipsToBounds=YES;
     popover=[NSPopover new];
     popover.contentViewController=controller;
@@ -481,6 +487,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     deviceProgress.font=authenticate.font;
     [blocking configureWithHost:self popover:popover];
 #ifndef OCCULTER_APP_STORE
+    NSTextField *updateLabel=[NSTextField labelWithString:NSLocalizedString(@"Automatically Update",nil)];
     NSTextField *prefix=[NSTextField labelWithString:NSLocalizedString(@"Install",nil)];
     NSTextField *command=[NSTextField labelWithString:@"occulter"];
     command.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
@@ -509,6 +516,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     CGFloat switchLabelWidth=launchLabel.intrinsicContentSize.width;
     switchLabelWidth=MAX(switchLabelWidth,blocking.labelWidth);
 #ifndef OCCULTER_APP_STORE
+    switchLabelWidth=MAX(switchLabelWidth,updateLabel.intrinsicContentSize.width);
     switchLabelWidth=MAX(switchLabelWidth,cliLabel.fittingSize.width);
 #endif
     CGFloat controlWidth=MAX(168,MAX(selectDevice.intrinsicContentSize.width,deviceProgress.intrinsicContentSize.width+38));
@@ -615,21 +623,31 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     }
 #ifndef OCCULTER_APP_STORE
     for (NSView *v in controller.view.subviews)
-        v.frame=NSOffsetRect(v.frame,0,cliRowHeight);
+        v.frame=NSOffsetRect(v.frame,0,2*extraRowHeight);
     NSBox *cliLine=[NSBox new];
     cliLine.boxType=NSBoxSeparator;
-    cliLine.frame=NSOffsetRect(launchDivider.frame,0,-cliRowHeight);
+    cliLine.frame=NSOffsetRect(launchDivider.frame,0,-extraRowHeight);
     cliSwitch=[NSSwitch new];
     cliSwitch.target=self;
     cliSwitch.action=@selector(toggleCLI:);
     cliSwitch.accessibilityLabel=@"Install occulter CLI";
     cliSwitch.accessibilityHelp=@"Link occulter in ~/.local/bin for use in Terminal.";
-    cliSwitch.frame=NSOffsetRect(awakeOnLaunch.frame,0,-cliRowHeight);
-    for(NSView *v in @[cliLine,cliSwitch]){
+    cliSwitch.frame=NSOffsetRect(awakeOnLaunch.frame,0,-extraRowHeight);
+    NSBox *updateLine=[NSBox new];
+    updateLine.boxType=NSBoxSeparator;
+    updateLine.frame=NSOffsetRect(cliLine.frame,0,-extraRowHeight);
+    updateLabel.frame=NSOffsetRect(launchLabel.frame,0,-2*extraRowHeight);
+    automaticUpdate=[NSSwitch new];
+    automaticUpdate.target=self;
+    automaticUpdate.action=@selector(toggleAutomaticUpdate:);
+    automaticUpdate.accessibilityLabel=updateLabel.stringValue;
+    automaticUpdate.frame=NSOffsetRect(cliSwitch.frame,0,-extraRowHeight);
+    NSArray *extraViews=@[cliLine,cliSwitch,updateLine,updateLabel,automaticUpdate];
+    for(NSView *v in extraViews){
         v.autoresizingMask=NSViewMinYMargin;
         [controller.view addSubview:v];
     }
-    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:@[cliLine,cliSwitch]];
+    belowShortcut=[belowShortcut arrayByAddingObjectsFromArray:extraViews];
     // Let the stack follow the switch through shortcut hints and popover resizes.
     [controller.view addSubview:cliLabel];
     [NSLayoutConstraint activateConstraints:@[

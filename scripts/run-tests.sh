@@ -2,16 +2,17 @@
 # Production state, helper, and UI fixtures. No real display writes or OS lock.
 set -eu
 cd "$(dirname "$0")/.."
+. ./scripts/sparkle.sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/occulter-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [ "$#" -eq 0 ]; then
     ./tests/release-tags.sh
-    set -- proximity private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
+    set -- update proximity private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-connection helper-transport display-recovery recovery-record panel-recovery display display-events \
         reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command login-item cli-settings accessibility-guide intents
 fi
 for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m app/Automation/*.m app/Settings/*.m; do
-    clang -O2 -fobjc-arc -Wall -c -Iapp "$source" -o "$work/${source##*/}.o"
+    clang -O2 -fobjc-arc -Wall -c -F "$sparkle" -Iapp "$source" -o "$work/${source##*/}.o"
 done
 # Fixtures that compile a component with mocked system calls supply their own implementation.
 ar -rcs "$work/components.a" "$work"/*.o
@@ -29,7 +30,7 @@ for test in "$@"; do
         "$work/intents"
         continue
     fi
-    clang -Iapp -O2 -fobjc-arc -framework Cocoa -framework Carbon -framework LocalAuthentication \
+    clang -Iapp -O2 -fobjc-arc -F "$sparkle" -framework Sparkle -Wl,-rpath,"$PWD/$sparkle" -framework Cocoa -framework Carbon -framework LocalAuthentication \
         -framework IOKit -framework QuartzCore -framework CoreBluetooth -framework ServiceManagement "tests/$test-test.m" "$work/components.a" -o "$work/$test"
     if [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
