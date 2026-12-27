@@ -624,25 +624,25 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 #ifndef OCCULTER_APP_STORE
     for (NSView *v in controller.view.subviews)
         v.frame=NSOffsetRect(v.frame,0,2*extraRowHeight);
+    NSBox *updateLine=[NSBox new];
+    updateLine.boxType=NSBoxSeparator;
+    updateLine.frame=NSOffsetRect(launchDivider.frame,0,-extraRowHeight);
+    updateLabel.frame=NSOffsetRect(launchLabel.frame,0,-extraRowHeight);
+    automaticUpdate=[NSSwitch new];
+    automaticUpdate.target=self;
+    automaticUpdate.action=@selector(toggleAutomaticUpdate:);
+    automaticUpdate.accessibilityLabel=updateLabel.stringValue;
+    automaticUpdate.frame=NSOffsetRect(awakeOnLaunch.frame,0,-extraRowHeight);
     NSBox *cliLine=[NSBox new];
     cliLine.boxType=NSBoxSeparator;
-    cliLine.frame=NSOffsetRect(launchDivider.frame,0,-extraRowHeight);
+    cliLine.frame=NSOffsetRect(updateLine.frame,0,-extraRowHeight);
     cliSwitch=[NSSwitch new];
     cliSwitch.target=self;
     cliSwitch.action=@selector(toggleCLI:);
     cliSwitch.accessibilityLabel=@"Install occulter CLI";
     cliSwitch.accessibilityHelp=@"Link occulter in ~/.local/bin for use in Terminal.";
-    cliSwitch.frame=NSOffsetRect(awakeOnLaunch.frame,0,-extraRowHeight);
-    NSBox *updateLine=[NSBox new];
-    updateLine.boxType=NSBoxSeparator;
-    updateLine.frame=NSOffsetRect(cliLine.frame,0,-extraRowHeight);
-    updateLabel.frame=NSOffsetRect(launchLabel.frame,0,-2*extraRowHeight);
-    automaticUpdate=[NSSwitch new];
-    automaticUpdate.target=self;
-    automaticUpdate.action=@selector(toggleAutomaticUpdate:);
-    automaticUpdate.accessibilityLabel=updateLabel.stringValue;
-    automaticUpdate.frame=NSOffsetRect(cliSwitch.frame,0,-extraRowHeight);
-    NSArray *extraViews=@[cliLine,cliSwitch,updateLine,updateLabel,automaticUpdate];
+    cliSwitch.frame=NSOffsetRect(automaticUpdate.frame,0,-extraRowHeight);
+    NSArray *extraViews=@[updateLine,updateLabel,automaticUpdate,cliLine,cliSwitch];
     for(NSView *v in extraViews){
         v.autoresizingMask=NSViewMinYMargin;
         [controller.view addSubview:v];

@@ -86,9 +86,9 @@ static NSString *testTranslation(NSString *key) {
     for (NSView *view in pane.subviews)
         if ([view isKindOfClass:NSStackView.class]) label=(NSStackView *)view;
     assert(label.arrangedSubviews.count==3);
-    assert(NSMidY(awakeOnLaunch.frame)-NSMidY(cliSwitch.frame)==46);
-    assert(NSEqualRects(automaticUpdate.frame,NSOffsetRect(cliSwitch.frame,0,-46)));
-    assert(NSMinY(automaticUpdate.frame)>=0);
+    assert(NSEqualRects(automaticUpdate.frame,NSOffsetRect(awakeOnLaunch.frame,0,-46)));
+    assert(NSEqualRects(cliSwitch.frame,NSOffsetRect(automaticUpdate.frame,0,-46)));
+    assert(NSMinY(cliSwitch.frame)>=0);
     assert(NSMaxX(label.frame)<NSMinX(cliSwitch.frame));
     for (NSView *part in label.arrangedSubviews) {
         NSRect frame=[pane convertRect:part.bounds fromView:part];
