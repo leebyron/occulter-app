@@ -60,11 +60,35 @@ test("each architecture uses the latest final ZIP and counts GET only", async t 
 
 test("the static asset router passes every redirect through the Worker", async () => {
   const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
-  assert.deepEqual(new Set(config.assets.run_worker_first), new Set(destinations.keys()));
+  assert.deepEqual(new Set(config.assets.run_worker_first), new Set(["/version", ...destinations.keys()]));
 });
 
 test("homepage links resolve to known redirects or the privacy page", async () => {
   for (const [, path] of page.matchAll(/<a [^>]*href="(\/[^"]+)"/g)) {
     assert.ok(path === "/privacy" || destinations.has(path), path);
   }
+});
+
+test("demo version follows published tags without counting downloads or rebuilding", async t => {
+  const repo = "https://github.com/leebyron/occulter-app";
+  let tag = "v1.2";
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, repo + "/releases/latest");
+    assert.equal(options.method, "HEAD");
+    return Response.redirect(repo + "/releases/tag/" + tag);
+  });
+  const points = [];
+  const env = { REDIRECTS: { writeDataPoint: point => points.push(point) } };
+  const get = (method = "GET") => worker.fetch(req("/version", method), env);
+  assert.match(page, /About Occulter… <span class="version"><\/span>/);
+  assert.equal(await (await get()).text(), tag);
+  tag = "v1.2.1";
+  const response = await get();
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(await response.text(), tag);
+  assert.equal(await (await get("HEAD")).text(), "");
+  assert.equal((await get("POST")).status, 405);
+  tag = "v1.3-beta";
+  assert.equal((await get()).status, 503);
+  assert.deepEqual(points, []);
 });
