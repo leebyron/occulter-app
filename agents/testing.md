@@ -81,8 +81,8 @@ Keep GitHub approval required for all external fork contributors. Never approve
 untrusted code for this runner or add a pull request trigger to the release job.
 
 Run **Release Occulter** manually on main for native fixtures and ad hoc packaging
-of both architectures. Locally use `./scripts/package.sh`. Check both extracted
-CLIs and signatures. A dry run signs both ZIPs and appcasts with a disposable key. These feeds are only for packaging tests. Intel runs through Rosetta here. Check display hardware on
+of both architectures. Locally use `./scripts/package.sh`. Packaging uses /usr/bin/python3 and a temporary virtual environment with hash-pinned dmgbuild dependencies. Open each DMG in Finder and check the arrow points from Occulter to Applications. Check both copied
+CLIs and signatures. A dry run signs both DMGs and appcasts with a disposable key. These feeds are only for packaging tests. Intel runs through Rosetta here. Check display hardware on
 a real Intel Mac separately.
 
 For a final release push a new `vMAJOR.MINOR` or `vMAJOR.MINOR.PATCH` tag
@@ -90,9 +90,9 @@ on a reviewed commit already on main as leebyron. Use increasing versions
 without leading zeros. Other v-number tags fail validation. The tag supplies the
 marketing version. The build number is 120 plus the workflow run number.
 The workflow signs both executables with hardened runtime and timestamps,
-notarizes each app, staples it and verifies the extracted ZIP with Gatekeeper.
+notarizes and staples each app, then signs, notarizes and staples its disk image. Gatekeeper checks both the image and the app copied from it. The temporary ZIP is only for submission to Apple.
 The release signer uses the Sparkle Keychain account `com.leebyron.occulter` on this Mac. Keep a secure backup separate from the repo. Confirm `build/sparkle-2.10.1/bin/generate_keys --account com.leebyron.occulter -p` matches SUPublicEDKey and authorize sign_update for unattended use before tagging. Do not generate a replacement key for an existing release.
 
-After stapling, package.sh signs and verifies each final ZIP and its appcast. The workflow publishes both versioned ZIPs, SHA256SUMS, appcast-arm64.xml and appcast-x86_64.xml together. Each build reads its architecture’s feed from GitHub Releases at `releases/latest/download/appcast-ARCH.xml`. The enclosure must point to the matching ZIP under its immutable version tag. After publication, fetch both latest feeds and verify their signatures, build numbers and ZIP lengths. Check a previous Sparkle-enabled build on a disposable Mac. Wait for Restart to Update, confirm it disappears throughout hiding and authentication, then restart from the visible desktop and verify the new build. Releases predating Sparkle need one manual upgrade.
+After stapling, package.sh signs and verifies each final DMG and its appcast. The workflow publishes both versioned DMGs, SHA256SUMS, appcast-arm64.xml and appcast-x86_64.xml together. Each build reads its architecture’s feed from GitHub Releases at `releases/latest/download/appcast-ARCH.xml`. The enclosure must point to the matching DMG under its immutable version tag. After publication, fetch both latest feeds and verify their signatures, build numbers and DMG lengths. Check a previous Sparkle-enabled build on a disposable Mac. Wait for Restart to Update, confirm it disappears throughout hiding and authentication, then restart from the visible desktop and verify the new build. Releases predating Sparkle need one manual upgrade.
 Inspect any draft left after an upload failure before retrying. Never replace
 published assets. Check the website redirects after publication.

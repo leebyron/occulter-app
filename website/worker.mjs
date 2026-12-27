@@ -32,7 +32,11 @@ async function download(arch) {
   if (!version) return release;
   // The last release before paired builds shipped only on Apple silicon.
   if (version === "0.113" && arch === "x86_64") return repo + "/blob/main/agents/testing.md#build-from-source";
-  return repo + `/releases/download/v${version}/Occulter-${version}-${arch}.zip`;
+  // The website can deploy before the first DMG release.
+  const [major, minor, patch = 0] = version.split(".").map(Number);
+  const legacy = major === 0 && (minor < 123 || (minor === 123 && patch === 0));
+  const extension = legacy ? "zip" : "dmg";
+  return repo + `/releases/download/v${version}/Occulter-${version}-${arch}.${extension}`;
 }
 
 export default {

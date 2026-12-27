@@ -15,7 +15,13 @@ fi
 mkdir -p build
 work=$(mktemp -d "$PWD/build/package.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/zips"
+mkdir "$work/assets"
+/usr/bin/python3 -m venv "$work/env"
+"$work/env/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: \
+    --require-hashes -r scripts/dmg-requirements.txt
+clang -O2 -fobjc-arc -framework Cocoa app/Artwork/Installer.m -o "$work/render"
+"$work/render" 1 "$work/eclipse.png"
+"$work/render" 2 "$work/eclipse@2x.png"
 . ./scripts/sparkle.sh
 account=com.leebyron.occulter
 if [[ -n $tag ]]; then
@@ -44,9 +50,29 @@ for arch in arm64 x86_64; do
         xcrun notarytool submit "$dir/submit.zip" --keychain-profile lune-notary --wait --timeout 20m
         xcrun stapler staple "$app"
     fi
-    zip="$work/zips/Occulter-$version-$arch.zip"
-    ditto -c -k --keepParent "$app" "$zip"
-    ditto -x -k "$zip" "$dir/check"
+    dmg="$work/assets/Occulter-$version-$arch.dmg"
+    "$work/env/bin/dmgbuild" -s scripts/dmg.py -D app="$app" \
+        -D background="$work/eclipse.png" Occulter "$dmg"
+    if [[ -n $tag ]]; then
+        codesign --timestamp --identifier com.leebyron.occulter -s "$OCCULTER_SIGN_IDENTITY" "$dmg"
+        xcrun notarytool submit "$dmg" --keychain-profile lune-notary --wait --timeout 20m
+        xcrun stapler staple "$dmg"
+        xcrun stapler validate "$dmg"
+        codesign --verify --strict "$dmg"
+        spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+    fi
+    # Copy from the final image just as a Finder install would.
+    (
+        mount="$dir/volume"
+        hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
+        trap 'hdiutil detach "$mount"' EXIT
+        test "$(readlink "$mount/Applications")" = /Applications
+        test -s "$mount/.DS_Store"
+        test -s "$mount/.background.tiff"
+        ditto "$mount/Occulter.app" "$dir/check/Occulter.app"
+        hdiutil detach "$mount"
+        trap - EXIT
+    )
     app="$dir/check/Occulter.app"
     codesign --verify --deep --strict "$app"
     for file in MacOS/Occulter Helpers/occulter; do
@@ -59,10 +85,10 @@ for arch in arm64 x86_64; do
         spctl --assess --type execute --verbose "$app"
     fi
     # Sign the final bytes, after stapling and extraction checks.
-    signature=$("$signer" "${signing[@]}" -p "$zip")
-    "$signer" "${signing[@]}" --verify "$zip" "$signature"
-    length=$(/usr/bin/stat -f %z "$zip")
-    xml="$work/zips/$feed"
+    signature=$("$signer" "${signing[@]}" -p "$dmg")
+    "$signer" "${signing[@]}" --verify "$dmg" "$signature"
+    length=$(/usr/bin/stat -f %z "$dmg")
+    xml="$work/assets/$feed"
     cat > "$xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -73,7 +99,7 @@ for arch in arm64 x86_64; do
       <sparkle:version>$build</sparkle:version>
       <sparkle:shortVersionString>$version</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <enclosure url="$releases/download/v$version/${zip##*/}" length="$length"
+      <enclosure url="$releases/download/v$version/${dmg##*/}" length="$length"
                  type="application/octet-stream" sparkle:edSignature="$signature"/>
     </item>
   </channel>
@@ -81,9 +107,9 @@ for arch in arm64 x86_64; do
 XML
     "$signer" "${signing[@]}" "$xml"
     "$signer" "${signing[@]}" --verify "$xml"
-    test "$(xmllint --xpath 'string(/rss/channel/item/enclosure/@length)' "$xml")" -eq "$(wc -c < "$zip")"
-    test "$(xmllint --xpath 'string(/rss/channel/item/enclosure/@url)' "$xml")" = "$releases/download/v$version/${zip##*/}"
+    test "$(xmllint --xpath 'string(/rss/channel/item/enclosure/@length)' "$xml")" -eq "$(wc -c < "$dmg")"
+    test "$(xmllint --xpath 'string(/rss/channel/item/enclosure/@url)' "$xml")" = "$releases/download/v$version/${dmg##*/}"
 done
-(cd "$work/zips" && shasum -a 256 *.zip > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+(cd "$work/assets" && shasum -a 256 *.dmg > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
 mkdir -p build/release
-mv "$work/zips/"* build/release/
+mv "$work/assets/"* build/release/

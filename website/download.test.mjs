@@ -37,7 +37,7 @@ async function selected(userAgentData, maxTouchPoints = 0) {
   return destination;
 }
 
-test("only explicit desktop Mac architecture hints replace the chooser with a ZIP link", async () => {
+test("only explicit desktop Mac architecture hints replace the chooser with a DMG link", async () => {
   const mac = architecture => ({ platform: "macOS", getHighEntropyValues: async () => ({ architecture }) });
   assert.match(page, /<details class="downloads">[\s\S]*<summary class="download">/);
   assert.equal(await selected(mac("arm")), "/download/arm64");

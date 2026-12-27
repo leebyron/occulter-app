@@ -15,7 +15,7 @@ jobs:
       ((github.event_name == 'push' && !github.event.deleted && github.event.created) ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: [self-hosted, macOS, ARM64, occulter-release]
-    timeout-minutes: 60
+    timeout-minutes: 100
     permissions:
       contents: write
     steps:
@@ -46,6 +46,6 @@ jobs:
           test "$remote" = "$(git rev-parse HEAD)"
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
             --title "Occulter ${GITHUB_REF_NAME#v}" \
-            "build/release/Occulter-${GITHUB_REF_NAME#v}-arm64.zip" \
-            "build/release/Occulter-${GITHUB_REF_NAME#v}-x86_64.zip" build/release/SHA256SUMS \
+            "build/release/Occulter-${GITHUB_REF_NAME#v}-arm64.dmg" \
+            "build/release/Occulter-${GITHUB_REF_NAME#v}-x86_64.dmg" build/release/SHA256SUMS \
             build/release/appcast-arm64.xml build/release/appcast-x86_64.xml

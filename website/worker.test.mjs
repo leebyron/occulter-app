@@ -26,7 +26,7 @@ test("other paths use static assets", async () => {
   assert.equal(await worker.fetch(request, { ASSETS: { fetch: r => r } }), request);
 });
 
-test("each architecture uses the latest final ZIP and counts GET only", async t => {
+test("each architecture uses the latest final DMG and counts GET only", async t => {
   const repo = "https://github.com/leebyron/occulter-app";
   let tag = "v1.2.3";
   const calls = [];
@@ -42,7 +42,7 @@ test("each architecture uses the latest final ZIP and counts GET only", async t 
   for (const arch of ["arm64", "x86_64"]) {
     const path = "/download/" + arch;
     assert.ok(page.includes(`href="${path}"`));
-    const url = repo + "/releases/download/v1.2.3/Occulter-1.2.3-" + arch + ".zip";
+    const url = repo + "/releases/download/v1.2.3/Occulter-1.2.3-" + arch + ".dmg";
     assert.equal(await get(arch), url);
     assert.equal(await get(arch, "HEAD"), url);
     assert.equal(await get(arch, "POST"), null);
@@ -50,6 +50,10 @@ test("each architecture uses the latest final ZIP and counts GET only", async t 
     assert.equal(points.length, 0);
   }
   assert.deepEqual(calls, Array(4).fill([repo + "/releases/latest", "HEAD", "manual"]));
+  tag = "v0.123";
+  assert.equal(await get("x86_64"), repo + "/releases/download/v0.123/Occulter-0.123-x86_64.zip");
+  tag = "v0.124";
+  assert.equal(await get("arm64"), repo + "/releases/download/v0.124/Occulter-0.124-arm64.dmg");
   tag = "v0.113";
   assert.equal(await get("arm64"), repo + "/releases/download/v0.113/Occulter-0.113-arm64.zip");
   assert.equal(await get("x86_64"), repo + "/blob/main/agents/testing.md#build-from-source");
