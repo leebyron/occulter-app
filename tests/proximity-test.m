@@ -18,18 +18,46 @@ static void testDepartureThreshold(void) {
     for (int t=0;t<3;t++) [s observeRSSI:-60 at:t];
     NSUInteger original=[s ticketAt:2];
     assert(original);
-    // 70% of −60 and 30% of −100 lands exactly on −72.
-    [s observeRSSI:-100 at:3];
-    assert([s presenceAt:3].state==PresenceNearby && ![s ticketAt:3]);
-    for (int t=4;t<=13;t++) [s observeRSSI:-71 at:t];
-    assert(![s consumeDepartureAt:13] && ![s ticketAt:13]);
-    assert([s presenceAt:13].state==PresenceNearby);
-    for (int t=14;t<=20;t++) [s observeRSSI:-80 at:t];
-    assert(![s consumeDepartureAt:20]);
-    [s observeRSSI:-80 at:21];
-    assert([s consumeDepartureAt:21]);
-    nearSamples(s,30);
-    assert([s ticketAt:30] && [s ticketAt:30]!=original);
+    // A dip invalidates the wake ticket. Borderline readings still
+    // cancel the hide without having to climb back to -65.
+    [s observeRSSI:-110 at:3];
+    assert(![s ticketAt:3]);
+    for (int t=4;t<=15;t++) [s observeRSSI:-75 at:t];
+    assert(![s consumeDepartureAt:15] && ![s ticketAt:15]);
+    assert([s presenceAt:15].state==PresenceNearby);
+
+    // One recovered interval resets the entire streak. Even-sized
+    // intervals use the mean of the middle pair, here exactly -75.
+    for (int t=16;t<24;t++) [s observeRSSI:-80 at:t];
+    [s observeRSSI:-82 at:24];
+    [s observeRSSI:-68 at:25];
+    for (int t=26;t<36;t++) {
+        [s observeRSSI:-76 at:t];
+        assert(![s consumeDepartureAt:t]);
+    }
+    [s observeRSSI:-76 at:36];
+    assert([s consumeDepartureAt:36]);
+    nearSamples(s,39);
+    nearSamples(s,40);
+    assert([s ticketAt:40] && [s ticketAt:40]!=original);
+
+    // An empty interval breaks the streak even before the five-second
+    // stale deadline. A single stronger outlier leaves a weak median.
+    for (int t=41;t<=46;t++) [s observeRSSI:-80 at:t];
+    for (int t=49;t<59;t++) {
+        [s observeRSSI:-80 at:t];
+        if (t==52) [s observeRSSI:-55 at:52.5];
+        assert(![s consumeDepartureAt:t]);
+    }
+    ProximitySignal *preview=[s previewSignal];
+    [preview observeRSSI:-75 at:59];
+    assert([preview presenceAt:59].state!=PresenceAway);
+    [s observeRSSI:-80 at:59];
+    assert([s presenceAt:59].state==PresenceAway);
+    // Recovery while input defers the hide vetoes it immediately.
+    [s observeRSSI:-74 at:59.25];
+    assert(![s consumeDepartureAt:59.25]);
+    assert(![s consumeDepartureAt:74] && [s consumeDepartureAt:74.25]);
 }
 static void testSignal(void) {
     testDepartureThreshold();
@@ -57,8 +85,8 @@ static void testSignal(void) {
     for (int t=121;t<=136;t++) {
         [s observeRSSI:-90 at:t];
         if (t==126) assert([s presenceAt:t].state==PresenceDistant);
-        if (t==128) assert(![s consumeDepartureAt:t]);
-        if (t==129) assert([s presenceAt:t].state==PresenceAway && [s consumeDepartureAt:t]);
+        if (t==130) assert(![s consumeDepartureAt:t]);
+        if (t==131) assert([s presenceAt:t].state==PresenceAway && [s consumeDepartureAt:t]);
     }
     assert([s presenceAt:136].state==PresenceAway);
     assert(![s ticketAt:136] && ![s consumeDepartureAt:136]);

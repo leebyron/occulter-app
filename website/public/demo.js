@@ -113,7 +113,7 @@
     clearTimeout(idleTimer);
     if (!manual || screen.dataset.stage !== "desktop" || after.getAttribute("aria-pressed") !== "true") return;
     // Simulate leaving the Mac without accessing Bluetooth.
-    const delay = preferredDelay === "away" ? 7000 : preferredDelay * 60000;
+    const delay = preferredDelay === "away" ? 10000 : preferredDelay * 60000;
     idleTimer = setTimeout(() => stage("dark"), delay);
   }
   function updateDelay() {

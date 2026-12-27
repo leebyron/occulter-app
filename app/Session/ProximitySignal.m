@@ -1,17 +1,18 @@
 #import "Session/ProximitySignal.h"
 
-// Leave one second of slack between starting the input sampler and
-// requiring three observed idle seconds at the seven-second deadline.
-static const double sampleDelay=3, staleAfter=5, departureDelay=7, silenceDelay=15;
-static const NSUInteger requiredSamples=3;
-static const double enterNearby=-65, remainNearby=-72, remainAuthenticatedNearby=-70;
+static const double sampleDelay=3, staleAfter=5, silenceDelay=15;
+static const double intervalDuration=2;
+static const NSUInteger requiredSamples=3, requiredIntervals=5;
+static const double enterNearby=-65, remainNearby=-75, remainAuthenticatedNearby=-70;
 
 @implementation ProximitySignal {
     double strength,lastSample,lastNear;
     NSUInteger generation,strongCount,wakeCount;
-    BOOL armed,weak;
+    BOOL armed;
     NSInteger lastRSSI;
-    double weakSince;
+    double intervalStart;
+    NSUInteger weakIntervals;
+    NSMutableArray<NSNumber *> *interval;
     NSTimer *check;
 }
 // Switching to authentication-only must preserve continuity but discard
@@ -49,7 +50,8 @@ static const double enterNearby=-65, remainNearby=-72, remainAuthenticatedNearby
 }
 - (void)invalidate {
     [self cancelDeparture];
-    weak=NO;
+    interval=nil;
+    weakIntervals=0;
     lastRSSI=0;
     strength=0;
     strongCount=wakeCount=0;
@@ -59,6 +61,29 @@ static const double enterNearby=-65, remainNearby=-72, remainAuthenticatedNearby
     if (time-lastSample<staleAfter) return;
     strongCount=0;
     if (wakeCount) { wakeCount=0; generation++; }
+}
+// Use raw readings here so a brief dip cannot drag later intervals down.
+// Only the current two seconds of readings need to be kept.
+- (void)trackIntervalAt:(double)time {
+    if (interval.count && time-intervalStart>=intervalDuration) {
+        [interval sortUsingSelector:@selector(compare:)];
+        NSUInteger n=interval.count;
+        double median=(interval[(n-1)/2].doubleValue+interval[n/2].doubleValue)/2;
+        intervalStart+=intervalDuration;
+        // A skipped interval is missing evidence, never a weak vote.
+        if (time-intervalStart>=intervalDuration || median>=remainNearby) {
+            weakIntervals=0;
+        } else if (weakIntervals<requiredIntervals) {
+            weakIntervals++;
+        }
+        [interval removeAllObjects];
+    }
+    if (!weakIntervals && !interval.count) {
+        if (lastRSSI>=remainNearby) return;
+        intervalStart=time;
+        if (!interval) interval=[NSMutableArray new];
+    }
+    [interval addObject:@(lastRSSI)];
 }
 - (void)observeRSSI:(NSInteger)rssi at:(double)time {
     if (rssi>=0 || rssi< -127) return;
@@ -75,25 +100,28 @@ static const double enterNearby=-65, remainNearby=-72, remainAuthenticatedNearby
         wakeCount=0;
         generation++;
     }
-    if (strength>=(strongCount>=requiredSamples?remainNearby:enterNearby)) {
-        weak=NO;
-        if (++strongCount<requiredSamples) return;
-        if (self.watchingDeparture) {
-            lastNear=time;
-            armed=YES;
-            [self checkActivity:NO];
-            [self scheduleCheckAfter:sampleDelay];
+    [self trackIntervalAt:time];
+    // Once established, a return to the departure threshold is enough
+    // to stop a pending hide, even when the wake ticket has expired.
+    if (strongCount<requiredSamples) {
+        strongCount=strength>=enterNearby?strongCount+1:0;
+    }
+    if (lastRSSI>=remainNearby && (armed || strongCount>=requiredSamples) && self.watchingDeparture) {
+        strongCount=requiredSamples;
+        if (!armed) {
+            weakIntervals=0;
+            [interval removeAllObjects];
         }
-    } else {
-        if (!weak) weakSince=time;
-        weak=YES;
-        strongCount=0;
+        lastNear=time;
+        armed=YES;
+        [self checkActivity:NO];
+        [self scheduleCheckAfter:sampleDelay];
     }
 }
-// Require weak readings on both sides of the interval. A lone weak
-// packet followed by silence is still a possible advertising gap.
+// A reading at the deadline closes the fifth interval. Never hide on
+// a recovered reading while waiting for the next interval to finish.
 - (BOOL)confirmedWeak {
-    return weak && lastSample-weakSince>=departureDelay;
+    return weakIntervals>=requiredIntervals && lastRSSI<remainNearby;
 }
 - (ProximitySignal *)previewSignal {
     ProximitySignal *preview=[ProximitySignal new];
@@ -101,16 +129,19 @@ static const double enterNearby=-65, remainNearby=-72, remainAuthenticatedNearby
     preview->lastSample=lastSample;
     preview->lastRSSI=lastRSSI;
     preview->strongCount=strongCount;
-    preview->weak=weak;
-    preview->weakSince=weakSince;
+    preview->interval=[interval mutableCopy];
+    preview->intervalStart=intervalStart;
+    preview->weakIntervals=weakIntervals;
     return preview;
 }
 - (PresenceSnapshot)presenceAt:(double)time {
     PresenceSnapshot reading={PresenceNoSignal,lastRSSI,time-lastSample};
     if (!lastRSSI || reading.age>=staleAfter) return reading;
-    if (strongCount>=requiredSamples) reading.state=PresenceNearby;
-    else if (strongCount) reading.state=PresenceChecking;
-    else reading.state=self.confirmedWeak?PresenceAway:PresenceDistant;
+    // Keep a single low outlier from flickering the nearby dot.
+    if (self.confirmedWeak) reading.state=PresenceAway;
+    else if (strongCount>=requiredSamples && (lastRSSI>=remainNearby || strength>=remainNearby)) reading.state=PresenceNearby;
+    else if (strongCount && strongCount<requiredSamples) reading.state=PresenceChecking;
+    else reading.state=PresenceDistant;
     return reading;
 }
 - (NSUInteger)ticketAt:(double)time {

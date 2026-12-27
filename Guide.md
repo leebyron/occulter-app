@@ -33,7 +33,9 @@ Turn on **Stay Awake**, then open **Hide Screen After**.
 
 Open **Walking Away Device** to check each device. Green means nearby, yellow means distant, red means away, and gray means there’s no confirmed signal. Hover over a dot for the signal strength. Readings older than three seconds also show their age. Occulter keeps checking the other devices until you close Settings.
 
-Once Occulter has detected your selected device nearby, it hides the screen after weak readings span seven seconds or after 15 seconds without a reading. If you’re still using the keyboard or mouse, it waits until you’ve stopped for three seconds. If Occulter detects the device nearby again while it waits, it cancels the hide. Turning off Bluetooth pauses automatic hiding by proximity.
+Once Occulter detects your selected device nearby, it waits for ten seconds of consistently weak signal before hiding the screen. It checks the median signal every two seconds. A gap with no readings or a median of −75 dBm or stronger restarts the ten-second wait. If the signal disappears entirely, Occulter hides the screen after 15 seconds without a reading.
+
+If you’re still using the keyboard or mouse, it waits until you’ve stopped for three seconds. If Occulter detects the device nearby again while it waits, it cancels the hide. Turning off Bluetooth pauses automatic hiding by proximity.
 
 ## Choose when to authenticate
 
