@@ -85,6 +85,17 @@ of both architectures. Locally use `./scripts/package.sh`. Packaging uses /usr/b
 CLIs and signatures. A dry run signs both DMGs and appcasts with a disposable key. These feeds are only for packaging tests. Intel runs through Rosetta here. Check display hardware on
 a real Intel Mac separately.
 
+Before tagging, fetch tags and run the same settings review as the release workflow on the committed candidate.
+
+```sh
+git fetch origin --tags
+previous=$(gh release view --repo leebyron/occulter-app --json tagName --jq .tagName)
+./scripts/check-settings-schema.sh "$previous"
+git diff "$previous" HEAD -- app scripts/build.sh
+```
+
+If settings, their behavior or defaults changed, increment `settingsSchemaVersion` in `app/Settings/Settings.h`. The check flags changes to Settings, preference keys, startup, sessions, input, authentication, menus and build defaults when the schema stays the same. For cosmetic changes or unrelated fixes, review the diff and put `Settings-Review: unchanged` in the final trailer block of the commit you tag. A separate review commit works too (`git commit --allow-empty -m "Review settings for release" -m "Settings-Review: unchanged"`). Rerun the check before tagging. Earlier acknowledgments do not carry forward. A missing or decreasing schema blocks release even with acknowledgment.
+
 For a final release push a new `vMAJOR.MINOR` or `vMAJOR.MINOR.PATCH` tag
 on a reviewed commit already on main as leebyron. Use increasing versions
 without leading zeros. Other v-number tags fail validation. The tag supplies the

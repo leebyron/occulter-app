@@ -660,10 +660,13 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     [self syncLaunchPreference];
     [self updateLayout];
 }
-- (void)showFrom:(NSStatusItem *)item onFirstLaunchOfVersion:(NSString *)version {
+- (void)showFrom:(NSStatusItem *)item onFirstLaunchOfSchema:(NSUInteger)schema {
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
     NSArray *shown=[defaults stringArrayForKey:settingsShownVersionsKey]?:@[];
-    if (!version.length || [shown containsObject:version] || popover.shown) return;
+    // Earlier builds recorded app versions. Both releases already showed schema 1.
+    if (schema==1 && ([shown containsObject:@"0.123"] || [shown containsObject:@"0.124"])) return;
+    NSString *version=[NSString stringWithFormat:@"schema-%lu",(unsigned long)schema];
+    if ([shown containsObject:version] || popover.shown) return;
     self.ignoresOutsideClicks=YES;
     [self showFrom:item];
     if (popover.shown) [defaults setObject:[shown arrayByAddingObject:version] forKey:settingsShownVersionsKey];

@@ -761,8 +761,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
             dispatch_get_main_queue(), ^{ [self showLaunchSettingsWithRetries:remaining-1]; });
         return;
     }
-    NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    [settings showFrom:item onFirstLaunchOfVersion:version];
+    [settings showFrom:item onFirstLaunchOfSchema:settingsSchemaVersion];
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     // App Intents can send a quit after its background launch lease expires.

@@ -6,7 +6,9 @@ Source folders group Session (timers and power), Display (helper and recovery), 
 
 ## Launch
 
-On the first launch of each CFBundleShortVersionString, show Settings after attaching the status menu. Record successful presentations in SettingsShownVersions independently of Launch at Login. Ignore outside clicks and deactivation during this presentation, including across permission prompts. The eyes and Escape still dismiss it. Hiding the screen still closes Settings. Normal dismissal rules below apply to subsequent presentations.
+Increment `settingsSchemaVersion` in `app/Settings/Settings.h` when adding or removing settings or changing their behavior or defaults. Leave it unchanged for unrelated fixes and releases.
+
+After attaching the status menu, show Settings once per schema. Record successful presentations as `schema-N` in SettingsShownVersions independently of Launch at Login. Legacy app versions 0.123 and 0.124 count as schema 1 because both included Automatically Update. Ignore outside clicks and deactivation during this presentation, including across permission prompts. The eyes and Escape still dismiss it. Hiding the screen still closes Settings. Normal dismissal rules below apply to subsequent presentations.
 
 ## Updates
 

@@ -29,6 +29,13 @@ jobs:
           ./scripts/check-tag.sh "$GITHUB_REF_NAME"
           git merge-base --is-ancestor HEAD origin/main
           test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse HEAD)"
+      - name: Check settings against the latest published release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          ./scripts/check-settings-schema.sh "$previous"
       - name: Run native fixtures
         run: ./scripts/run-tests.sh
       - name: Check both builds without publishing

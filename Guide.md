@@ -2,7 +2,7 @@
 
 [Download Occulter](https://occulter.app/) for macOS 13 or later. If you’re asked to choose a version, open the Apple menu and choose **About This Mac**. Choose [Apple silicon](https://occulter.app/download/arm64) for an Apple chip or [Intel](https://occulter.app/download/x86_64) for an Intel processor.
 
-Open the downloaded .dmg and drag **Occulter** onto the **Applications** folder in the window. Eject the disk image, then open Occulter from Applications. Settings opens automatically the first time you launch each version. Click the eyes in the menu bar to close Settings. Click them again to open the menu.
+Open the downloaded .dmg and drag **Occulter** onto the **Applications** folder in the window. Eject the disk image, then open Occulter from Applications. Settings opens automatically the first time you launch Occulter and again after an update changes the available settings, their behavior, or their defaults. Click the eyes in the menu bar to close Settings. Click them again to open the menu.
 
 ## Update Occulter
 
