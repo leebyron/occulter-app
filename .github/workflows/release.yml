@@ -27,6 +27,10 @@ jobs:
         if: github.event_name == 'push'
         run: |
           ./scripts/check-tag.sh "$GITHUB_REF_NAME"
+          grep -q '[^[:space:]]' "releases/$GITHUB_REF_NAME.md" || {
+            echo "Missing release notes in releases/$GITHUB_REF_NAME.md" >&2
+            exit 1
+          }
           git merge-base --is-ancestor HEAD origin/main
           test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse HEAD)"
       - name: Check settings against the latest published release
@@ -51,7 +55,7 @@ jobs:
         run: |
           remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
           test "$remote" = "$(git rev-parse HEAD)"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "releases/$GITHUB_REF_NAME.md" \
             --title "Occulter ${GITHUB_REF_NAME#v}" \
             "build/release/Occulter-${GITHUB_REF_NAME#v}-arm64.dmg" \
             "build/release/Occulter-${GITHUB_REF_NAME#v}-x86_64.dmg" build/release/SHA256SUMS \

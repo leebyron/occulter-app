@@ -101,10 +101,14 @@ Before tagging, fetch tags and run the same settings review as the release workf
 git fetch origin --tags
 previous=$(gh release view --repo leebyron/occulter-app --json tagName --jq .tagName)
 ./scripts/check-settings-schema.sh "$previous"
+git log --oneline "$previous"..HEAD
+git diff --stat "$previous" HEAD
 git diff "$previous" HEAD -- app scripts/build.sh
 ```
 
 If settings, their behavior or defaults changed, increment `settingsSchemaVersion` in `app/Settings/Settings.h`. The check flags changes to Settings, preference keys, startup, sessions, input, authentication, menus and build defaults when the schema stays the same. For cosmetic changes or unrelated fixes, review the diff and put `Settings-Review: unchanged` in the final trailer block of the commit you tag. A separate review commit works too (`git commit --allow-empty -m "Review settings for release" -m "Settings-Review: unchanged"`). Rerun the check before tagging. Earlier acknowledgments do not carry forward. A missing or decreasing schema blocks release even with acknowledgment.
+
+Write the GitHub release notes in `releases/<tag>.md` (for example, `releases/v0.126.md`). Review the full range above, including changes already on main. Lead with what changed for users, use the menu's wording, and mention any steps users need to take. Keep the notes concise and leave out internal work. GitHub supplies the title. Commit the notes with the reviewed candidate. The workflow checks for nonblank notes before signing and publishes that file as the release body.
 
 For a final release push a new `vMAJOR.MINOR` or `vMAJOR.MINOR.PATCH` tag
 on a reviewed commit already on main as leebyron. Use increasing versions
@@ -116,4 +120,4 @@ The release signer uses the Sparkle Keychain account `com.leebyron.occulter` on 
 
 After stapling, package.sh signs and verifies each final DMG and its appcast. The workflow publishes both versioned DMGs, SHA256SUMS, appcast-arm64.xml and appcast-x86_64.xml together. Each build reads its architecture’s feed from GitHub Releases at `releases/latest/download/appcast-ARCH.xml`. The enclosure must point to the matching DMG under its immutable version tag. After publication, fetch both latest feeds and verify their signatures, build numbers and DMG lengths. Check a previous Sparkle-enabled build on a disposable Mac. Wait for Restart to Update, confirm it disappears throughout hiding and authentication, then restart from the visible desktop and verify the new build. Releases predating Sparkle need one manual upgrade.
 Inspect any draft left after an upload failure before retrying. Never replace
-published assets. Check the website redirects after publication.
+published assets. Check the website redirects after publication. Compare the published body from `gh release view "$tag" --json body --jq .body` with the committed notes.
