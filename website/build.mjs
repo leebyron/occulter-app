@@ -9,6 +9,8 @@ export function build(source, output) {
   const files = readdirSync(source);
   const urls = new Map();
   const read = name => readFileSync(join(source, name));
+  const version = read("version.txt").toString().trim();
+  if (!/^v\d+\.\d+(?:\.\d+)?$/.test(version)) throw new Error("Invalid release tag in version.txt");
   function rewrite(name) {
     return read(name).toString().replace(/\/[\w.-]+\.(?:webp|png|woff2|css|js)\b/g, path => {
       if (!urls.has(path)) throw new Error(`Unknown asset in ${name}: ${path}`);
@@ -25,7 +27,8 @@ export function build(source, output) {
   mkdirSync(join(output, "assets"), { recursive:true });
   for (const name of files.filter(n => /\.(png|webp|woff2|js)$/.test(n))) emit(name, read(name));
   for (const name of files.filter(n => n.endsWith(".css"))) emit(name, rewrite(name));
-  for (const page of ["index.html", "privacy.html"]) writeFileSync(join(output, page), rewrite(page));
+  writeFileSync(join(output, "index.html"), rewrite("index.html").replace("{{version}}", version));
+  writeFileSync(join(output, "privacy.html"), rewrite("privacy.html"));
   writeFileSync(join(output, "_headers"), read("_headers"));
   for (const name of readdirSync(join(output, "assets"))) {
     if (![...urls.values()].includes("/assets/" + name)) rmSync(join(output, "assets", name));

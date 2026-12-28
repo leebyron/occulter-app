@@ -12,7 +12,7 @@ The icon is a 512px export of the app artwork. To regenerate the halo, the stand
 
 Wrangler runs `node build.mjs` before serving or publishing. It hashes each asset and rewrites references in CSS and HTML. Only the hashed files get a year of immutable caching. The homepage revalidates and uses [no-transform](https://developers.cloudflare.com/web-analytics/get-started/) to prevent automatic beacon injection. Download counters run separately in the Worker.
 
-The demo’s About Occulter row reads `/version` when the preview comes into view or its tab becomes active. The Worker looks up the latest published GitHub tag just as it does for downloads. If lookup fails, the label stays blank. Publishing a release needs no website rebuild.
+The build puts the published tag from `public/version.txt` directly in the About Occulter row. The release workflow updates that file on `main` after publication, triggering the same Cloudflare build as any other website change. The demo loads its wallpaper immediately. Scrolling controls playback only.
 
 The menu preview runs when at least half of it is visible. Move the pointer into it or tap the eyes to take over. Tab to the eyes and check that they show the hover background without an outline. Hover over Stay Awake or use the right arrow to open the duration choices. Tab through the main menu and use the arrow keys in each submenu. Focused rows should use the same blue highlight as hover, without an outline.
 

@@ -73,7 +73,7 @@ test("homepage links resolve to known redirects or the privacy page", async () =
   }
 });
 
-test("demo version follows published tags without counting downloads or rebuilding", async t => {
+test("the /version endpoint follows published tags without counting downloads", async t => {
   const repo = "https://github.com/leebyron/occulter-app";
   let tag = "v1.2";
   t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -84,7 +84,6 @@ test("demo version follows published tags without counting downloads or rebuildi
   const points = [];
   const env = { REDIRECTS: { writeDataPoint: point => points.push(point) } };
   const get = (method = "GET") => worker.fetch(req("/version", method), env);
-  assert.match(page, /About Occulter… <span class="version"><\/span>/);
   assert.equal(await (await get()).text(), tag);
   tag = "v1.2.1";
   const response = await get();

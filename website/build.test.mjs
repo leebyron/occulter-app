@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, writeFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "./build.mjs";
@@ -61,4 +61,23 @@ test("the demo starts with Hide Screen available and both submenus in app order"
   assert.deepEqual(options("delay"), [
     ["away", "Walking Away"], ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"], ["0", "Off"],
   ]);
+});
+
+test("About Occulter ships in the initial HTML with the published version", t => {
+  const root = mkdtempSync(join(tmpdir(), "occulter-version-"));
+  t.after(() => rmSync(root, {recursive:true}));
+  const source = join(root, "src"), output = join(root, "dist");
+  cpSync(new URL("./public/", import.meta.url), source, {recursive:true});
+  for (const tag of ["v0.126", "v1.2.3"]) {
+    writeFileSync(join(source, "version.txt"), tag + "\n");
+    build(source, output);
+    const html = readFileSync(join(output, "index.html"), "utf8");
+    assert.ok(html.includes(`About Occulter… <span class="version">${tag}</span>`));
+    const demo = html.match(/src="(\/assets\/demo\.[a-f0-9]+\.js)"/)[1];
+    assert.doesNotMatch(readFileSync(join(output, demo), "utf8"), /\/version/);
+  }
+  for (const tag of ["", "v1.0-beta", "v1.2<script>"]) {
+    writeFileSync(join(source, "version.txt"), tag);
+    assert.throws(() => build(source, output), /Invalid release tag/);
+  }
 });

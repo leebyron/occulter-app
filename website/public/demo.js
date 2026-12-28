@@ -11,16 +11,6 @@
   const auth = get(".auth"), cursor = get(".pointer"), eyes = get(".status .eyes");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let visible = false, manual = false;
-  async function refreshVersion() {
-    if (!visible || document.hidden) return;
-    const label = get(".version");
-    try {
-      const response = await fetch("/version");
-      label.textContent = response.ok ? await response.text() : "";
-    } catch {
-      label.textContent = "";
-    }
-  }
   let step = 0, timer, confirmation;
   const date = new Intl.DateTimeFormat("en-US", {weekday:"short",month:"short",day:"numeric"});
   const time = new Intl.DateTimeFormat("en-US", {hour:"numeric",minute:"2-digit"});
@@ -334,24 +324,12 @@
   screen.onclick = event => { if (!event.target.closest(".bar button, .panel")) menu(false); };
   reduce.onchange = () => { animation?.cancel(); playback(); };
   document.addEventListener("visibilitychange", playback);
-  document.addEventListener("visibilitychange", refreshVersion);
   stage("desktop");
   awake("0");
   demo.hidden = false;
   playback();
-  // Fetch the wallpaper on approach, or immediately if already in view.
-  function loadWallpaper() {
-    screen.classList.add("ready");
-    window.removeEventListener("scroll", approach);
-  }
-  function approach() {
-    if (demo.getBoundingClientRect().top < innerHeight + 320) loadWallpaper();
-  }
-  window.addEventListener("scroll", approach, {passive:true});
   new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting) loadWallpaper();
     visible = entry.intersectionRatio >= .5;
-    refreshVersion();
     if (!visible && manual && !screen.matches(":focus-visible") && !screen.querySelector(":focus-visible")) {
       return resume();
     }

@@ -29,10 +29,9 @@
 }
 .wallpaper,.demo .black {position:absolute;inset:0;width:100%;height:100%}
 .wallpaper {
-  background:#261e58 8% center / cover;
+  background:#261e58 url(/eclipse.webp) 8% center / cover;
   transition:opacity .45s;
 }
-.screen.ready .wallpaper {background-image:url(/eclipse.webp)}
 .screen[data-stage="dark"] .wallpaper,.screen[data-stage="auth"] .wallpaper {opacity:0}
 .bar {
   position:relative;
