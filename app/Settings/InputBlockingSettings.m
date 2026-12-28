@@ -132,7 +132,7 @@
     if (![self openAccessibility]) {
         [self endGuide];
         [self refresh];
-        [host message:@"Couldn’t open System Settings."];
+        [host message:NSLocalizedString(@"Couldn’t open System Settings.",nil)];
         return;
     }
     settingsDeadline=NSProcessInfo.processInfo.systemUptime+6;

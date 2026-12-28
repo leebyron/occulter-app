@@ -7,7 +7,7 @@ NSMenu *curtainMenu(id target,SEL action) {
     menu.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     menu.autoenablesItems=NO;
     NSInteger tag=0;
-    for (NSString *title in @[@"Hide Screen",@"Lock Screen",@"Restart…",@"Shut Down…"]) {
+    for (NSString *title in @[NSLocalizedString(@"Hide Screen",nil),NSLocalizedString(@"Lock Screen",nil),NSLocalizedString(@"Restart…",nil),NSLocalizedString(@"Shut Down…",nil)]) {
         tag++;
         if (tag==CurtainLock) [menu addItem:NSMenuItem.separatorItem];
         NSMenuItem *entry=[menu addItemWithTitle:title action:action keyEquivalent:@""];

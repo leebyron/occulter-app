@@ -16,9 +16,11 @@ ditto "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 cp "$sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE"
 sh app/Artwork/build-icon.sh
 cp build/Occulter.icns "$app"/Contents/Resources/
+cp -R app/Resources/*.lproj "$app/Contents/Resources/"
 cat >"$app"/Contents/Info.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleExecutable</key><string>Occulter</string>
 <key>CFBundleIconFile</key><string>Occulter.icns</string>
 <key>CFBundleDisplayName</key><string>Occulter</string>
@@ -27,8 +29,6 @@ cat >"$app"/Contents/Info.plist <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>${OCCULTER_BUILD:-120}</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>NSBluetoothAlwaysUsageDescription</key><string>Occulter uses Bluetooth to detect when you walk away with your selected device and hide the screen.</string>
-<key>NSAppleEventsUsageDescription</key><string>Occulter asks macOS to confirm when you choose Restart or Shut Down.</string>
 <key>LSMinimumSystemVersion</key><string>${MACOSX_DEPLOYMENT_TARGET}</string>
 <key>SUFeedURL</key><string>https://github.com/leebyron/occulter-app/releases/latest/download/appcast-$arch.xml</string>
 <key>SUPublicEDKey</key><string>GQfG3IdS1UFF2V9Xiew8EH3r30OITOy6T26gMUEf2Us=</string>
@@ -39,6 +39,10 @@ cat >"$app"/Contents/Info.plist <<PLIST
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+for key in NSBluetoothAlwaysUsageDescription NSAppleEventsUsageDescription; do
+    value=$(plutil -extract "$key" raw app/Resources/en.lproj/InfoPlist.strings)
+    plutil -insert "$key" -string "$value" "$app/Contents/Info.plist"
+done
 # Compile in the main app so actions share the menu's session and authentication state.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/occulter-intents.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT

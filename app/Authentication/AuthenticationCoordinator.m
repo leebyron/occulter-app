@@ -79,7 +79,7 @@ typedef NS_ENUM(unsigned, PromptResult) {
     deferringResult=defer;
     LAContext *context=_context=[self newContext];
     [delegate authenticationWillBegin];
-    context.localizedCancelTitle=@"Hide Screen";
+    context.localizedCancelTitle=NSLocalizedString(@"Hide Screen",nil);
     if (![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:nil]) {
         [self receive:context success:NO error:nil];
         return;
@@ -87,7 +87,7 @@ typedef NS_ENUM(unsigned, PromptResult) {
     [self ensureDeadline];
     __weak AuthenticationCoordinator *owner=self;
     __weak LAContext *request=context;
-    [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:@"show the screen"
+    [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:NSLocalizedString(@"show the screen",nil)
         reply:^(BOOL success,NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 [owner receive:request success:success error:error];

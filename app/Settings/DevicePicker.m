@@ -5,16 +5,16 @@ static NSString *describeReading(PresenceSnapshot reading, NSColor **color) {
     NSString *state;
     *color=NSColor.systemGrayColor;
     switch (reading.state) {
-        case PresenceInactive: return @"No signal · Monitoring off";
-        case PresenceNoSignal: state=@"No signal"; break;
-        case PresenceChecking: state=@"Checking signal"; break;
-        case PresenceNearby: state=@"Nearby"; *color=NSColor.systemGreenColor; break;
-        case PresenceDistant: state=@"Distant"; *color=NSColor.systemYellowColor; break;
-        case PresenceAway: state=@"Away"; *color=NSColor.systemRedColor; break;
+        case PresenceInactive: return NSLocalizedString(@"No signal · Monitoring off",nil);
+        case PresenceNoSignal: state=NSLocalizedString(@"No signal",nil); break;
+        case PresenceChecking: state=NSLocalizedString(@"Checking signal",nil); break;
+        case PresenceNearby: state=NSLocalizedString(@"Nearby",nil); *color=NSColor.systemGreenColor; break;
+        case PresenceDistant: state=NSLocalizedString(@"Distant",nil); *color=NSColor.systemYellowColor; break;
+        case PresenceAway: state=NSLocalizedString(@"Away",nil); *color=NSColor.systemRedColor; break;
     }
     if (!reading.rssi) return state;
-    NSString *age=reading.age>3?[NSString stringWithFormat:@" %lds ago",(long)reading.age]:@"";
-    return [NSString stringWithFormat:@"%@  %ld dBm%@",state,(long)reading.rssi,age];
+    NSString *age=reading.age>3?[NSString stringWithFormat:NSLocalizedString(@" %lds ago",nil),(long)reading.age]:@"";
+    return [NSString stringWithFormat:NSLocalizedString(@"%@  %ld dBm%@",nil),state,(long)reading.rssi,age];
 }
 
 static void drawDot(NSRect region, NSColor *color, CGFloat diameter) {

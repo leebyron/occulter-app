@@ -230,21 +230,21 @@ static NSRect guideFrame(NSRect settings,NSRect visible) {
     OcculterDragRow *row=[[OcculterDragRow alloc] initWithFrame:NSMakeRect(12,78,484,64)];
     row.accessibilityElement=YES;
     row.accessibilityRole=NSAccessibilityImageRole;
-    row.accessibilityLabel=@"Drag Occulter.app to the app list";
+    row.accessibilityLabel=NSLocalizedString(@"Drag Occulter.app to the app list",nil);
     [pane addSubview:row];
     NSMenu *menu=[NSMenu new];
-    [menu addItemWithTitle:@"Show in Finder" action:@selector(revealApp:) keyEquivalent:@""].target=self;
+    [menu addItemWithTitle:NSLocalizedString(@"Show in Finder",nil) action:@selector(revealApp:) keyEquivalent:@""].target=self;
     row.menu=menu;
-    NSTextField *instruction=[NSTextField labelWithString:@"Drag Occulter into the list above"];
+    NSTextField *instruction=[NSTextField labelWithString:NSLocalizedString(@"Drag Occulter into the list above",nil)];
     instruction.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
     instruction.frame=NSMakeRect(22,51,432,18);
     [pane addSubview:instruction];
-    NSTextField *detail=[NSTextField wrappingLabelWithString:@"While the screen is hidden, Occulter filters keystrokes, clicks, scrolling and pointer movement. It doesn’t record what you type."];
+    NSTextField *detail=[NSTextField wrappingLabelWithString:NSLocalizedString(@"While the screen is hidden, Occulter filters keystrokes, clicks, scrolling and pointer movement. It doesn’t record what you type.",nil)];
     detail.font=[NSFont systemFontOfSize:13];
     detail.textColor=NSColor.tertiaryLabelColor;
     detail.frame=NSMakeRect(22,10,434,38);
     [pane addSubview:detail];
-    NSImage *closeIcon=[[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:@"Close"]
+    NSImage *closeIcon=[[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:NSLocalizedString(@"Close",nil)]
         imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:22 weight:NSFontWeightRegular]];
     NSButton *cancel=[NSButton buttonWithImage:closeIcon target:target action:action];
     cancel.bordered=NO;

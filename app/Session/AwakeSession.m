@@ -1,15 +1,18 @@
 #import "Session/AwakeSession.h"
 #import "PreferenceKeys.h"
 
-NSString *countdownText(NSTimeInterval remaining) {
+static NSString *formatCountdown(NSTimeInterval remaining, BOOL localized) {
     long seconds=MAX(0L,(long)ceil(remaining));
     if (seconds<=15*60)
         return [NSString stringWithFormat:@"%ld:%02ld",seconds/60,seconds%60];
     long mins=(seconds+59)/60;
-    if (mins<60) return [NSString stringWithFormat:@"%ldm",mins];
-    if (mins%60==0) return [NSString stringWithFormat:@"%ldh",mins/60];
-    return [NSString stringWithFormat:@"%ldh %ldm",mins/60,mins%60];
+    if (mins<60) return [NSString stringWithFormat:localized?NSLocalizedString(@"%ldm",nil):@"%ldm",mins];
+    if (mins%60==0) return [NSString stringWithFormat:localized?NSLocalizedString(@"%ldh",nil):@"%ldh",mins/60];
+    return [NSString stringWithFormat:localized?NSLocalizedString(@"%ldh %ldm",nil):@"%ldh %ldm",mins/60,mins%60];
 }
+
+NSString *countdownText(NSTimeInterval remaining) { return formatCountdown(remaining,NO); }
+NSString *menuCountdownText(NSTimeInterval remaining) { return formatCountdown(remaining,YES); }
 
 NSInteger minuteOfDay(NSCalendar *calendar,NSDate *date) {
     NSDateComponents *parts=[calendar components:NSCalendarUnitHour|NSCalendarUnitMinute fromDate:date];

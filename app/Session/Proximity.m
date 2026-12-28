@@ -107,7 +107,7 @@ static BOOL eligibleFamily(NSString *family) {
     target=nil;
     agent=nil;
     _devices=@{};
-    _status=self.authorization==CBManagerAuthorizationNotDetermined?nil:@"Allow Bluetooth in System Settings";
+    _status=self.authorization==CBManagerAuthorizationNotDetermined?nil:NSLocalizedString(@"Allow Bluetooth in System Settings",nil);
     if (configured) {
         [self choose:nil];
         if (self.selectionInvalidated) self.selectionInvalidated();
@@ -141,7 +141,7 @@ static BOOL eligibleFamily(NSString *family) {
         return;
     }
     if (!central) {
-        _status=@"Checking Bluetooth…";
+        _status=NSLocalizedString(@"Checking Bluetooth…",nil);
         central=[self newCentral];
     } else [self centralManagerDidUpdateState:central];
 }
@@ -185,7 +185,7 @@ static BOOL eligibleFamily(NSString *family) {
         [refresh invalidate]; refresh=nil;
         agent=nil; target=nil; scanPeers=nil; previews=nil;
         _devices=@{};
-        _status=central.state==CBManagerStatePoweredOff?@"Turn on Bluetooth":@"Bluetooth unavailable";
+        _status=central.state==CBManagerStatePoweredOff?NSLocalizedString(@"Turn on Bluetooth",nil):NSLocalizedString(@"Bluetooth unavailable",nil);
     } else {
         // Present the settings row as soon as access is available, before
         // enumerating peers or waiting for the model characteristics.
@@ -219,7 +219,7 @@ static BOOL eligibleFamily(NSString *family) {
         if (![peer isKindOfClass:CBPeripheral.class] || ![agent isPeerCloudPaired:peer]) continue;
         NSString *key=peer.identifier.UUIDString;
         if (!key || !eligibleFamily(families[key])) continue;
-        list[key]=peer.name.length?peer.name:@"Unnamed Device";
+        list[key]=peer.name.length?peer.name:NSLocalizedString(@"Unnamed Device",nil);
         if (unresolved && !families[key]) unresolved[key]=peer;
     }
     return list;
@@ -237,8 +237,8 @@ static BOOL eligibleFamily(NSString *family) {
     NSString *oldStatus=_status;
     if (changed) _devices=[list copy];
     NSString *selected=self.selection;
-    _status=!supported?@"Cloud pairing unavailable":!list.count?@"No eligible devices":
-        selected && !list[selected]?@"Device unavailable":nil;
+    _status=!supported?NSLocalizedString(@"Cloud pairing unavailable",nil):!list.count?NSLocalizedString(@"No eligible devices",nil):
+        selected && !list[selected]?NSLocalizedString(@"Device unavailable",nil):nil;
     [self scanForTarget:monitoring && selected && list[selected]?[[NSUUID alloc] initWithUUIDString:selected]:nil];
     // A picker publishes its list only through its completion, after model
     // reads settle. A raw name list would temporarily have a different order.

@@ -789,8 +789,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 NSString *OcculterPerform(NSArray<NSString *> *args) {
     AppDelegate *owner=(AppDelegate *)NSApp.delegate;
-    if (![owner isKindOfClass:AppDelegate.class]) return @"Occulter is starting. Try again.";
-    return [owner handleCommand:args][@"error"];
+    if (![owner isKindOfClass:AppDelegate.class]) return NSLocalizedString(@"Occulter is starting. Try again.",nil);
+    // Only Shortcuts localizes shared command errors. Terminal output stays stable.
+    NSString *error=[owner handleCommand:args][@"error"];
+    return error?NSLocalizedString(error,nil):nil;
 }
 
 int main(int argc,char **argv) {

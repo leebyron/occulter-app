@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Occulter uses Bluetooth to detect when you walk away with your selected device and hide the screen.";
+"NSAppleEventsUsageDescription" = "Occulter asks macOS to confirm when you choose Restart or Shut Down.";

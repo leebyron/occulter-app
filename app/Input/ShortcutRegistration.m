@@ -7,11 +7,12 @@ static NSDictionary *defaultShortcut(void) {
 }
 static NSString *shortcutTitle(NSDictionary *combination) {
     if (!combination.count) return @"";
+    NSString *name=[combination[@"key"] integerValue]==kVK_Space?NSLocalizedString(@"Space",nil):combination[@"name"];
     unsigned mods=[combination[@"mods"] unsignedIntValue];
     if (mods==(controlKey|optionKey|shiftKey|cmdKey))
-        return [@"✦" stringByAppendingString:combination[@"name"]];
+        return [@"✦" stringByAppendingString:name];
     return [NSString stringWithFormat:@"%@%@%@%@%@",mods&controlKey?@"⌃":@"",
-        mods&optionKey?@"⌥":@"",mods&shiftKey?@"⇧":@"",mods&cmdKey?@"⌘":@"",combination[@"name"]];
+        mods&optionKey?@"⌥":@"",mods&shiftKey?@"⇧":@"",mods&cmdKey?@"⌘":@"",name];
 }
 static NSDictionary *recordedShortcut(NSEvent *event) {
     NSEventModifierFlags f=event.modifierFlags;

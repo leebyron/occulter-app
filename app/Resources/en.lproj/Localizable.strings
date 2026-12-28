@@ -1,0 +1,128 @@
+/* Menu */
+"Stay Awake" = "Stay Awake";
+"Always" = "Always";
+"Off" = "Off";
+"While Hidden" = "While Hidden";
+"Until" = "Until";
+"Edit time" = "Edit time";
+"Stay Awake until" = "Stay Awake until";
+"Adjust selected time segment" = "Adjust selected time segment";
+"Hide Screen" = "Hide Screen";
+"Hide Screen After" = "Hide Screen After";
+"Walking Away" = "Walking Away";
+"%@ min" = "%@ min";
+"%ldm" = "%ldm";
+"%ldh" = "%ldh";
+"%ldh %ldm" = "%ldh %ldm";
+"About Occulter…" = "About Occulter…";
+"Settings…" = "Settings…";
+"Quit" = "Quit";
+"Restart to Update" = "Restart to Update";
+"Occulter, Stay Awake is on" = "Occulter, Stay Awake is on";
+"Occulter, Stay Awake is off" = "Occulter, Stay Awake is off";
+"Restoring screen…" = "Restoring screen…";
+"Couldn’t block input" = "Couldn’t block input";
+"Couldn’t hide the screen" = "Couldn’t hide the screen";
+"Shortcut unavailable" = "Shortcut unavailable";
+"Space" = "Space";
+
+/* Authentication */
+"show the screen" = "show the screen";
+"Lock Screen" = "Lock Screen";
+"Restart…" = "Restart…";
+"Shut Down…" = "Shut Down…";
+"Occulter couldn’t confirm that your Mac locked." = "Occulter couldn’t confirm that your Mac locked.";
+"Authenticate to Show Screen" = "Authenticate to Show Screen";
+
+/* Settings */
+"Set Shortcut" = "Set Shortcut";
+"Press keys…" = "Press keys…";
+"Hide Screen shortcut" = "Hide Screen shortcut";
+"Clear shortcut" = "Clear shortcut";
+"The four-pointed star means Control, Option, Shift, and Command." = "The four-pointed star means Control, Option, Shift, and Command.";
+"Change the keyboard shortcut." = "Change the keyboard shortcut.";
+"Try a different keyboard shortcut." = "Try a different keyboard shortcut.";
+"Include ⌘, ⌃, or ⌥ in the shortcut." = "Include ⌘, ⌃, or ⌥ in the shortcut.";
+"Require Authentication" = "Require Authentication";
+"After Being Away" = "After Being Away";
+"Never" = "Never";
+"After Being Away skips the prompt only if your selected device stayed nearby." = "After Being Away skips the prompt only if your selected device stayed nearby.";
+"Launch at Login" = "Launch at Login";
+"Open Login Items" = "Open Login Items";
+"Allow Occulter in System Settings" = "Allow Occulter in System Settings";
+"Stay Awake on Launch" = "Stay Awake on Launch";
+"Automatically Update" = "Automatically Update";
+"Install %@ CLI" = "Install %@ CLI";
+"Link occulter in ~/.local/bin for use in Terminal." = "Link occulter in ~/.local/bin for use in Terminal.";
+"~/.local/bin/occulter already exists." = "~/.local/bin/occulter already exists.";
+"Couldn’t change ~/.local/bin/occulter." = "Couldn’t change ~/.local/bin/occulter.";
+
+/* Accessibility */
+"Block Input While Hidden" = "Block Input While Hidden";
+"Grant Accessibility access to enable" = "Grant Accessibility access to enable";
+"Couldn’t open System Settings." = "Couldn’t open System Settings.";
+"Drag Occulter.app to the app list" = "Drag Occulter.app to the app list";
+"Show in Finder" = "Show in Finder";
+"Drag Occulter into the list above" = "Drag Occulter into the list above";
+"While the screen is hidden, Occulter filters keystrokes, clicks, scrolling and pointer movement. It doesn’t record what you type." = "While the screen is hidden, Occulter filters keystrokes, clicks, scrolling and pointer movement. It doesn’t record what you type.";
+"Close" = "Close";
+
+/* Proximity */
+"Walking Away Device" = "Walking Away Device";
+"Select Device" = "Select Device";
+"Allow Bluetooth access to select a walking away device." = "Allow Bluetooth access to select a walking away device.";
+"Looking…" = "Looking…";
+"Looking for devices" = "Looking for devices";
+"None" = "None";
+"Refresh Devices" = "Refresh Devices";
+"Choose Device…" = "Choose Device…";
+"Allow Bluetooth in System Settings" = "Allow Bluetooth in System Settings";
+"Checking Bluetooth…" = "Checking Bluetooth…";
+"Turn on Bluetooth" = "Turn on Bluetooth";
+"Bluetooth unavailable" = "Bluetooth unavailable";
+"Unnamed Device" = "Unnamed Device";
+"Cloud pairing unavailable" = "Cloud pairing unavailable";
+"No eligible devices" = "No eligible devices";
+"Device unavailable" = "Device unavailable";
+"No signal · Monitoring off" = "No signal · Monitoring off";
+"No signal" = "No signal";
+"Checking signal" = "Checking signal";
+"Nearby" = "Nearby";
+"Distant" = "Distant";
+"Away" = "Away";
+" %lds ago" = " %lds ago";
+"%@  %ld dBm%@" = "%@  %ld dBm%@";
+
+/* Shortcuts */
+"Choose a whole number of minutes from 1 minute to 24 hours." = "Choose a whole number of minutes from 1 minute to 24 hours.";
+"Choose a time." = "Choose a time.";
+"Keep your Mac awake. Leave Duration empty to stay awake forever." = "Keep your Mac awake. Leave Duration empty to stay awake forever.";
+"Duration" = "Duration";
+"Stay awake for ${duration}" = "Stay awake for ${duration}";
+"Stay awake forever" = "Stay awake forever";
+"Stay Awake Until" = "Stay Awake Until";
+"Keep your Mac awake until the next occurrence of the selected local time." = "Keep your Mac awake until the next occurrence of the selected local time.";
+"Time" = "Time";
+"Stay awake until ${time}" = "Stay awake until ${time}";
+"Extend Stay Awake" = "Extend Stay Awake";
+"Extend Stay Awake by ${duration}" = "Extend Stay Awake by ${duration}";
+"Stop Staying Awake" = "Stop Staying Awake";
+"Allow normal sleep without revealing a hidden screen." = "Allow normal sleep without revealing a hidden screen.";
+"Hide the screen. If Stay Awake is off, turn it on until the screen is shown again." = "Hide the screen. If Stay Awake is off, turn it on until the screen is shown again.";
+
+/* Shared command errors shown by Shortcuts */
+"Occulter is starting. Try again." = "Occulter is starting. Try again.";
+"Occulter is paused by macOS." = "Occulter is paused by macOS.";
+"The screen is already hidden or changing state." = "The screen is already hidden or changing state.";
+"Finish or cancel Accessibility setup before hiding the screen." = "Finish or cancel Accessibility setup before hiding the screen.";
+"Could not block input. Check Accessibility access for Occulter." = "Could not block input. Check Accessibility access for Occulter.";
+"Could not hide the screen." = "Could not hide the screen.";
+"Could not wake the display. Try again." = "Could not wake the display. Try again.";
+"The display is changing state. Try again." = "The display is changing state. Try again.";
+"Start a timed session first." = "Start a timed session first.";
+"The remaining time would exceed 24 hours." = "The remaining time would exceed 24 hours.";
+"Invalid command." = "Invalid command.";
+"Invalid argument." = "Invalid argument.";
+"Use a duration from 1m to 24h, such as 30m or 1h30m." = "Use a duration from 1m to 24h, such as 30m or 1h30m.";
+"Use a time such as 5pm or 17:30." = "Use a time such as 5pm or 17:30.";
+"Unknown command or wrong arguments. Run occulter --help." = "Unknown command or wrong arguments. Run occulter --help.";

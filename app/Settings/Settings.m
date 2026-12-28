@@ -202,7 +202,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     if (device.hidden) { [self syncAuthentication]; return; }
     Proximity *p=self.proximity;
     [device removeAllItems];
-    NSString *none=@"None";
+    NSString *none=NSLocalizedString(@"None",nil);
     [device addItemWithTitle:none];
     NSCountedSet *names=[[NSCountedSet alloc] initWithArray:p.devices.allValues];
     NSString *current=p.selection;
@@ -232,7 +232,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
         if ([current isEqual:key]) [device selectItem:entry];
     }
     [device.menu addItem:NSMenuItem.separatorItem];
-    NSMenuItem *refresh=[[NSMenuItem alloc] initWithTitle:keys.count?@"Refresh Devices":@"Choose Device…"
+    NSMenuItem *refresh=[[NSMenuItem alloc] initWithTitle:keys.count?NSLocalizedString(@"Refresh Devices",nil):NSLocalizedString(@"Choose Device…",nil)
         action:NULL keyEquivalent:@""];
     refresh.tag=1;
     [device.menu addItem:refresh];
@@ -327,7 +327,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     login.state=state==LoginOn?NSControlStateValueOn:NSControlStateValueOff;
     login.hidden=state==LoginNeedsApproval || loginItem.errorMessage!=nil;
     approval.hidden=!login.hidden;
-    approval.accessibilityHelp=loginItem.errorMessage?:@"Allow Occulter in System Settings";
+    approval.accessibilityHelp=loginItem.errorMessage?:NSLocalizedString(@"Allow Occulter in System Settings",nil);
 }
 - (void)firstLaunch { [loginItem applyFirstLaunchDefault]; }
 - (void)openLogin:(id)sender { [loginItem openLoginItems]; }
@@ -351,7 +351,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     // Reserve the trailing image slot for the separately clickable clear button.
     record.imagePosition=title.length?NSImageRight:NSNoImage;
     clearButton.hidden=!title.length;
-    record.accessibilityHelp=[title hasPrefix:@"✦"]?@"The four-pointed star means Control, Option, Shift, and Command.":@"Change the keyboard shortcut.";
+    record.accessibilityHelp=[title hasPrefix:@"✦"]?NSLocalizedString(@"The four-pointed star means Control, Option, Shift, and Command.",nil):NSLocalizedString(@"Change the keyboard shortcut.",nil);
     [self message:nil];
 }
 - (void)stopRecording {
@@ -361,7 +361,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
 }
 - (void)finishRecording:(BOOL)ok {
     [self stopRecording];
-    if (!ok) [self message:@"Try a different keyboard shortcut."];
+    if (!ok) [self message:NSLocalizedString(@"Try a different keyboard shortcut.",nil)];
 }
 - (void)clearShortcut:(id)sender { [self finishRecording:[self.shortcut clear]]; }
 - (void)capture:(id)sender {
@@ -377,7 +377,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
         if (event.keyCode==kVK_Escape) [s stopRecording];
         else if (!event.isARepeat) {
             ShortcutResult result=[s.shortcut recordEvent:event];
-            if (result==ShortcutInvalid) [s message:@"Include ⌘, ⌃, or ⌥ in the shortcut."];
+            if (result==ShortcutInvalid) [s message:NSLocalizedString(@"Include ⌘, ⌃, or ⌥ in the shortcut.",nil)];
             else [s finishRecording:result==ShortcutAccepted];
         }
         return nil;
@@ -454,7 +454,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     BOOL ok=setCLILink(cliLinkPath(),cliTargetPath(),install,&error);
     [self syncCLI];
     if (!ok) {
-        [self message:error.code==NSFileWriteFileExistsError?@"~/.local/bin/occulter already exists.":@"Couldn’t change ~/.local/bin/occulter."];
+        [self message:error.code==NSFileWriteFileExistsError?NSLocalizedString(@"~/.local/bin/occulter already exists.",nil):NSLocalizedString(@"Couldn’t change ~/.local/bin/occulter.",nil)];
     }
 }
 #endif
@@ -488,10 +488,12 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     [blocking configureWithHost:self popover:popover];
 #ifndef OCCULTER_APP_STORE
     NSTextField *updateLabel=[NSTextField labelWithString:NSLocalizedString(@"Automatically Update",nil)];
-    NSTextField *prefix=[NSTextField labelWithString:NSLocalizedString(@"Install",nil)];
+    // Keep the command pill in the position chosen by the translator.
+    NSString *installTitle=NSLocalizedString(@"Install %@ CLI",nil);
+    NSArray<NSString *> *parts=[installTitle componentsSeparatedByString:@"%@"];
+    NSCharacterSet *spaces=NSCharacterSet.whitespaceCharacterSet;
     NSTextField *command=[NSTextField labelWithString:@"occulter"];
     command.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
-    NSTextField *suffix=[NSTextField labelWithString:NSLocalizedString(@"CLI",nil)];
     NSBox *pill=[NSBox new];
     pill.boxType=NSBoxCustom;
     pill.borderWidth=0;
@@ -506,7 +508,13 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
         [pill.widthAnchor constraintEqualToAnchor:command.widthAnchor constant:12],
         [pill.heightAnchor constraintEqualToConstant:20]
     ]];
-    NSStackView *cliLabel=[NSStackView stackViewWithViews:@[prefix,pill,suffix]];
+    NSStackView *cliLabel=[NSStackView new];
+    cliLabel.orientation=NSUserInterfaceLayoutOrientationHorizontal;
+    NSString *prefix=[parts.firstObject stringByTrimmingCharactersInSet:spaces];
+    NSString *suffix=[parts.lastObject stringByTrimmingCharactersInSet:spaces];
+    if (prefix.length) [cliLabel addArrangedSubview:[NSTextField labelWithString:prefix]];
+    [cliLabel addArrangedSubview:pill];
+    if (suffix.length) [cliLabel addArrangedSubview:[NSTextField labelWithString:suffix]];
     cliLabel.spacing=5;
     cliLabel.alignment=NSLayoutAttributeCenterY;
     cliLabel.translatesAutoresizingMaskIntoConstraints=NO;
@@ -539,14 +547,14 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     approval.frame=NSMakeRect(settingsWidth-13-approvalWidth,116,approvalWidth,32);
     loginLabel.frame=NSMakeRect(17,122,NSMinX(approval.frame)-labelGap-17,19);
     record.frame=NSInsetRect(NSOffsetRect(pickerFrame,0,46),0,-2);
-    record.accessibilityLabel=@"Hide Screen shortcut";
+    record.accessibilityLabel=NSLocalizedString(@"Hide Screen shortcut",nil);
     clearButton=[ShortcutClearButton buttonWithTitle:@"" target:self action:@selector(clearShortcut:)];
     clearButton.bordered=NO;
     clearButton.frame=NSMakeRect(NSMaxX(record.frame)-arrowInset-pickerHeight/2,NSMidY(record.frame)-pickerHeight/2,pickerHeight,pickerHeight);
     // Center up to the visible X, keeping its larger hit target intact.
     CGFloat reserved=arrowInset+6-2; // AppKit adds 2 pt between title and image.
     record.image=[[NSImage alloc] initWithSize:NSMakeSize(reserved,1)];
-    clearButton.accessibilityLabel=@"Clear shortcut";
+    clearButton.accessibilityLabel=NSLocalizedString(@"Clear shortcut",nil);
     NSBox *line=[NSBox new];
     line.boxType=NSBoxSeparator;
     line.frame=NSMakeRect(18,200,settingsWidth-36,1);
@@ -558,14 +566,14 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     divider.boxType=NSBoxSeparator;
     divider.frame=NSMakeRect(18,154,settingsWidth-36,1);
     authenticate.autoenablesItems=NO;
-    authenticate.toolTip=@"After Being Away skips the prompt only if your selected device stayed nearby.";
+    authenticate.toolTip=NSLocalizedString(@"After Being Away skips the prompt only if your selected device stayed nearby.",nil);
     authenticate.target=self;
     authenticate.action=@selector(toggleAuthentication:);
     authenticate.accessibilityLabel=authLabel.stringValue;
     device=[[DevicePicker alloc] initWithFrame:NSOffsetRect(pickerFrame,0,92) pullsDown:NO];
     device.proximity=self.proximity;
     selectDevice.frame=device.frame;
-    selectDevice.toolTip=@"Allow Bluetooth access to select a walking away device.";
+    selectDevice.toolTip=NSLocalizedString(@"Allow Bluetooth access to select a walking away device.",nil);
     // Match the popup bezel, title inset and trailing indicator column.
     deviceLoading=[[NSBox alloc] initWithFrame:NSInsetRect(device.frame,0,2)];
     deviceLoading.boxType=NSBoxCustom;
@@ -578,7 +586,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     deviceSpinner.wantsLayer=YES;
     deviceSpinner.style=NSProgressIndicatorStyleSpinning;
     deviceSpinner.controlSize=NSControlSizeSmall;
-    deviceProgress.accessibilityLabel=@"Looking for devices";
+    deviceProgress.accessibilityLabel=NSLocalizedString(@"Looking for devices",nil);
     deviceProgress.textColor=NSColor.secondaryLabelColor;
     deviceProgress.frame=NSMakeRect(10,(height-18)/2,width-38,18);
     [deviceLoading.contentView addSubview:deviceProgress];
@@ -639,8 +647,8 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     cliSwitch=[NSSwitch new];
     cliSwitch.target=self;
     cliSwitch.action=@selector(toggleCLI:);
-    cliSwitch.accessibilityLabel=@"Install occulter CLI";
-    cliSwitch.accessibilityHelp=@"Link occulter in ~/.local/bin for use in Terminal.";
+    cliSwitch.accessibilityLabel=[NSString stringWithFormat:installTitle,command.stringValue];
+    cliSwitch.accessibilityHelp=NSLocalizedString(@"Link occulter in ~/.local/bin for use in Terminal.",nil);
     cliSwitch.frame=NSOffsetRect(automaticUpdate.frame,0,-extraRowHeight);
     NSArray *extraViews=@[updateLine,updateLabel,automaticUpdate,cliLine,cliSwitch];
     for(NSView *v in extraViews){

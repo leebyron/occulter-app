@@ -4,6 +4,7 @@
 enum { AwakeUntilTime = 1441, HideWalkingAway = -1 };
 
 NSString *countdownText(NSTimeInterval remaining);
+NSString *menuCountdownText(NSTimeInterval remaining);
 NSInteger minuteOfDay(NSCalendar *calendar,NSDate *date);
 NSDate *nextAwakeDeadline(NSCalendar *calendar,NSDate *now,NSInteger minute);
 

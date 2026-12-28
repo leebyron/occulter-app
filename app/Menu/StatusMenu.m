@@ -44,7 +44,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     NSMenuItem *keepAwake,*untilItem;
     UntilRow *untilRow;
     UntilTimePicker *untilPicker;
-    NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem, *restartItem;
+    NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem, *quitItem, *restartItem;
     ShortcutRow *shortcutRow,*aboutRow;
     BOOL awakeHighlighted, durationHasFocus, menuTracking;
     NSTimer *eyeAnimation, *poseTimer;
@@ -98,7 +98,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     rightEyeLevel=right;
     eyeLevel=level;
     NSImage *eye=eyeImage((EyePair){level,right},tilt,NO);
-    eye.accessibilityDescription=delegate.statusMenuState.powerEnabled?@"Occulter, Stay Awake is on":@"Occulter, Stay Awake is off";
+    eye.accessibilityDescription=delegate.statusMenuState.powerEnabled?NSLocalizedString(@"Occulter, Stay Awake is on",nil):NSLocalizedString(@"Occulter, Stay Awake is off",nil);
     item.button.image=eye;
 }
 - (void)updateIcon {
@@ -257,10 +257,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     if (!awakeSession.deadline) {
         [_countdown removeFromSuperview];
         _countdown.stringValue=@"";
-        keepAwake.accessibilityValue=delegate.statusMenuState.temporaryAwake?@"While Hidden":awakeSession.choice?@"Always":@"Off";
+        keepAwake.accessibilityValue=delegate.statusMenuState.temporaryAwake?NSLocalizedString(@"While Hidden",nil):awakeSession.choice?NSLocalizedString(@"Always",nil):NSLocalizedString(@"Off",nil);
         return;
     }
-    NSString *value=countdownText(awakeSession.remaining);
+    NSString *value=menuCountdownText(awakeSession.remaining);
     // Leave submenu tracking and the disclosure arrow to AppKit.
     NSFont *font=[NSFont menuFontOfSize:0];
     NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
@@ -281,7 +281,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     CGFloat center=menuLayout().firstCenter;
     CGFloat y=content.isFlipped?center:NSHeight(content.bounds)-center;
     // Leave room for the native chevron.
-    _countdown.frame=NSMakeRect(NSWidth(content.bounds)-menuLayout().trailingInset-13-70,round(y-height/2),70,height);
+    CGFloat width=ceil(_countdown.intrinsicContentSize.width);
+    _countdown.frame=NSMakeRect(NSWidth(content.bounds)-menuLayout().trailingInset-13-width,round(y-height/2),width,height);
 }
 - (void)refresh {
     StatusMenuState state=delegate.statusMenuState;
@@ -298,13 +299,13 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     input.hidden=warning==NoMenuWarning;
     switch (warning) {
         case NoMenuWarning: break;
-        case RestoringDisplay: input.title=@"Restoring screen…"; break;
-        case InputBlockingFailed: input.title=@"Couldn’t block input"; break;
-        case HideScreenFailed: input.title=@"Couldn’t hide the screen"; break;
-        case ShortcutUnavailable: input.title=@"Shortcut unavailable"; break;
+        case RestoringDisplay: input.title=NSLocalizedString(@"Restoring screen…",nil); break;
+        case InputBlockingFailed: input.title=NSLocalizedString(@"Couldn’t block input",nil); break;
+        case HideScreenFailed: input.title=NSLocalizedString(@"Couldn’t hide the screen",nil); break;
+        case ShortcutUnavailable: input.title=NSLocalizedString(@"Shortcut unavailable",nil); break;
     }
     aboutItem.enabled=settingsItem.enabled=!state.covered;
-    [keepAwake.menu itemWithTitle:@"Quit"].enabled=!state.requiresAuth;
+    quitItem.enabled=!state.requiresAuth;
     restartItem.hidden=!state.canRestartToUpdate;
     [self refreshDelayChoices:!state.covered];
     // Both custom rows follow AppKit's shared checkmark column.
@@ -326,59 +327,68 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (NSMenu *)makeStatusMenu {
     NSMenu *menu=[NSMenu new];
-    menu.minimumWidth=224;
     menu.delegate=self;
     menu.autoenablesItems=NO;
-    keepAwake=[menu addItemWithTitle:@"Stay Awake" action:nil keyEquivalent:@""];
+    keepAwake=[menu addItemWithTitle:NSLocalizedString(@"Stay Awake",nil) action:nil keyEquivalent:@""];
+    // AppKit doesn't measure the countdown overlay or the custom time row.
+    NSFont *font=[NSFont menuFontOfSize:0];
+    NSDictionary *style=@{NSFontAttributeName:font};
+    NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
+    CGFloat timerWidth=ceil([menuCountdownText(23*3600+59*60) sizeWithAttributes:@{NSFontAttributeName:digits}].width);
+    CGFloat insets=menuLayout().markedInset+menuLayout().trailingInset+13;
+    menu.minimumWidth=MAX(224,ceil([keepAwake.title sizeWithAttributes:style].width+12+timerWidth+insets));
     NSMenu *durations=[NSMenu new];
     keepAwake.submenu=durations;
     durations.delegate=self;
-    NSArray *titles=@[@"Always",@"5m",@"15m",@"30m",@"1h",@"6h"];
-    NSArray *values=@[@(-1),@5,@15,@30,@60,@360];
-    for (NSUInteger i=0;i<values.count;i++) {
-        NSMenuItem *entry=[durations addItemWithTitle:titles[i] action:@selector(selectAwake:) keyEquivalent:@""];
-        entry.tag=[values[i] integerValue]; entry.target=self;
+    for (NSNumber *value in @[@(-1),@5,@15,@30,@60,@360]) {
+        long minutes=value.longValue;
+        NSString *title=minutes<0?NSLocalizedString(@"Always",nil):minutes<60?
+            [NSString stringWithFormat:NSLocalizedString(@"%ldm",nil),minutes]:
+            [NSString stringWithFormat:NSLocalizedString(@"%ldh",nil),minutes/60];
+        NSMenuItem *entry=[durations addItemWithTitle:title action:@selector(selectAwake:) keyEquivalent:@""];
+        entry.tag=minutes; entry.target=self;
     }
-    untilItem=[durations addItemWithTitle:@"Until" action:@selector(selectAwake:) keyEquivalent:@""];
+    untilItem=[durations addItemWithTitle:NSLocalizedString(@"Until",nil) action:@selector(selectAwake:) keyEquivalent:@""];
     untilItem.target=self;
     untilItem.tag=AwakeUntilTime;
     untilRow=[[UntilRow alloc] initWithFrame:NSMakeRect(0,0,145,menuLayout().height)];
     untilRow.autoresizingMask=NSViewWidthSizable;
     untilRow.accessibilityRole=NSAccessibilityMenuItemRole;
-    untilRow.accessibilityLabel=@"Until";
+    untilRow.accessibilityLabel=untilItem.title;
     __weak StatusMenu *owner=self;
     untilRow.select=^{ [owner activateUntil]; };
     untilRow.edit=^{ [owner editUntil]; };
-    untilRow.accessibilityCustomActions=@[[[NSAccessibilityCustomAction alloc] initWithName:@"Edit time"
+    untilRow.accessibilityCustomActions=@[[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Edit time",nil)
         handler:^BOOL{ [owner editUntil]; return YES; }]];
     untilItem.view=untilRow;
-    NSMenuItem *off=[durations addItemWithTitle:@"Off" action:@selector(selectAwake:) keyEquivalent:@""];
+    NSMenuItem *off=[durations addItemWithTitle:NSLocalizedString(@"Off",nil) action:@selector(selectAwake:) keyEquivalent:@""];
     off.target=self;
     off.tag=0;
     [self refreshUntil];
     [menu addItem:NSMenuItem.separatorItem];
-    toggle=[menu addItemWithTitle:@"Hide Screen" action:@selector(toggle:) keyEquivalent:@""];
+    toggle=[menu addItemWithTitle:NSLocalizedString(@"Hide Screen",nil) action:@selector(toggle:) keyEquivalent:@""];
     shortcutRow=[ShortcutRow new];
-    automatic=[menu addItemWithTitle:@"Hide Screen After" action:nil keyEquivalent:@""];
+    automatic=[menu addItemWithTitle:NSLocalizedString(@"Hide Screen After",nil) action:nil keyEquivalent:@""];
     automatic.submenu=[NSMenu new];
     automatic.submenu.autoenablesItems=NO;
     automatic.submenu.delegate=self;
     for (NSNumber *n in AwakeSession.idleChoices) {
-        NSString *title=n.integerValue==HideWalkingAway?@"Walking Away":
-            n.intValue?[NSString stringWithFormat:@"%@ min",n]:@"Off";
+        NSString *title=n.integerValue==HideWalkingAway?NSLocalizedString(@"Walking Away",nil):
+            n.intValue?[NSString stringWithFormat:NSLocalizedString(@"%@ min",nil),n]:NSLocalizedString(@"Off",nil);
         NSMenuItem *entry=[automatic.submenu addItemWithTitle:title action:@selector(chooseDelay:) keyEquivalent:@""];
         entry.tag=n.intValue; entry.target=self;
     }
     input=[menu addItemWithTitle:@"" action:nil keyEquivalent:@""]; input.enabled=NO;
     [menu addItem:NSMenuItem.separatorItem];
-    aboutItem=[menu addItemWithTitle:@"About Occulter…" action:@selector(showAbout:) keyEquivalent:@""];
+    aboutItem=[menu addItemWithTitle:NSLocalizedString(@"About Occulter…",nil) action:@selector(showAbout:) keyEquivalent:@""];
     aboutRow=[ShortcutRow new];
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     [aboutRow configure:aboutItem.title keys:version.length ? [@"v" stringByAppendingString:version] : @""];
     aboutItem.view=aboutRow;
-    settingsItem=[menu addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","];
-    [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"].target=NSApp;
-    restartItem=[menu addItemWithTitle:@"Restart to Update" action:@selector(restartToUpdate:) keyEquivalent:@""];
+    settingsItem=[menu addItemWithTitle:NSLocalizedString(@"Settings…",nil) action:@selector(showSettings:) keyEquivalent:@","];
+    quitItem=[menu addItemWithTitle:NSLocalizedString(@"Quit",nil) action:@selector(terminate:) keyEquivalent:@"q"];
+    quitItem.target=NSApp;
+    restartItem=[menu addItemWithTitle:NSLocalizedString(@"Restart to Update",nil) action:@selector(restartToUpdate:) keyEquivalent:@""];
     restartItem.hidden=YES;
     for (NSMenuItem *entry in menu.itemArray) if (entry.action && !entry.target) entry.target=delegate;
     return menu;

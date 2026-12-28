@@ -13,7 +13,7 @@ private struct ActionError: LocalizedError {
 private func minutes(_ duration: Measurement<UnitDuration>) throws -> String {
     let value = duration.converted(to: .minutes).value
     guard (1...1440).contains(value), value.rounded() == value else {
-        throw ActionError("Choose a whole number of minutes from 1 minute to 24 hours.")
+        throw ActionError(String(localized: "Choose a whole number of minutes from 1 minute to 24 hours."))
     }
     return String(Int(value))
 }
@@ -42,7 +42,7 @@ struct StayAwakeUntil: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Stay awake until \(\.$time)") }
     @MainActor func perform() async throws -> some IntentResult {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
-        guard let hour = parts.hour, let minute = parts.minute else { throw ActionError("Choose a time.") }
+        guard let hour = parts.hour, let minute = parts.minute else { throw ActionError(String(localized: "Choose a time.")) }
         try performCommand(["until", String(format: "%02d:%02d", hour, minute)])
         return .result()
     }

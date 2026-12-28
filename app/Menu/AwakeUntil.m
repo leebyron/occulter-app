@@ -81,7 +81,7 @@ NSDatePicker *makeUntilField(Class type) {
     if (!self.displayField) {
         self.selection=menuSelectionView();
         [self addSubview:self.selection];
-        self.titleLabel=[NSTextField labelWithString:@"Until"];
+        self.titleLabel=[NSTextField labelWithString:NSLocalizedString(@"Until",nil)];
         self.titleLabel.font=[NSFont menuFontOfSize:0];
         self.checkLabel=[NSTextField labelWithString:@"✓"];
         self.checkLabel.font=[NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
@@ -97,6 +97,9 @@ NSDatePicker *makeUntilField(Class type) {
     }
     self.displayField.dateValue=[NSDate dateWithTimeIntervalSinceReferenceDate:minute*60];
     [self.displayField sizeToFit];
+    // Reserve the checkmark column, a gap and the trailing 12 pt inset.
+    CGFloat width=menuLayout().markedInset+NSWidth(self.titleLabel.frame)+12+NSWidth(self.displayField.frame)+12;
+    if (width>NSWidth(self.frame)) [self setFrameSize:NSMakeSize(ceil(width),NSHeight(self.frame))];
     self.time=awakeTimeLabel(calendar,date);
     // The native field reserves a second hour digit even for "2:30 PM".
     // Only trim a leading single digit, leaving zero-padded times alone.
@@ -219,7 +222,7 @@ NSDatePicker *makeUntilField(Class type) {
     if (!parent || !parent.visible) return nil;
     self.control=makeUntilField(NSDatePicker.class);
     self.control.dateValue=[NSDate dateWithTimeIntervalSinceReferenceDate:minute*60];
-    self.control.accessibilityLabel=@"Stay Awake until";
+    self.control.accessibilityLabel=NSLocalizedString(@"Stay Awake until",nil);
     self.stepper=[[NSStepper alloc] initWithFrame:NSZeroRect];
     self.stepper.minValue=-100;
     self.stepper.maxValue=100;
@@ -227,7 +230,7 @@ NSDatePicker *makeUntilField(Class type) {
     self.stepper.autorepeat=YES;
     self.stepper.target=self;
     self.stepper.action=@selector(stepTime:);
-    self.stepper.accessibilityLabel=@"Adjust selected time segment";
+    self.stepper.accessibilityLabel=NSLocalizedString(@"Adjust selected time segment",nil);
     [self.stepper sizeToFit];
     NSRect anchor=[parent convertRectToScreen:[row.displayField convertRect:row.displayField.bounds toView:nil]];
     NSRect available=NSInsetRect(parent.screen.visibleFrame,4,4);

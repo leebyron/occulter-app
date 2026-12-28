@@ -12,10 +12,10 @@
 @implementation EmergencyCurtain
 - (void)layout {
     [self.shield layoutWithContent:^(NSView *root){
-        NSTextField *label=[NSTextField labelWithString:@"Occulter couldn’t confirm that your Mac locked."];
+        NSTextField *label=[NSTextField labelWithString:NSLocalizedString(@"Occulter couldn’t confirm that your Mac locked.",nil)];
         label.textColor=NSColor.whiteColor;
-        NSButton *auth=[NSButton buttonWithTitle:@"Authenticate to Show Screen" target:self action:@selector(prompt)];
-        NSButton *lock=[NSButton buttonWithTitle:@"Lock Screen" target:self action:@selector(lock)];
+        NSButton *auth=[NSButton buttonWithTitle:NSLocalizedString(@"Authenticate to Show Screen",nil) target:self action:@selector(prompt)];
+        NSButton *lock=[NSButton buttonWithTitle:NSLocalizedString(@"Lock Screen",nil) target:self action:@selector(lock)];
         NSStackView *stack=[NSStackView stackViewWithViews:@[label,auth,lock]];
         stack.orientation=NSUserInterfaceLayoutOrientationVertical;
         stack.spacing=16;
@@ -46,7 +46,7 @@
     LAContext *context=[LAContext new];
     if (![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:nil]) { NSBeep(); return; }
     self.context=context;
-    [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:@"show the screen"
+    [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:NSLocalizedString(@"show the screen",nil)
         reply:^(BOOL success,NSError *error) {
             dispatch_async(dispatch_get_main_queue(),^{
                 if (self.context!=context) return;
