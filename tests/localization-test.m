@@ -79,7 +79,7 @@ int main(void) { @autoreleasepool {
     NSFont *font=[NSFont menuFontOfSize:0];
     CGFloat title=[awake.title sizeWithAttributes:@{NSFontAttributeName:font}].width;
     CGFloat timer=[menuCountdownText(86340) sizeWithAttributes:@{NSFontAttributeName:font}].width;
-    assert(menu.minimumWidth>=title+timer+menuLayout().markedInset+menuLayout().trailingInset+13);
+    assert(menu.minimumWidth>=title+timer+menuLayout().markedInset+menuLayout().countdownInset);
     UntilRow *until=(id)[awake.submenu itemWithTitle:strings[@"Until"]].view;
     assert(until && NSMaxX(until.titleLabel.frame)<NSMinX(until.timeRect));
     AccessibilityGuide *guide=[[AccessibilityGuide alloc] initWithTarget:nil cancel:NULL];

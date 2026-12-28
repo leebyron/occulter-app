@@ -46,7 +46,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     UntilTimePicker *untilPicker;
     NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem, *quitItem, *restartItem;
     ShortcutRow *shortcutRow,*aboutRow;
-    BOOL awakeHighlighted, durationHasFocus, menuTracking;
+    BOOL awakeHighlighted, durationHasFocus, menuTracking, durationsTracking;
     NSTimer *eyeAnimation, *poseTimer;
     NSInteger eyePose;
     CGFloat eyeLevel, rightEyeLevel, eyeTilt;
@@ -266,7 +266,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
     if (!_countdown) {
         _countdown=[CountdownLabel labelWithString:@""];
-        _countdown.alignment=NSTextAlignmentRight;
+        _countdown.alignment=NSTextAlignmentLeft;
         _countdown.accessibilityElement=NO;
         _countdown.autoresizingMask=NSViewMinXMargin|NSViewMinYMargin;
     }
@@ -280,9 +280,11 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     CGFloat height=ceil(_countdown.intrinsicContentSize.height);
     CGFloat center=menuLayout().firstCenter;
     CGFloat y=content.isFlipped?center:NSHeight(content.bounds)-center;
-    // Leave room for the native chevron.
-    CGFloat width=ceil(_countdown.intrinsicContentSize.width);
-    _countdown.frame=NSMakeRect(NSWidth(content.bounds)-menuLayout().trailingInset-13-width,round(y-height/2),width,height);
+    // Anchor the measured text, not the field. AppKit can report just the
+    // glyph width for a label that still draws with 2pt padding on each side.
+    CGFloat width=ceil([value sizeWithAttributes:@{NSFontAttributeName:digits}].width);
+    CGFloat x=NSWidth(content.bounds)-menuLayout().countdownInset-width;
+    _countdown.frame=NSMakeRect(x,round(y-height/2),width+4,height);
 }
 - (void)refresh {
     StatusMenuState state=delegate.statusMenuState;
@@ -291,6 +293,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     keepAwake.state=(awakeSession.choice || state.temporaryAwake)?NSControlStateValueOn:NSControlStateValueOff;
     for (NSMenuItem *entry in keepAwake.submenu.itemArray)
         entry.state=!state.temporaryAwake && entry.tag==awakeSession.choice;
+    if (durationsTracking) reserveMenuStateColumn(keepAwake.submenu);
     [self refreshUntil];
     [shortcutRow configure:toggle.title keys:delegate.statusMenuShortcut];
     shortcutRow.needsDisplay=YES;
@@ -308,6 +311,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     quitItem.enabled=!state.requiresAuth;
     restartItem.hidden=!state.canRestartToUpdate;
     [self refreshDelayChoices:!state.covered];
+    if (menuTracking) reserveMenuStateColumn(keepAwake.menu);
     // Both custom rows follow AppKit's shared checkmark column.
     if (hadCheckmark!=(keepAwake.state || automatic.state)) {
         shortcutRow.needsDisplay=YES;
@@ -335,7 +339,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     NSDictionary *style=@{NSFontAttributeName:font};
     NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
     CGFloat timerWidth=ceil([menuCountdownText(23*3600+59*60) sizeWithAttributes:@{NSFontAttributeName:digits}].width);
-    CGFloat insets=menuLayout().markedInset+menuLayout().trailingInset+13;
+    CGFloat insets=menuLayout().markedInset+menuLayout().countdownInset;
     menu.minimumWidth=MAX(224,ceil([keepAwake.title sizeWithAttributes:style].width+12+timerWidth+insets));
     NSMenu *durations=[NSMenu new];
     keepAwake.submenu=durations;
@@ -399,6 +403,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         durationHasFocus=NO;
         [self updateCountdownColor];
         untilRow.menuFocused=NO;
+        durationsTracking=YES;
+        reserveMenuStateColumn(menu);
         [self refreshUntil];
         return;
     }
@@ -411,6 +417,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     }
     shortcutRow.didAttach=^{ [weakSelf updateCountdown]; };
     menuTracking=YES;
+    reserveMenuStateColumn(menu);
     [self scheduleCountdown];
 }
 - (void)scheduleCountdown {
@@ -446,6 +453,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (void)menuDidClose:(NSMenu *)menu {
     if (menu==keepAwake.submenu) {
+        durationsTracking=NO;
+        menu.itemArray.firstObject.offStateImage=nil;
         [untilPicker dismiss];
         untilRow.menuFocused=NO;
         durationHasFocus=NO;
@@ -459,7 +468,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         ((OcculterApplication *)NSApp).menuInput=nil;
     }
     shortcutRow.menuFocused=aboutRow.menuFocused=NO;
-    awakeHighlighted=durationHasFocus=menuTracking=NO;
+    awakeHighlighted=durationHasFocus=menuTracking=durationsTracking=NO;
+    keepAwake.offStateImage=nil;
+    keepAwake.submenu.itemArray.firstObject.offStateImage=nil;
+    shortcutRow.needsDisplay=aboutRow.needsDisplay=YES;
     [_countdownTimer invalidate];
     _countdownTimer=nil;
     shortcutRow.didAttach=nil;

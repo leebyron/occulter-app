@@ -44,6 +44,17 @@
     assert([((ShortcutRow *)hide.view).keys isEqual:@"⌃⌥⌘S"]);
     ShortcutRow *shortcut=(ShortcutRow *)hide.view,*version=(ShortcutRow *)info.view;
     UntilRow *until=(UntilRow *)[awake.submenu itemWithTitle:@"Until"].view;
+    [status menuWillOpen:menu];
+    assert(!awake.offStateImage && menuTitleInset(menu)==menuLayout().plainInset);
+    state.temporaryAwake=YES;
+    [status refresh];
+    assert(awake.state && menuTitleInset(menu)==menuLayout().markedInset);
+    state.temporaryAwake=NO;
+    [status refresh];
+    assert(!awake.state && menuTitleInset(menu)==menuLayout().markedInset);
+    [status menuDidClose:menu];
+    [status menuWillOpen:menu];
+    assert(!awake.offStateImage && menuTitleInset(menu)==menuLayout().plainInset);
     [status menu:menu willHighlightItem:hide];
     [shortcut viewWillDraw];
     assert(!shortcut.selection.hidden && shortcut.selection.emphasized);

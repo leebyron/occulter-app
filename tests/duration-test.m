@@ -59,6 +59,7 @@
     MenuLayout modern=measuredMenuLayout(NSMakeSize(211,34),NSMakeSize(224,34),NSMakeSize(224,58));
     assert(modern.height==24 && modern.firstCenter==17 && !modern.compact);
     assert(modern.markedInset==30 && modern.plainInset==16 && modern.trailingInset==18);
+    assert(compact.countdownInset==33 && modern.countdownInset==33);
     [row viewWillDraw];
     assert(NSHeight(row.frame)==menuLayout().height);
     assert(NSMinX(row.titleLabel.frame)+2==menuTitleInset(menu));

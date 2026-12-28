@@ -9,11 +9,16 @@ MenuLayout measuredMenuLayout(NSSize plain,NSSize marked,NSSize pair) {
     layout.compact=layout.height<24;
     layout.markedInset=layout.compact?24:30;
     layout.trailingInset=layout.compact?13:18;
+    // The overlay uses the whole window. Keep the digits clear of the
+    // disclosure arrow even on Ventura, where shortcut margins are smaller.
+    layout.countdownInset=33;
     // Some menus reserve the state column even with no checkmark.
     layout.plainInset=marked.width==plain.width?layout.markedInset:
         layout.compact?layout.markedInset-(marked.width-plain.width):16;
     return layout;
 }
+
+static NSImage *emptyStateImage;
 
 MenuLayout menuLayout(void) {
     static MenuLayout layout;
@@ -28,19 +33,47 @@ MenuLayout menuLayout(void) {
         item.state=NSControlStateValueOn;
         NSSize marked=probe.size;
         [probe addItemWithTitle:title action:nil keyEquivalent:@""];
-        layout=measuredMenuLayout(plain,marked,probe.size);
+        NSSize pair=probe.size;
+        layout=measuredMenuLayout(plain,marked,pair);
+        // A checkmark symbol's nominal size differs from its menu width.
+        // Measure the extra width of an oversized blank image to find the
+        // image size that reserves exactly the native checkmark column.
+        if (marked.width>plain.width) {
+            item.state=NSControlStateValueOff;
+            item.offStateImage=[[NSImage alloc] initWithSize:NSMakeSize(24,1)];
+            CGFloat width=24-(probe.size.width-pair.width);
+            if (width>0) emptyStateImage=[[NSImage alloc] initWithSize:NSMakeSize(width,1)];
+        }
     });
     return layout;
 }
 
-CGFloat menuTitleInset(NSMenu *menu) {
+static BOOL hasVisibleMark(NSMenu *menu) {
     for (NSMenuItem *item in menu.itemArray)
-        if (!item.hidden && item.state!=NSControlStateValueOff) return menuLayout().markedInset;
-    return menuLayout().plainInset;
+        if (!item.hidden && item.state!=NSControlStateValueOff) return YES;
+    return NO;
+}
+
+// Some menus shrink immediately when the last check disappears, others
+// only on reopening. Keep both native and custom titles in place for the
+// remainder of tracking, without changing any item's actual checked state.
+void reserveMenuStateColumn(NSMenu *menu) {
+    NSMenuItem *first=menu.itemArray.firstObject;
+    if (!first.offStateImage && hasVisibleMark(menu)) {
+        menuLayout();
+        first.offStateImage=emptyStateImage;
+    }
+}
+
+CGFloat menuTitleInset(NSMenu *menu) {
+    return menu.itemArray.firstObject.offStateImage || hasVisibleMark(menu)
+        ?menuLayout().markedInset:menuLayout().plainInset;
 }
 
 NSColor *menuDetailColor(void) {
-    return menuLayout().compact?NSColor.secondaryLabelColor:NSColor.tertiaryLabelColor;
+    // Ventura's native key equivalents share the disabled text tone.
+    // Only borrow the color. The controls remain enabled.
+    return NSColor.disabledControlTextColor;
 }
 
 // AppKit recommends selection material for menu highlights. Blend against
