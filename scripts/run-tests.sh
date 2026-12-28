@@ -10,7 +10,7 @@ if [ "$#" -eq 0 ]; then
     ./tests/release-tags.sh
     set -- update proximity private-api endurance input blocking idle-filter shortcut guard guard-panel guard-integration helper-timeout \
         helper-connection helper-transport display-recovery recovery-record panel-recovery display display-events \
-        reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command login-item cli-settings accessibility-guide intents
+        reconnect-settle reconnect-cover power-timers authentication attachment-auth auth cover-handoff curtain awake-session status-menu duration until command login-item cli-settings accessibility-guide intents localization
 fi
 for source in app/Session/*.m app/Display/*.m app/Authentication/*.m app/Menu/*.m app/Input/*.m app/Automation/*.m app/Settings/*.m; do
     clang -O2 -fobjc-arc -Wall -c -F "$sparkle" -Iapp "$source" -o "$work/${source##*/}.o"
@@ -33,7 +33,13 @@ for test in "$@"; do
     fi
     clang -Iapp -O2 -fobjc-arc -F "$sparkle" -framework Sparkle -Wl,-rpath,"$PWD/$sparkle" -framework Cocoa -framework Carbon -framework LocalAuthentication \
         -framework IOKit -framework QuartzCore -framework CoreBluetooth -framework ServiceManagement "tests/$test-test.m" "$work/components.a" -o "$work/$test"
-    if [ "$test" = private-api ]; then
+    if [ "$test" = localization ]; then
+        bundle="$work/Localization.app/Contents"
+        mkdir -p "$bundle/MacOS" "$bundle/Resources"
+        cp -R app/Resources/*.lproj "$bundle/Resources/"
+        cp "$work/$test" "$bundle/MacOS/Localization"
+        "$bundle/MacOS/Localization" -AppleLanguages '(fr)' -AppleLocale fr_FR
+    elif [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do
             "$work/$test" "$scenario"

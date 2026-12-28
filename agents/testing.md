@@ -38,6 +38,14 @@ The first three commands run focused subsets. Use `./scripts/run-tests.sh` witho
 
 The proximity fixture simulates cloud pairing, model replies, selection invalidation, cancellation, signal loss, input suppression and protected wake without accessing Bluetooth. The cli-settings fixture covers device selection, duplicate names, authentication modes and row alignment.
 
+## Localization
+
+The app follows the macOS language preference and falls back to English. Edit the matching files in `app/Resources/en.lproj` and `fr.lproj`. Use `Localizable.strings` for the app and Shortcuts actions, `AppShortcuts.strings` for spoken phrases and `InfoPlist.strings` for permission prompts. The build also copies the English permission descriptions into Info.plist.
+
+Translate menu headings and choices as independent labels. Preserve format specifiers, the command placeholder in `Install %@ CLI` and Shortcuts tokens such as `${duration}`. Shared command errors use the English message as the translation key at the Shortcuts bridge. Terminal output stays in English.
+
+Run `./scripts/run-tests.sh localization status-menu cli-settings intents` for French layout, matching keys and placeholders, English behavior and action routing. The localization fixture sets French only for its own temporary app. For a signed release, also check the five actions in Shortcuts and try the spoken phrases with Siri in French.
+
 ## Proximity performance
 
 With a watch selected and both features off, verify that the app scans only while Settings is open. Open, dismiss and reopen the device list. Switch between two nearby devices and back. Fresh dots should retain their colors and stale readings should still expire. With a feature enabled, verify the filter expands while Settings is visible and returns to the selected device when Settings closes. Check that enabling both shares a single scan and that disabling the last active option stops scanning while retaining the watch. Device type lookups during setup are separate from scanning.

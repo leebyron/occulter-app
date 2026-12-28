@@ -1,0 +1,128 @@
+/* Menu */
+"Stay Awake" = "Rester éveillé";
+"Always" = "Toujours";
+"Off" = "Désactivé";
+"While Hidden" = "Quand l’écran est masqué";
+"Until" = "Jusqu’à";
+"Edit time" = "Modifier l’heure";
+"Stay Awake until" = "Rester éveillé jusqu’à";
+"Adjust selected time segment" = "Modifier la valeur sélectionnée";
+"Hide Screen" = "Masquer l’écran";
+"Hide Screen After" = "Masquage automatique";
+"Walking Away" = "À mon départ";
+"%@ min" = "%@ min";
+"%ldm" = "%ld min";
+"%ldh" = "%ld h";
+"%ldh %ldm" = "%ld h %ld min";
+"About Occulter…" = "À propos d’Occulter…";
+"Settings…" = "Réglages…";
+"Quit" = "Quitter";
+"Restart to Update" = "Relancer pour mettre à jour";
+"Occulter, Stay Awake is on" = "Occulter, mise en veille suspendue";
+"Occulter, Stay Awake is off" = "Occulter, mise en veille autorisée";
+"Restoring screen…" = "Restauration de l’affichage…";
+"Couldn’t block input" = "Impossible de bloquer les entrées";
+"Couldn’t hide the screen" = "Impossible de masquer l’écran";
+"Shortcut unavailable" = "Raccourci indisponible";
+"Space" = "Espace";
+
+/* Authentication */
+"show the screen" = "afficher l’écran";
+"Lock Screen" = "Verrouiller l’écran";
+"Restart…" = "Redémarrer…";
+"Shut Down…" = "Éteindre…";
+"Occulter couldn’t confirm that your Mac locked." = "Occulter n’a pas pu confirmer le verrouillage du Mac.";
+"Authenticate to Show Screen" = "S’authentifier pour afficher l’écran";
+
+/* Settings */
+"Set Shortcut" = "Définir un raccourci";
+"Press keys…" = "Tapez un raccourci…";
+"Hide Screen shortcut" = "Raccourci pour masquer l’écran";
+"Clear shortcut" = "Effacer le raccourci";
+"The four-pointed star means Control, Option, Shift, and Command." = "L’étoile ✦ représente les touches Contrôle, Option, Maj et Commande.";
+"Change the keyboard shortcut." = "Modifier le raccourci clavier.";
+"Try a different keyboard shortcut." = "Essayez un autre raccourci.";
+"Include ⌘, ⌃, or ⌥ in the shortcut." = "Ajoutez ⌘, ⌃ ou ⌥ au raccourci.";
+"Require Authentication" = "Exiger l’authentification";
+"After Being Away" = "Après une absence";
+"Never" = "Jamais";
+"After Being Away skips the prompt only if your selected device stayed nearby." = "Avec « Après une absence », vous évitez l’authentification uniquement si l’appareil choisi est resté à proximité.";
+"Launch at Login" = "Ouvrir à la connexion";
+"Open Login Items" = "Éléments d’ouverture";
+"Allow Occulter in System Settings" = "Autorisez Occulter dans Réglages Système";
+"Stay Awake on Launch" = "Rester éveillé au lancement";
+"Automatically Update" = "Mises à jour automatiques";
+"Install %@ CLI" = "Installer la commande %@";
+"Link occulter in ~/.local/bin for use in Terminal." = "Créer un lien vers occulter dans ~/.local/bin pour l’utiliser dans Terminal.";
+"~/.local/bin/occulter already exists." = "~/.local/bin/occulter existe déjà.";
+"Couldn’t change ~/.local/bin/occulter." = "Impossible de modifier ~/.local/bin/occulter.";
+
+/* Accessibility */
+"Block Input While Hidden" = "Bloquer les entrées quand l’écran est masqué";
+"Grant Accessibility access to enable" = "Autorisez Occulter dans Accessibilité";
+"Couldn’t open System Settings." = "Impossible d’ouvrir Réglages Système.";
+"Drag Occulter.app to the app list" = "Faites glisser Occulter.app dans la liste des apps";
+"Show in Finder" = "Afficher dans le Finder";
+"Drag Occulter into the list above" = "Faites glisser Occulter dans la liste ci-dessus";
+"While the screen is hidden, Occulter filters keystrokes, clicks, scrolling and pointer movement. It doesn’t record what you type." = "Quand l’écran est masqué, Occulter filtre les frappes, clics, défilements et mouvements du pointeur sans enregistrer la saisie.";
+"Close" = "Fermer";
+
+/* Proximity */
+"Walking Away Device" = "Détection de présence";
+"Select Device" = "Choisir un appareil";
+"Allow Bluetooth access to select a walking away device." = "Autorisez l’accès au Bluetooth pour choisir l’appareil à suivre.";
+"Looking…" = "Recherche…";
+"Looking for devices" = "Recherche d’appareils";
+"None" = "Aucun";
+"Refresh Devices" = "Actualiser";
+"Choose Device…" = "Choisir un appareil…";
+"Allow Bluetooth in System Settings" = "Autorisez l’accès au Bluetooth dans Réglages Système";
+"Checking Bluetooth…" = "Vérification du Bluetooth…";
+"Turn on Bluetooth" = "Activez le Bluetooth";
+"Bluetooth unavailable" = "Bluetooth indisponible";
+"Unnamed Device" = "Appareil sans nom";
+"Cloud pairing unavailable" = "Jumelage iCloud indisponible";
+"No eligible devices" = "Aucun appareil compatible";
+"Device unavailable" = "Appareil indisponible";
+"No signal · Monitoring off" = "Aucun signal · Détection désactivée";
+"No signal" = "Aucun signal";
+"Checking signal" = "Vérification du signal…";
+"Nearby" = "À proximité";
+"Distant" = "À distance";
+"Away" = "Absent";
+" %lds ago" = " il y a %ld s";
+"%@  %ld dBm%@" = "%@  %ld dBm%@";
+
+/* Shortcuts */
+"Choose a whole number of minutes from 1 minute to 24 hours." = "Indiquez un nombre entier de minutes entre 1 et 1 440.";
+"Choose a time." = "Choisissez une heure.";
+"Keep your Mac awake. Leave Duration empty to stay awake forever." = "Empêche la mise en veille du Mac. Laissez le champ Durée vide pour ne pas fixer de limite.";
+"Duration" = "Durée";
+"Stay awake for ${duration}" = "Garder le Mac éveillé pendant ${duration}";
+"Stay awake forever" = "Garder le Mac éveillé indéfiniment";
+"Stay Awake Until" = "Rester éveillé jusqu’à";
+"Keep your Mac awake until the next occurrence of the selected local time." = "Empêche la mise en veille jusqu’à l’heure locale choisie.";
+"Time" = "Heure";
+"Stay awake until ${time}" = "Garder le Mac éveillé jusqu’à ${time}";
+"Extend Stay Awake" = "Ajouter du temps";
+"Extend Stay Awake by ${duration}" = "Ajouter ${duration} au temps restant";
+"Stop Staying Awake" = "Rétablir la mise en veille";
+"Allow normal sleep without revealing a hidden screen." = "Rétablit la mise en veille. Si l’écran est masqué, il le reste.";
+"Hide the screen. If Stay Awake is off, turn it on until the screen is shown again." = "Masque l’écran et, si nécessaire, garde le Mac éveillé jusqu’au retour de l’affichage.";
+
+/* Shared command errors shown by Shortcuts */
+"Occulter is starting. Try again." = "Occulter démarre. Réessayez.";
+"Occulter is paused by macOS." = "macOS a suspendu Occulter.";
+"The screen is already hidden or changing state." = "L’écran est déjà masqué ou change d’état.";
+"Finish or cancel Accessibility setup before hiding the screen." = "Terminez ou annulez la configuration d’Accessibilité avant de masquer l’écran.";
+"Could not block input. Check Accessibility access for Occulter." = "Impossible de bloquer les entrées. Vérifiez les autorisations d’Occulter dans Accessibilité.";
+"Could not hide the screen." = "Impossible de masquer l’écran.";
+"Could not wake the display. Try again." = "Impossible de rallumer l’écran. Réessayez.";
+"The display is changing state. Try again." = "L’écran change d’état. Réessayez.";
+"Start a timed session first." = "Choisissez d’abord une durée ou une heure de fin.";
+"The remaining time would exceed 24 hours." = "Le temps restant dépasserait 24 h.";
+"Invalid command." = "Commande invalide.";
+"Invalid argument." = "Argument invalide.";
+"Use a duration from 1m to 24h, such as 30m or 1h30m." = "Choisissez une durée de 1 min à 24 h.";
+"Use a time such as 5pm or 17:30." = "Indiquez une heure, par exemple 17:30.";
+"Unknown command or wrong arguments. Run occulter --help." = "Commande inconnue ou arguments incorrects.";
