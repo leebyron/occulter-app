@@ -14,7 +14,7 @@ static void checkLiveTitleOrigins(NSMenu *menu, NSMenu *durations) {
     NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,240,100)
         styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     NSView *content=window.contentView;
-    NSView *row=[[NSView alloc] initWithFrame:NSMakeRect(3,0,225,22)];
+    NSView *row=[[NSView alloc] initWithFrame:NSMakeRect(3,0,237,22)];
     [content addSubview:row];
     NSTextField *parent=[NSTextField labelWithString:menu.itemArray.firstObject.title];
     NSTextField *child=[NSTextField labelWithString:durations.itemArray.firstObject.title];
@@ -28,6 +28,22 @@ static void checkLiveTitleOrigins(NSMenu *menu, NSMenu *durations) {
     }
     parent.hidden=YES;
     assert(menuTitleLabelX(menu,row,NO)==menuLayout().plainInset-2);
+
+    // Reproduce a custom row that loses width when the state column
+    // appears. Offset its container so window and row coordinates differ.
+    ShortcutRow *shortcut=[ShortcutRow new];
+    [shortcut configure:@"Hide Screen" keys:@"⌃⌥⌘S"];
+    shortcut.menuFocused=YES;
+    [row addSubview:shortcut];
+    for (NSNumber *width in @[@237,@227,@227,@237]) {
+        shortcut.frame=NSMakeRect(0,0,width.doubleValue,22);
+        [shortcut viewWillDraw];
+        NSRect highlight=[shortcut convertRect:shortcut.selection.frame toView:content];
+        NSRect detail=[shortcut convertRect:shortcut.detailLabel.frame toView:content];
+        assert(NSMaxX(highlight)==NSMaxX(content.bounds)-5);
+        assert(NSMaxX(detail)-2==NSMaxX(content.bounds)-menuLayout().trailingInset);
+        assert(NSWidth(shortcut.frame)==237 && NSHeight(shortcut.frame)==22);
+    }
 }
 
 @interface MenuTest : NSObject <StatusMenuDelegate>

@@ -63,6 +63,16 @@
 }
 - (void)viewWillDraw {
     [super viewWillDraw];
+    // A change to the state column can leave the custom view short of
+    // the menu's trailing edge. Keep its origin and use the live content
+    // edge for the hit area, highlight and detail label together.
+    NSView *content=self.window.contentView;
+    if (content && self.superview) {
+        NSRect menu=[content convertRect:content.bounds toView:self.superview];
+        CGFloat width=NSMaxX(menu)-NSMinX(self.frame);
+        if (width>0 && width!=NSWidth(self.frame))
+            [self setFrameSize:NSMakeSize(width,NSHeight(self.frame))];
+    }
     NSMenuItem *item=self.enclosingMenuItem;
     BOOL enabled=!item || item.enabled;
     BOOL selected=enabled && self.menuFocused;
