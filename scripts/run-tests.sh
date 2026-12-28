@@ -38,7 +38,10 @@ for test in "$@"; do
         mkdir -p "$bundle/MacOS" "$bundle/Resources"
         cp -R app/Resources/*.lproj "$bundle/Resources/"
         cp "$work/$test" "$bundle/MacOS/Localization"
-        "$bundle/MacOS/Localization" -AppleLanguages '(fr)' -AppleLocale fr_FR
+        for locale in fr_FR es_ES; do
+            language=${locale%_*}
+            "$bundle/MacOS/Localization" -AppleLanguages "($language)" -AppleLocale "$locale" -TestLanguage "$language"
+        done
     elif [ "$test" = private-api ]; then
         for scenario in DisplayServicesGetBrightness DisplayServicesSetBrightness DisplayServicesCanChangeBrightness \
             read-error write-error SACLockScreenImmediate ControlCenterCopyClockDateFormatter time picker; do

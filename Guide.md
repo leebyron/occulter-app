@@ -4,7 +4,7 @@
 
 Open the downloaded .dmg and drag **Occulter** onto the **Applications** folder in the window. Eject the disk image, then open Occulter from Applications. Settings opens automatically the first time you launch Occulter and again after an update changes the available settings, their behavior, or their defaults. Click the eyes in the menu bar to close Settings. Click them again to open the menu.
 
-Occulter and its Shortcuts actions are available in English and French. To choose a language for Occulter, go to **System Settings → General → Language & Region → Applications**. Terminal commands and their output stay in English.
+Occulter and its Shortcuts actions are available in English, French, and Spanish. To choose a language for Occulter, go to **System Settings → General → Language & Region → Applications**. Terminal commands and their output stay in English.
 
 ## Update Occulter
 

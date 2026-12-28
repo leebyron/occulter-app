@@ -40,11 +40,11 @@ The proximity fixture simulates cloud pairing, model replies, selection invalida
 
 ## Localization
 
-The app follows the macOS language preference and falls back to English. Edit the matching files in `app/Resources/en.lproj` and `fr.lproj`. Use `Localizable.strings` for the app and Shortcuts actions, `AppShortcuts.strings` for spoken phrases and `InfoPlist.strings` for permission prompts. The build also copies the English permission descriptions into Info.plist.
+The app follows the macOS language preference and falls back to English. Edit the matching files in `app/Resources/en.lproj`, `fr.lproj`, and `es.lproj`. Use `Localizable.strings` for the app and Shortcuts actions, `AppShortcuts.strings` for spoken phrases and `InfoPlist.strings` for permission prompts. The build also copies the English permission descriptions into Info.plist.
 
 Translate menu headings and choices as independent labels. Preserve format specifiers, the command placeholder in `Install %@ CLI` and Shortcuts tokens such as `${duration}`. Shared command errors use the English message as the translation key at the Shortcuts bridge. Terminal output stays in English.
 
-Run `./scripts/run-tests.sh localization status-menu cli-settings intents` for French layout, matching keys and placeholders, English behavior and action routing. The localization fixture sets French only for its own temporary app. For a signed release, also check the five actions in Shortcuts and try the spoken phrases with Siri in French.
+Run `./scripts/run-tests.sh localization status-menu cli-settings intents` for French and Spanish layouts, matching keys and placeholders, English behavior and action routing. The localization fixture sets the language only for its own temporary app. For a signed release, also check the five actions in Shortcuts and try the spoken phrases with Siri in each language.
 
 ## Proximity performance
 

@@ -5,10 +5,10 @@
 
 #import "Settings/Settings.m"
 
-@interface FrenchSettings : OcculterSettings
+@interface LocalizedSettings : OcculterSettings
 @end
-@implementation FrenchSettings
-- (void)checkLayout {
+@implementation LocalizedSettings
+- (void)checkLayoutInSpanish:(BOOL)spanish {
     [self buildPopover];
     NSView *pane=popover.contentViewController.view;
     NSWindow *window=[[NSWindow alloc] initWithContentRect:pane.bounds styleMask:NSWindowStyleMaskBorderless
@@ -16,7 +16,7 @@
     window.contentView=pane;
     pane.frameSize=popover.contentSize;
     [pane layoutSubtreeIfNeeded];
-    assert([authenticate.itemArray[1].title isEqual:@"Après une absence"]);
+    assert([authenticate.itemArray[1].title isEqual:spanish?@"Tras una ausencia":@"Après une absence"]);
     for (NSView *view in pane.subviews) {
         if ([view isKindOfClass:NSStackView.class]) {
             assert(NSMaxX(view.frame)<NSMinX(cliSwitch.frame));
@@ -28,39 +28,44 @@
 }
 @end
 
-static void checkTables(void) {
+static void checkTables(NSString *language) {
     NSBundle *bundle=NSBundle.mainBundle;
     for (NSString *table in @[@"Localizable",@"InfoPlist",@"AppShortcuts"]) {
-        NSDictionary *(^strings)(NSString *)=^(NSString *language) {
-            NSString *path=[bundle pathForResource:table ofType:@"strings" inDirectory:nil forLocalization:language];
+        NSDictionary *(^strings)(NSString *)=^(NSString *code) {
+            NSString *directory=[code stringByAppendingPathExtension:@"lproj"];
+            NSString *path=[bundle.resourcePath stringByAppendingPathComponent:directory];
+            path=[path stringByAppendingPathComponent:[table stringByAppendingPathExtension:@"strings"]];
             return [NSDictionary dictionaryWithContentsOfFile:path];
         };
-        NSDictionary *en=strings(@"en"), *fr=strings(@"fr");
-        assert(en.count && [[NSSet setWithArray:en.allKeys] isEqual:[NSSet setWithArray:fr.allKeys]]);
+        NSDictionary *en=strings(@"en"), *translated=strings(language);
+        assert(en.count && [[NSSet setWithArray:en.allKeys] isEqual:[NSSet setWithArray:translated.allKeys]]);
         NSRegularExpression *token=[NSRegularExpression regularExpressionWithPattern:@"%ld|%@|[$][{][^}]+[}]" options:0 error:nil];
         for (NSString *key in en) {
-            assert([fr[key] length]);
+            assert([translated[key] length]);
             NSArray *(^tokens)(NSString *)=^(NSString *value) {
                 NSMutableArray *result=[NSMutableArray array];
                 for (NSTextCheckingResult *match in [token matchesInString:value options:0 range:NSMakeRange(0,value.length)])
                     [result addObject:[value substringWithRange:match.range]];
                 return [result copy];
             };
-            assert([tokens(en[key]) isEqual:tokens(fr[key])]);
+            assert([tokens(en[key]) isEqual:tokens(translated[key])]);
         }
     }
 }
 
 int main(void) { @autoreleasepool {
     [OcculterApplication sharedApplication];
-    checkTables();
-    [[FrenchSettings new] checkLayout];
+    NSString *language=[NSUserDefaults.standardUserDefaults stringForKey:@"TestLanguage"];
+    assert([NSBundle.mainBundle.preferredLocalizations.firstObject isEqual:language]);
+    BOOL spanish=[language isEqual:@"es"];
+    checkTables(language);
+    [[LocalizedSettings new] checkLayoutInSpanish:spanish];
     AwakeSession *session=[AwakeSession new];
     StatusMenu *status=[[StatusMenu alloc] initWithItem:nil session:session delegate:nil];
     NSMenu *menu=status.menu;
-    NSMenuItem *awake=[menu itemWithTitle:@"Rester éveillé"];
-    NSMenu *hide=[menu itemWithTitle:@"Masquage automatique"].submenu;
-    assert([[hide itemWithTag:HideWalkingAway].title isEqual:@"À mon départ"]);
+    NSMenuItem *awake=[menu itemWithTitle:spanish?@"Evitar el reposo":@"Rester éveillé"];
+    NSMenu *hide=[menu itemWithTitle:spanish?@"Ocultar automáticamente":@"Masquage automatique"].submenu;
+    assert([[hide itemWithTag:HideWalkingAway].title isEqual:spanish?@"Al alejarme":@"À mon départ"]);
     assert([[hide itemWithTag:5].title isEqual:@"5 min"]);
     assert([[awake.submenu itemWithTag:60].title isEqual:@"1 h"]);
     assert([menuCountdownText(23*3600+59*60) isEqual:@"23 h 59 min"]);
@@ -69,7 +74,7 @@ int main(void) { @autoreleasepool {
     CGFloat title=[awake.title sizeWithAttributes:@{NSFontAttributeName:font}].width;
     CGFloat timer=[menuCountdownText(86340) sizeWithAttributes:@{NSFontAttributeName:font}].width;
     assert(menu.minimumWidth>=title+timer+menuLayout().markedInset+menuLayout().trailingInset+13);
-    UntilRow *until=(id)[awake.submenu itemWithTitle:@"Jusqu’à"].view;
+    UntilRow *until=(id)[awake.submenu itemWithTitle:spanish?@"Hasta":@"Jusqu’à"].view;
     assert(until && NSMaxX(until.titleLabel.frame)<NSMinX(until.timeRect));
     AccessibilityGuide *guide=[[AccessibilityGuide alloc] initWithTarget:nil cancel:NULL];
     for (NSTextField *label in guide.contentView.subviews) {
@@ -77,5 +82,5 @@ int main(void) { @autoreleasepool {
         NSSize size=[label.cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(label.frame),CGFLOAT_MAX)];
         assert(size.height<=NSHeight(label.frame));
     }
-    puts("French menu, timer, accessibility guide and translation tables passed");
+    printf("%s menu, settings, timer, accessibility guide and translation tables passed\n",language.UTF8String);
 }}
