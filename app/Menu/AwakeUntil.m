@@ -111,10 +111,17 @@ NSDatePicker *makeUntilField(Class type) {
     self.checkLabel.hidden=self.enclosingMenuItem.state!=NSControlStateValueOn;
     [self positionTimeField];
 }
+- (void)viewWillDraw {
+    [super viewWillDraw];
+    // The submenu can finish laying out after the date field was sized.
+    // Move only the title. The date field also anchors the live editor.
+    NSPoint origin=self.titleLabel.frame.origin;
+    origin.x=menuTitleLabelX(self.enclosingMenuItem.menu,self,NO);
+    [self.titleLabel setFrameOrigin:origin];
+}
 - (void)positionTimeField {
     if (!self.displayField) return;
-    // NSTextField adds two points of internal padding.
-    CGFloat titleX=menuTitleInset(self.enclosingMenuItem.menu)-2;
+    CGFloat titleX=menuTitleLabelX(self.enclosingMenuItem.menu,self,NO);
     for (NSTextField *label in @[self.titleLabel,self.checkLabel])
         [label setFrameOrigin:NSMakePoint(label==self.titleLabel?titleX:menuLayout().markedInset-20,round((NSHeight(self.bounds)-NSHeight(label.frame))/2))];
     NSSize size=self.displayField.frame.size;

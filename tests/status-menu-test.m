@@ -8,6 +8,28 @@
 @implementation TestItem
 @end
 
+// Simulate two independently laid-out menus without opening a popup or
+// depending on the host OS's particular state-column behavior.
+static void checkLiveTitleOrigins(NSMenu *menu, NSMenu *durations) {
+    NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,240,100)
+        styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    NSView *content=window.contentView;
+    NSView *row=[[NSView alloc] initWithFrame:NSMakeRect(3,0,225,22)];
+    [content addSubview:row];
+    NSTextField *parent=[NSTextField labelWithString:menu.itemArray.firstObject.title];
+    NSTextField *child=[NSTextField labelWithString:durations.itemArray.firstObject.title];
+    [content addSubview:parent];
+    [content addSubview:child];
+    [child setFrameOrigin:NSMakePoint(25,30)];
+    for (NSNumber *origin in @[@15,@25,@34,@25,@15]) {
+        [parent setFrameOrigin:NSMakePoint(origin.doubleValue,60)];
+        assert(menuTitleLabelX(menu,row,YES)==origin.doubleValue-3);
+        assert(menuTitleLabelX(durations,row,NO)==22);
+    }
+    parent.hidden=YES;
+    assert(menuTitleLabelX(menu,row,NO)==menuLayout().plainInset-2);
+}
+
 @interface MenuTest : NSObject <StatusMenuDelegate>
 @end
 @implementation MenuTest {
@@ -44,17 +66,20 @@
     assert([((ShortcutRow *)hide.view).keys isEqual:@"⌃⌥⌘S"]);
     ShortcutRow *shortcut=(ShortcutRow *)hide.view,*version=(ShortcutRow *)info.view;
     UntilRow *until=(UntilRow *)[awake.submenu itemWithTitle:@"Until"].view;
+    checkLiveTitleOrigins(menu,awake.submenu);
     [status menuWillOpen:menu];
-    assert(!awake.offStateImage && menuTitleInset(menu)==menuLayout().plainInset);
+    assert(!awake.offStateImage && menuTitleLabelX(menu,shortcut,shortcut.hadMark)==menuLayout().plainInset-2);
     state.temporaryAwake=YES;
     [status refresh];
-    assert(awake.state && menuTitleInset(menu)==menuLayout().markedInset);
+    assert(awake.state && !awake.offStateImage && menuTitleLabelX(menu,shortcut,shortcut.hadMark)==menuLayout().markedInset-2);
     state.temporaryAwake=NO;
     [status refresh];
-    assert(!awake.state && menuTitleInset(menu)==menuLayout().markedInset);
+    assert(!awake.state && !awake.offStateImage && shortcut.hadMark && version.hadMark);
+    [shortcut viewWillDraw];
+    assert(NSMinX(shortcut.titleLabel.frame)==menuLayout().markedInset-2);
     [status menuDidClose:menu];
     [status menuWillOpen:menu];
-    assert(!awake.offStateImage && menuTitleInset(menu)==menuLayout().plainInset);
+    assert(!awake.offStateImage && menuTitleLabelX(menu,shortcut,shortcut.hadMark)==menuLayout().plainInset-2);
     [status menu:menu willHighlightItem:hide];
     [shortcut viewWillDraw];
     assert(!shortcut.selection.hidden && shortcut.selection.emphasized);

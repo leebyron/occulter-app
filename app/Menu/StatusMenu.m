@@ -46,7 +46,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     UntilTimePicker *untilPicker;
     NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem, *quitItem, *restartItem;
     ShortcutRow *shortcutRow,*aboutRow;
-    BOOL awakeHighlighted, durationHasFocus, menuTracking, durationsTracking;
+    BOOL awakeHighlighted, durationHasFocus, menuTracking;
     NSTimer *eyeAnimation, *poseTimer;
     NSInteger eyePose;
     CGFloat eyeLevel, rightEyeLevel, eyeTilt;
@@ -293,7 +293,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     keepAwake.state=(awakeSession.choice || state.temporaryAwake)?NSControlStateValueOn:NSControlStateValueOff;
     for (NSMenuItem *entry in keepAwake.submenu.itemArray)
         entry.state=!state.temporaryAwake && entry.tag==awakeSession.choice;
-    if (durationsTracking) reserveMenuStateColumn(keepAwake.submenu);
     [self refreshUntil];
     [shortcutRow configure:toggle.title keys:delegate.statusMenuShortcut];
     shortcutRow.needsDisplay=YES;
@@ -311,8 +310,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     quitItem.enabled=!state.requiresAuth;
     restartItem.hidden=!state.canRestartToUpdate;
     [self refreshDelayChoices:!state.covered];
-    if (menuTracking) reserveMenuStateColumn(keepAwake.menu);
-    // Both custom rows follow AppKit's shared checkmark column.
+    // If native labels aren't exposed, allow for menus that keep the
+    // column until close. A live native label always takes precedence.
+    if (menuTracking && hadCheckmark) shortcutRow.hadMark=aboutRow.hadMark=YES;
     if (hadCheckmark!=(keepAwake.state || automatic.state)) {
         shortcutRow.needsDisplay=YES;
         aboutItem.view.needsDisplay=YES;
@@ -403,8 +403,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         durationHasFocus=NO;
         [self updateCountdownColor];
         untilRow.menuFocused=NO;
-        durationsTracking=YES;
-        reserveMenuStateColumn(menu);
         [self refreshUntil];
         return;
     }
@@ -417,7 +415,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     }
     shortcutRow.didAttach=^{ [weakSelf updateCountdown]; };
     menuTracking=YES;
-    reserveMenuStateColumn(menu);
     [self scheduleCountdown];
 }
 - (void)scheduleCountdown {
@@ -453,8 +450,6 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (void)menuDidClose:(NSMenu *)menu {
     if (menu==keepAwake.submenu) {
-        durationsTracking=NO;
-        menu.itemArray.firstObject.offStateImage=nil;
         [untilPicker dismiss];
         untilRow.menuFocused=NO;
         durationHasFocus=NO;
@@ -468,9 +463,8 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         ((OcculterApplication *)NSApp).menuInput=nil;
     }
     shortcutRow.menuFocused=aboutRow.menuFocused=NO;
-    awakeHighlighted=durationHasFocus=menuTracking=durationsTracking=NO;
-    keepAwake.offStateImage=nil;
-    keepAwake.submenu.itemArray.firstObject.offStateImage=nil;
+    shortcutRow.hadMark=aboutRow.hadMark=NO;
+    awakeHighlighted=durationHasFocus=menuTracking=NO;
     shortcutRow.needsDisplay=aboutRow.needsDisplay=YES;
     [_countdownTimer invalidate];
     _countdownTimer=nil;

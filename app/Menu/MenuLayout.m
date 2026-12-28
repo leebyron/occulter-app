@@ -18,8 +18,6 @@ MenuLayout measuredMenuLayout(NSSize plain,NSSize marked,NSSize pair) {
     return layout;
 }
 
-static NSImage *emptyStateImage;
-
 MenuLayout menuLayout(void) {
     static MenuLayout layout;
     static dispatch_once_t once;
@@ -33,41 +31,40 @@ MenuLayout menuLayout(void) {
         item.state=NSControlStateValueOn;
         NSSize marked=probe.size;
         [probe addItemWithTitle:title action:nil keyEquivalent:@""];
-        NSSize pair=probe.size;
-        layout=measuredMenuLayout(plain,marked,pair);
-        // A checkmark symbol's nominal size differs from its menu width.
-        // Measure the extra width of an oversized blank image to find the
-        // image size that reserves exactly the native checkmark column.
-        if (marked.width>plain.width) {
-            item.state=NSControlStateValueOff;
-            item.offStateImage=[[NSImage alloc] initWithSize:NSMakeSize(24,1)];
-            CGFloat width=24-(probe.size.width-pair.width);
-            if (width>0) emptyStateImage=[[NSImage alloc] initWithSize:NSMakeSize(width,1)];
-        }
+        layout=measuredMenuLayout(plain,marked,probe.size);
     });
     return layout;
 }
 
-static BOOL hasVisibleMark(NSMenu *menu) {
-    for (NSMenuItem *item in menu.itemArray)
-        if (!item.hidden && item.state!=NSControlStateValueOff) return YES;
-    return NO;
-}
-
-// Some menus shrink immediately when the last check disappears, others
-// only on reopening. Keep both native and custom titles in place for the
-// remainder of tracking, without changing any item's actual checked state.
-void reserveMenuStateColumn(NSMenu *menu) {
-    NSMenuItem *first=menu.itemArray.firstObject;
-    if (!first.offStateImage && hasVisibleMark(menu)) {
-        menuLayout();
-        first.offStateImage=emptyStateImage;
+// Menu items don't expose a title rect. Match an actual native label in
+// this menu's window, without relying on private classes or view indices.
+static NSTextField *nativeTitle(NSView *view,NSMenu *menu) {
+    if (!view || view.hidden || view.enclosingMenuItem.view==view) return nil;
+    if ([view isKindOfClass:NSTextField.class]) {
+        NSTextField *label=(NSTextField *)view;
+        NSMenuItem *item=[menu itemWithTitle:label.stringValue];
+        if (item && !item.view && !item.hidden && item.title.length && NSWidth(label.bounds)>0)
+            return label;
     }
+    for (NSView *child in view.subviews) {
+        NSTextField *label=nativeTitle(child,menu);
+        if (label) return label;
+    }
+    return nil;
 }
 
-CGFloat menuTitleInset(NSMenu *menu) {
-    return menu.itemArray.firstObject.offStateImage || hasVisibleMark(menu)
-        ?menuLayout().markedInset:menuLayout().plainInset;
+CGFloat menuTitleLabelX(NSMenu *menu,NSView *row,BOOL hadMark) {
+    NSTextField *label=nativeTitle(row.window.contentView,menu);
+    if (label) {
+        CGFloat x=NSMinX([label convertRect:label.bounds toView:row]);
+        if (x>=0 && x<NSWidth(row.bounds)) return x;
+    }
+    // Before attachment, or if AppKit draws titles without text fields,
+    // estimate the column and subtract the label's two points of padding.
+    if (hadMark) return menuLayout().markedInset-2;
+    for (NSMenuItem *item in menu.itemArray)
+        if (!item.hidden && item.state!=NSControlStateValueOff) return menuLayout().markedInset-2;
+    return menuLayout().plainInset-2;
 }
 
 NSColor *menuDetailColor(void) {

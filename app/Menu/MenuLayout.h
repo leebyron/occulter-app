@@ -9,7 +9,6 @@ typedef struct {
 
 MenuLayout measuredMenuLayout(NSSize plain,NSSize marked,NSSize pair);
 MenuLayout menuLayout(void);
-void reserveMenuStateColumn(NSMenu *menu);
-CGFloat menuTitleInset(NSMenu *menu);
+CGFloat menuTitleLabelX(NSMenu *menu,NSView *row,BOOL hadMark);
 NSColor *menuDetailColor(void);
 NSVisualEffectView *menuSelectionView(void);

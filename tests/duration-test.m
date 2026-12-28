@@ -62,7 +62,7 @@
     assert(compact.countdownInset==33 && modern.countdownInset==33);
     [row viewWillDraw];
     assert(NSHeight(row.frame)==menuLayout().height);
-    assert(NSMinX(row.titleLabel.frame)+2==menuTitleInset(menu));
+    assert(NSMinX(row.titleLabel.frame)==menuTitleLabelX(menu,row,NO));
     assert(NSMaxX(row.detailLabel.frame)-2==NSWidth(row.bounds)-menuLayout().trailingInset);
     assert([row.detailLabel.textColor isEqual:menuDetailColor()]);
     assert(!automatic.submenu.autoenablesItems);

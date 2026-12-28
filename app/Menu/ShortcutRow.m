@@ -73,9 +73,9 @@
     NSColor *detail=(selected || !enabled)?title:menuDetailColor();
     if (![_titleLabel.textColor isEqual:title]) _titleLabel.textColor=title;
     if (![_detailLabel.textColor isEqual:detail]) _detailLabel.textColor=detail;
-    // Label cells pad the text by two points at either end.
+    // The detail label pads its trailing edge by two points.
     CGFloat y=round((NSHeight(self.bounds)-NSHeight(_titleLabel.frame))/2);
-    [_titleLabel setFrameOrigin:NSMakePoint(menuTitleInset(item.menu)-2,y)];
+    [_titleLabel setFrameOrigin:NSMakePoint(menuTitleLabelX(item.menu,self,self.hadMark),y)];
     CGFloat right=NSWidth(self.bounds)-menuLayout().trailingInset+2;
     CGFloat baseline=y+_titleLabel.lastBaselineOffsetFromBottom;
     [_detailLabel setFrameOrigin:NSMakePoint(right-NSWidth(_detailLabel.frame),
