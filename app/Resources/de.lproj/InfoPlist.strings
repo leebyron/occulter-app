@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Über Bluetooth erkennt Occulter, wenn du mit deinem Gerät weggehst, und blendet dann den Bildschirm aus.";
+"NSAppleEventsUsageDescription" = "Wenn du „Neustart“ oder „Ausschalten“ wählst, bittet Occulter dich über macOS um Bestätigung.";

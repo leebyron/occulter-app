@@ -38,7 +38,7 @@ for test in "$@"; do
         mkdir -p "$bundle/MacOS" "$bundle/Resources"
         cp -R app/Resources/*.lproj "$bundle/Resources/"
         cp "$work/$test" "$bundle/MacOS/Localization"
-        for locale in fr_FR es_ES; do
+        for locale in fr_FR es_ES de_DE; do
             language=${locale%_*}
             "$bundle/MacOS/Localization" -AppleLanguages "($language)" -AppleLocale "$locale" -TestLanguage "$language"
         done

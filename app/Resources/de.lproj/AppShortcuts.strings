@@ -1,0 +1,5 @@
+"Stay awake with ${applicationName}" = "Halte mit ${applicationName} meinen Mac wach";
+"Set a wake deadline with ${applicationName}" = "Stell in ${applicationName} eine Endzeit ein";
+"Extend Stay Awake with ${applicationName}" = "Verlängere den Timer in ${applicationName}";
+"Stop staying awake with ${applicationName}" = "Lass mit ${applicationName} den Ruhezustand zu";
+"Hide my screen with ${applicationName}" = "Blende mit ${applicationName} meinen Bildschirm aus";
