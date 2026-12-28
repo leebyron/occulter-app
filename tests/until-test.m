@@ -31,18 +31,22 @@ static NSDate *date(NSString *iso) {
     // A custom duration has no matching checkmark. Only the title should move.
     [awakeSession apply:45 until:[NSDate dateWithTimeIntervalSinceNow:45*60] originalSeconds:0];
     [statusMenu menuWillOpen:keepAwake.submenu];
-    assert(NSMinX(untilRow.titleLabel.frame)==14 && untilRow.checkLabel.hidden);
+    assert(NSMinX(untilRow.titleLabel.frame)==menuLayout().plainInset-2 && untilRow.checkLabel.hidden);
     NSRect timeFrame=untilRow.displayField.frame;
+    assert(NSHeight(untilRow.frame)==menuLayout().height);
+    assert(NSMinY(timeFrame)+untilRow.displayField.lastBaselineOffsetFromBottom==
+        NSMinY(untilRow.titleLabel.frame)+untilRow.titleLabel.lastBaselineOffsetFromBottom);
+    assert([untilRow.displayField.textColor isEqual:menuDetailColor()]);
     [statusMenu menuDidClose:keepAwake.submenu];
     chooseMenuItem([keepAwake.submenu itemWithTag:30]);
-    assert(NSMinX(untilRow.titleLabel.frame)==28 && untilRow.checkLabel.hidden);
+    assert(NSMinX(untilRow.titleLabel.frame)==menuLayout().markedInset-2 && untilRow.checkLabel.hidden);
     assert(NSEqualRects(timeFrame,untilRow.displayField.frame));
     NSInteger selected=(minuteOfDay(NSCalendar.currentCalendar,NSDate.date)+60)%1440;
     [prefs setInteger:selected forKey:@"AwakeUntilMinute"];
     [prefs setInteger:0 forKey:@"IdleMinutes"];
     chooseMenuItem(untilItem);
     assert(awakeSession.choice==AwakeUntilTime && untilItem.state==NSControlStateValueOn && toggle.enabled);
-    assert(NSMinX(untilRow.titleLabel.frame)==28 && !untilRow.checkLabel.hidden);
+    assert(NSMinX(untilRow.titleLabel.frame)==menuLayout().markedInset-2 && !untilRow.checkLabel.hidden);
     assert(awakeSession.deadline.timeIntervalSinceNow>3500 && awakeSession.deadline.timeIntervalSinceNow<=3600);
     assert([awakeSession canSelectDelay:30] && ![awakeSession canSelectDelay:120]);
     NSDate *deadline=awakeSession.deadline;

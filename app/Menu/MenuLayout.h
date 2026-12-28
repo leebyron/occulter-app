@@ -1,9 +1,14 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 
-// AppKit omits the checkmark column when no visible item has a mark.
-static inline CGFloat menuTitleInset(NSMenu *menu) {
-    for (NSMenuItem *item in menu.itemArray)
-        if (!item.hidden && item.state!=NSControlStateValueOff) return 30;
-    return 16;
-}
+typedef struct {
+    CGFloat height, firstCenter;
+    CGFloat plainInset, markedInset, trailingInset;
+    BOOL compact;
+} MenuLayout;
+
+MenuLayout measuredMenuLayout(NSSize plain,NSSize marked,NSSize pair);
+MenuLayout menuLayout(void);
+CGFloat menuTitleInset(NSMenu *menu);
+NSColor *menuDetailColor(void);
+NSVisualEffectView *menuSelectionView(void);

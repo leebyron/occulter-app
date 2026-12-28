@@ -69,6 +69,8 @@ For protected Hide Screen, verify quick shortcut release stays black in both mod
 
 With approval for live sleep and lock checks, verify system sleep ends Hide Screen. During a password grace period, waking directly to the desktop is expected. With immediate locking, expect only the macOS prompt. Verify temporary Stay Awake ends, an explicit Always selection resumes, and input blocking stops. Display sleep alone should preserve the cover until authentication or system handoff.
 
+Compare Hide Screen, About Occulter… and Until with adjacent native rows on Ventura and current macOS, in light and dark appearances. Check left edges with and without a checkmark, row spacing, and the shortcut, version and time contrast against Settings… and Quit. Leave the pointer still and arrow between native and custom rows. Check that only the focused row is highlighted and that the selection color matches. Move the pointer back across the rows, then open the Until editor. The time should stay in place and share the title baseline.
+
 Check the Stay Awake menu with a custom 45-minute session. Until should align with Off when no preset is checked. Keep the pointer over Stay Awake as the submenu opens and check that the timer stays white. Move into the submenu, then out into empty space, and verify that the countdown stays subdued through the next timer update. Return to the parent by mouse or keyboard and check that the timer matches its highlight.
 
 ## Release from a tag

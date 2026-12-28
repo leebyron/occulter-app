@@ -1,3 +1,4 @@
+#import "Menu/MenuLayout.h"
 #import "Menu/StatusMenu.h"
 #import "Menu/ShortcutRow.h"
 #import "Menu/AwakeUntil.h"
@@ -5,8 +6,11 @@
 
 @interface ShortcutRow (Fixture)
 @property(readonly) NSString *label,*keys;
+@property(readonly) NSVisualEffectView *selection;
+@property(readonly) NSTextField *titleLabel,*detailLabel;
 @end
 @interface UntilRow (Fixture)
+@property(readonly) NSVisualEffectView *selection;
 @property(readonly) NSTextField *titleLabel,*checkLabel;
 @property(readonly) NSDatePicker *displayField;
 @end

@@ -52,6 +52,18 @@
     assert([row.label isEqual:about.title] && [row isMemberOfClass:[menu itemWithTitle:@"Hide Screen"].view.class]);
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     assert([row.keys isEqual:(version.length ? [@"v" stringByAppendingString:version] : @"")]);
+    // Ventura screenshot geometry, including a reserved state column.
+    MenuLayout compact=measuredMenuLayout(NSMakeSize(200,32),NSMakeSize(200,32),NSMakeSize(200,54));
+    assert(compact.height==22 && compact.firstCenter==16 && compact.compact);
+    assert(compact.markedInset==24 && compact.plainInset==24 && compact.trailingInset==13);
+    MenuLayout modern=measuredMenuLayout(NSMakeSize(211,34),NSMakeSize(224,34),NSMakeSize(224,58));
+    assert(modern.height==24 && modern.firstCenter==17 && !modern.compact);
+    assert(modern.markedInset==30 && modern.plainInset==16 && modern.trailingInset==18);
+    [row viewWillDraw];
+    assert(NSHeight(row.frame)==menuLayout().height);
+    assert(NSMinX(row.titleLabel.frame)+2==menuTitleInset(menu));
+    assert(NSMaxX(row.detailLabel.frame)-2==NSWidth(row.bounds)-menuLayout().trailingInset);
+    assert([row.detailLabel.textColor isEqual:menuDetailColor()]);
     assert(!automatic.submenu.autoenablesItems);
     for (NSNumber *n in @[@(-1),@5,@15,@30,@60,@360,@0]) {
         NSInteger duration=n.integerValue;
@@ -75,26 +87,26 @@
             assert([statusMenu.countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [statusMenu menu:keepAwake.submenu willHighlightItem:choice];
             [statusMenu updateCountdown];
-            assert([statusMenu.countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            assert([statusMenu.countdown.textColor isEqual:menuDetailColor()]);
             // Moving into empty space clears the child highlight, but the
             // parent row still has the subdued appearance of an open submenu.
             [statusMenu menu:keepAwake.submenu willHighlightItem:nil];
-            assert([statusMenu.countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            assert([statusMenu.countdown.textColor isEqual:menuDetailColor()]);
             [statusMenu updateCountdown];
-            assert([statusMenu.countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            assert([statusMenu.countdown.textColor isEqual:menuDetailColor()]);
             NSRect bounds=NSMakeRect(0,0,228,176);
             statusMenu.countdown.frame=NSMakeRect(127,9,70,16);
             [statusMenu trackCountdownPointer:NSMakePoint(70,17) inBounds:bounds];
             assert([statusMenu.countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [statusMenu trackCountdownPointer:NSMakePoint(250,17) inBounds:bounds];
-            assert([statusMenu.countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            assert([statusMenu.countdown.textColor isEqual:menuDetailColor()]);
             [statusMenu menu:menu willHighlightItem:keepAwake];
             assert([statusMenu.countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [statusMenu menu:keepAwake.submenu willHighlightItem:choice];
             [statusMenu menuDidClose:keepAwake.submenu];
             assert([statusMenu.countdown.textColor isEqual:NSColor.selectedMenuItemTextColor]);
             [statusMenu menu:menu willHighlightItem:automatic];
-            assert([statusMenu.countdown.textColor isEqual:NSColor.tertiaryLabelColor]);
+            assert([statusMenu.countdown.textColor isEqual:menuDetailColor()]);
             [statusMenu menuDidClose:menu];
             assert(!statusMenu.countdownTimer);
         } else assert(!statusMenu.countdown.superview && !statusMenu.countdown.stringValue.length);

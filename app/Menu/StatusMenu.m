@@ -1,3 +1,4 @@
+#import "Menu/MenuLayout.h"
 #import "Menu/StatusMenu.h"
 #import "Menu/AwakeUntil.h"
 #import "Session/AwakeSession.h"
@@ -44,7 +45,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     UntilRow *untilRow;
     UntilTimePicker *untilPicker;
     NSMenuItem *toggle, *input, *automatic, *aboutItem, *settingsItem, *restartItem;
-    ShortcutRow *shortcutRow;
+    ShortcutRow *shortcutRow,*aboutRow;
     BOOL awakeHighlighted, durationHasFocus, menuTracking;
     NSTimer *eyeAnimation, *poseTimer;
     NSInteger eyePose;
@@ -240,7 +241,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     [self toggleParent:row];
 }
 - (void)trackCountdownPointer:(NSPoint)point inBounds:(NSRect)bounds {
-    NSRect row=NSMakeRect(NSMinX(bounds),NSMidY(_countdown.frame)-12,NSWidth(bounds),24);
+    NSRect row=NSMakeRect(NSMinX(bounds),NSMidY(_countdown.frame)-menuLayout().height/2,NSWidth(bounds),menuLayout().height);
     BOOL away=!NSPointInRect(point,row);
     if (durationHasFocus==away) return;
     durationHasFocus=away;
@@ -249,7 +250,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)updateCountdownColor {
     // AppKit also reports the parent as highlighted during submenu tracking.
     _countdown.textColor=awakeHighlighted && !durationHasFocus
-        ? NSColor.selectedMenuItemTextColor : NSColor.tertiaryLabelColor;
+        ? NSColor.selectedMenuItemTextColor : menuDetailColor();
 }
 - (void)updateCountdown {
     if (!keepAwake || delegate.statusMenuState.paused) return;
@@ -277,11 +278,10 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     if (!content) return;
     if (_countdown.superview!=content) [content addSubview:_countdown];
     CGFloat height=ceil(_countdown.intrinsicContentSize.height);
-    // Move digits up one point to match the native menu text baseline.
-    CGFloat center=17;
+    CGFloat center=menuLayout().firstCenter;
     CGFloat y=content.isFlipped?center:NSHeight(content.bounds)-center;
-    // Leave 31 points for the native chevron and trailing menu inset.
-    _countdown.frame=NSMakeRect(NSWidth(content.bounds)-101,round(y-height/2),70,height);
+    // Leave room for the native chevron.
+    _countdown.frame=NSMakeRect(NSWidth(content.bounds)-menuLayout().trailingInset-13-70,round(y-height/2),70,height);
 }
 - (void)refresh {
     StatusMenuState state=delegate.statusMenuState;
@@ -342,7 +342,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     untilItem=[durations addItemWithTitle:@"Until" action:@selector(selectAwake:) keyEquivalent:@""];
     untilItem.target=self;
     untilItem.tag=AwakeUntilTime;
-    untilRow=[[UntilRow alloc] initWithFrame:NSMakeRect(0,0,145,24)];
+    untilRow=[[UntilRow alloc] initWithFrame:NSMakeRect(0,0,145,menuLayout().height)];
     untilRow.autoresizingMask=NSViewWidthSizable;
     untilRow.accessibilityRole=NSAccessibilityMenuItemRole;
     untilRow.accessibilityLabel=@"Until";
@@ -372,7 +372,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     input=[menu addItemWithTitle:@"" action:nil keyEquivalent:@""]; input.enabled=NO;
     [menu addItem:NSMenuItem.separatorItem];
     aboutItem=[menu addItemWithTitle:@"About Occulter…" action:@selector(showAbout:) keyEquivalent:@""];
-    ShortcutRow *aboutRow=[ShortcutRow new];
+    aboutRow=[ShortcutRow new];
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     [aboutRow configure:aboutItem.title keys:version.length ? [@"v" stringByAppendingString:version] : @""];
     aboutItem.view=aboutRow;
@@ -420,6 +420,9 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)entry {
     if (menu==keepAwake.menu) {
+        // AppKit arbitrates between a stationary pointer and arrow keys.
+        shortcutRow.menuFocused=entry==toggle;
+        aboutRow.menuFocused=entry==aboutItem;
         awakeHighlighted=entry==keepAwake;
         if (awakeHighlighted) durationHasFocus=NO;
     }
@@ -445,6 +448,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
         ((OcculterApplication *)NSApp).menuRelease=nil;
         ((OcculterApplication *)NSApp).menuInput=nil;
     }
+    shortcutRow.menuFocused=aboutRow.menuFocused=NO;
     awakeHighlighted=durationHasFocus=menuTracking=NO;
     [_countdownTimer invalidate];
     _countdownTimer=nil;

@@ -59,7 +59,7 @@ NSDatePicker *makeUntilField(Class type) {
     self.selection.frame=focused && self.timeHovered?[self timeRect]:NSInsetRect(self.bounds,5,0);
     NSColor *label=focused && !self.timeHovered?NSColor.selectedMenuItemTextColor:NSColor.labelColor;
     self.titleLabel.textColor=self.checkLabel.textColor=label;
-    self.displayField.textColor=focused?NSColor.selectedMenuItemTextColor:NSColor.tertiaryLabelColor;
+    self.displayField.textColor=focused?NSColor.selectedMenuItemTextColor:menuDetailColor();
 }
 - (void)setPickerOpen:(BOOL)open {
     _pickerOpen=open;
@@ -79,13 +79,7 @@ NSDatePicker *makeUntilField(Class type) {
     NSCalendar *calendar=NSCalendar.currentCalendar;
     NSInteger minute=minuteOfDay(calendar,date);
     if (!self.displayField) {
-        self.selection=[[NSVisualEffectView alloc] initWithFrame:NSZeroRect];
-        self.selection.material=NSVisualEffectMaterialSelection;
-        self.selection.blendingMode=NSVisualEffectBlendingModeWithinWindow;
-        self.selection.state=NSVisualEffectStateActive;
-        self.selection.wantsLayer=YES;
-        self.selection.layer.cornerRadius=8;
-        self.selection.layer.masksToBounds=YES;
+        self.selection=menuSelectionView();
         [self addSubview:self.selection];
         self.titleLabel=[NSTextField labelWithString:@"Until"];
         self.titleLabel.font=[NSFont menuFontOfSize:0];
@@ -119,10 +113,13 @@ NSDatePicker *makeUntilField(Class type) {
     // NSTextField adds two points of internal padding.
     CGFloat titleX=menuTitleInset(self.enclosingMenuItem.menu)-2;
     for (NSTextField *label in @[self.titleLabel,self.checkLabel])
-        [label setFrameOrigin:NSMakePoint(label==self.titleLabel?titleX:10,round((NSHeight(self.bounds)-NSHeight(label.frame))/2))];
+        [label setFrameOrigin:NSMakePoint(label==self.titleLabel?titleX:menuLayout().markedInset-20,round((NSHeight(self.bounds)-NSHeight(label.frame))/2))];
     NSSize size=self.displayField.frame.size;
+    // The borderless picker has asymmetric internal padding. Keep its
+    // baseline on the title and let the editor reuse this exact frame.
+    CGFloat baseline=NSMinY(self.titleLabel.frame)+self.titleLabel.lastBaselineOffsetFromBottom;
     [self.displayField setFrameOrigin:NSMakePoint(NSWidth(self.bounds)-12-size.width,
-        round((NSHeight(self.bounds)-size.height)/2))];
+        baseline-self.displayField.lastBaselineOffsetFromBottom)];
     [self updateSelection];
 }
 - (void)setFrameSize:(NSSize)size {
