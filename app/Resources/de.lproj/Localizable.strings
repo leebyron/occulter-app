@@ -45,8 +45,9 @@
 "Include ⌘, ⌃, or ⌥ in the shortcut." = "Drücke zusätzlich ⌘, ⌃ oder ⌥.";
 "Require Authentication" = "Authentifizierung";
 "After Being Away" = "Nach Abwesenheit";
+"While Away" = "Während der Abwesenheit";
 "Never" = "Nie";
-"After Being Away skips the prompt only if your selected device stayed nearby." = "Bei „Nach Abwesenheit“ entfällt die Abfrage nur, wenn dein Gerät die ganze Zeit in der Nähe war.";
+"After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen." = "„Nach Abwesenheit“ prüft, ob dein Gerät durchgehend in der Nähe war. „Während der Abwesenheit“ prüft dies nur beim Einblenden.";
 "Launch at Login" = "Bei der Anmeldung öffnen";
 "Open Login Items" = "Anmeldeobjekte öffnen";
 "Allow Occulter in System Settings" = "Aktiviere Occulter in den Systemeinstellungen unter „Anmeldeobjekte“.";

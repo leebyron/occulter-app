@@ -21,7 +21,8 @@ typedef struct {
     SessionPhase phase;
     PauseReason pauses;
     BOOL requiresAuth;
-    NSUInteger nearbyTicket;
+    NSUInteger nearbyTicket; // After Being Away requires continuity from hide.
+    BOOL allowReturn; // While Away accepts a fresh nearby signal on ordinary wake.
     BOOL temporaryAwake; // Owned by this hide until reveal, handoff or an explicit choice.
     uint64_t revision;
 } SessionState;
@@ -51,7 +52,7 @@ static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeC
             if (p!=Reconnecting) return NO;
             next=ScreenHidden; break;
         case WakeNearby:
-            if (s->pauses || !s->requiresAuth || !s->nearbyTicket ||
+            if (s->pauses || !s->requiresAuth || (!s->nearbyTicket && !s->allowReturn) ||
                 (p!=ScreenHidden && p!=HidingScreen)) return NO;
             s->requiresAuth=NO;
             next=Waking; break;
@@ -73,7 +74,7 @@ static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeC
             next=Awake; s->requiresAuth=NO; break;
         default: return NO;
     }
-    if (next==Awake) s->temporaryAwake=NO;
+    if (next==Awake) { s->temporaryAwake=NO; s->allowReturn=NO; }
     if (next!=HidingScreen && next!=ScreenHidden) s->nearbyTicket=0;
     s->phase=next;
     s->revision++;

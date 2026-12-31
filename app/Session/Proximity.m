@@ -57,7 +57,10 @@ static BOOL eligibleFamily(NSString *family) {
     [pickerTimeout invalidate];
 }
 - (NSString *)selection { return [NSUserDefaults.standardUserDefaults stringForKey:walkAwayDeviceKey]; }
-- (BOOL)whenAway { return [NSUserDefaults.standardUserDefaults boolForKey:authenticateWhenAwayKey]; }
+- (AwayPolicy)awayPolicy {
+    NSInteger value=[NSUserDefaults.standardUserDefaults integerForKey:authenticateWhenAwayKey];
+    return value==AfterBeingAway || value==WhileAway ? value : AwayDisabled;
+}
 - (BOOL)selectionReady {
     return self.selection.length && !self.status && [NSUserDefaults.standardUserDefaults boolForKey:walkingSetupKey];
 }
@@ -92,7 +95,7 @@ static BOOL eligibleFamily(NSString *family) {
     }
 }
 - (void)disableForMissingAccess {
-    BOOL configured=self.selection.length || self.whenAway;
+    BOOL configured=self.selection.length || self.awayPolicy;
     [self releaseModelConnections];
     // Drop both scan roles together. Narrowing the preview filter first
     // could otherwise restart the selected scan after access was revoked.
@@ -124,7 +127,7 @@ static BOOL eligibleFamily(NSString *family) {
 }
 - (void)validateSelection {
     [self clearIneligibleSelection];
-    if ((self.selection.length || self.whenAway) && self.authorization!=CBManagerAuthorizationAllowedAlways)
+    if ((self.selection.length || self.awayPolicy) && self.authorization!=CBManagerAuthorizationAllowedAlways)
         [self disableForMissingAccess];
 }
 - (CBCentralManager *)newCentral {
@@ -160,6 +163,7 @@ static BOOL eligibleFamily(NSString *family) {
     return preview?[preview presenceAt:NSProcessInfo.processInfo.systemUptime]:(PresenceSnapshot){PresenceInactive,0,0};
 }
 - (BOOL)checkingActivity { return self.signal.checkingActivity; }
+- (BOOL)nearbyForWakeAt:(double)time { return [self.signal nearbyForWakeAt:time]; }
 - (NSUInteger)ticketAt:(double)time { return [self.signal ticketAt:time]; }
 - (BOOL)consumeDepartureAt:(double)time { return [self.signal consumeDepartureAt:time]; }
 - (void)monitor:(ProximityMode)mode {

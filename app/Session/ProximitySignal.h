@@ -13,6 +13,8 @@
 - (ProximitySignal *)previewSignal;
 - (PresenceSnapshot)presenceAt:(double)time;
 - (NSUInteger)ticketAt:(double)time;
+/// While Away accepts a fresh strong reading without waiting for continuity.
+- (BOOL)nearbyForWakeAt:(double)time;
 - (BOOL)consumeDepartureAt:(double)time;
 - (void)invalidate;
 @end

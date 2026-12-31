@@ -17,6 +17,7 @@
     pane.frameSize=popover.contentSize;
     [pane layoutSubtreeIfNeeded];
     assert([authenticate.itemArray[1].title isEqual:strings[@"After Being Away"]]);
+    assert([authenticate.itemArray[2].title isEqual:strings[@"While Away"]]);
     for (NSView *view in pane.subviews) {
         if ([view isKindOfClass:NSStackView.class]) {
             assert(NSMaxX(view.frame)<NSMinX(cliSwitch.frame));

@@ -150,14 +150,17 @@ static CGFloat panelWidth(CGFloat label, CGFloat picker, CGFloat loginLabel, CGF
 - (BOOL)awaitingAccess { return blocking.awaitingAccess; }
 - (void)syncAuthentication {
     BOOL enabled=[NSUserDefaults.standardUserDefaults boolForKey:authenticateOnRestoreKey];
-    [authenticate itemAtIndex:1].enabled=self.proximity.selection.length>0;
-    [authenticate selectItemAtIndex:!enabled?2:self.proximity.whenAway?1:0];
+    BOOL selected=self.proximity.selection.length>0;
+    [authenticate itemAtIndex:AfterBeingAway].enabled=selected;
+    [authenticate itemAtIndex:WhileAway].enabled=selected;
+    [authenticate selectItemAtIndex:enabled?self.proximity.awayPolicy:3];
 }
 - (void)toggleAuthentication:(NSPopUpButton *)sender {
     [self stopRecording];
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
-    [prefs setBool:sender.indexOfSelectedItem!=2 forKey:authenticateOnRestoreKey];
-    [prefs setBool:sender.indexOfSelectedItem==1 forKey:authenticateWhenAwayKey];
+    NSInteger choice=sender.indexOfSelectedItem;
+    [prefs setBool:choice!=3 forKey:authenticateOnRestoreKey];
+    [prefs setInteger:choice==3?AwayDisabled:choice forKey:authenticateWhenAwayKey];
     if (self.preferencesChanged) self.preferencesChanged();
     [self updatePresence];
     [self syncAuthentication];
@@ -476,7 +479,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     [login sizeToFit];
     NSTextField *authLabel=[NSTextField labelWithString:NSLocalizedString(@"Require Authentication",nil)];
     authenticate=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    [authenticate addItemsWithTitles:@[NSLocalizedString(@"Always",nil),NSLocalizedString(@"After Being Away",nil),NSLocalizedString(@"Never",nil)]];
+    [authenticate addItemsWithTitles:@[NSLocalizedString(@"Always",nil),NSLocalizedString(@"After Being Away",nil),NSLocalizedString(@"While Away",nil),NSLocalizedString(@"Never",nil)]];
     authenticate.controlSize=NSControlSizeRegular;
     NSTextField *deviceLabel=[NSTextField labelWithString:NSLocalizedString(@"Walking Away Device",nil)];
     selectDevice=[NSButton buttonWithTitle:NSLocalizedString(@"Select Device",nil) target:self action:@selector(selectDevice:)];
@@ -566,7 +569,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     divider.boxType=NSBoxSeparator;
     divider.frame=NSMakeRect(18,154,settingsWidth-36,1);
     authenticate.autoenablesItems=NO;
-    authenticate.toolTip=NSLocalizedString(@"After Being Away skips the prompt only if your selected device stayed nearby.",nil);
+    authenticate.toolTip=NSLocalizedString(@"After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen.",nil);
     authenticate.target=self;
     authenticate.action=@selector(toggleAuthentication:);
     authenticate.accessibilityLabel=authLabel.stringValue;

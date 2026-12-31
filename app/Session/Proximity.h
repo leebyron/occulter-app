@@ -1,6 +1,11 @@
 #pragma once
 #import <Foundation/Foundation.h>
 
+// Stored in AuthenticateWhenAway. Existing NO/YES values map to 0/1.
+typedef NS_ENUM(NSInteger, AwayPolicy) {
+    AwayDisabled=0, AfterBeingAway=1, WhileAway=2
+};
+
 typedef NS_ENUM(NSUInteger, ProximityMode) {
     ProximityStopped,
     ProximityContinuity,  // Track nearby wake eligibility only.
@@ -39,7 +44,7 @@ typedef NS_ENUM(NSUInteger, DeviceAccess) {
 @property(nonatomic,readonly) NSDictionary<NSString *,NSString *> *devices;
 @property(nonatomic,readonly) NSString *status;
 @property(nonatomic,readonly) NSString *selection;
-@property(nonatomic,readonly) BOOL whenAway;
+@property(nonatomic,readonly) AwayPolicy awayPolicy;
 /// Whether Walking Away can use the saved selection without opening Settings.
 @property(nonatomic,readonly) BOOL selectionReady;
 /// Pass nil for None. A stale menu choice returns NO and preserves the selection.
@@ -59,8 +64,10 @@ typedef NS_ENUM(NSUInteger, DeviceAccess) {
 @property(nonatomic) BOOL previewingDevices;
 - (PresenceSnapshot)presenceForDevice:(NSString *)identifier;
 @property(nonatomic,readonly) BOOL checkingActivity;
-/// Zero means unavailable. Only equal, nonzero tickets permit a nearby wake.
+/// Zero means unavailable. Equal nonzero tickets indicate uninterrupted proximity.
 - (NSUInteger)ticketAt:(double)time;
+/// While Away accepts a fresh strong reading without waiting for continuity.
+- (BOOL)nearbyForWakeAt:(double)time;
 /// Consume only when ready to hide. Success stops the activity sampler.
 - (BOOL)consumeDepartureAt:(double)time;
 @end

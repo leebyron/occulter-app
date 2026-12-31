@@ -89,8 +89,11 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (BOOL)advance:(SessionEvent)event {
     SessionPhase previous=flow.phase;
     if (!advanceState(&flow,event,awakeSession.choice!=0)) return NO;
-    if (event==StartProtectedHide && proximity.whenAway)
-        flow.nearbyTicket=[proximity ticketAt:now()];
+    if (event==StartProtectedHide) {
+        AwayPolicy policy=proximity.awayPolicy;
+        flow.allowReturn=policy==WhileAway;
+        if (policy==AfterBeingAway) flow.nearbyTicket=[proximity ticketAt:now()];
+    }
     [self syncPower];
     [self updateProximity];
     os_log(occulterLog(),"Session event %{public}u moved from %{public}s to %{public}s",
@@ -241,8 +244,12 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)requestWake { [self wakeWithEvent:WakeInput]; }
 - (void)wakeWithEvent:(SessionEvent)event {
     if (flow.pauses || !helper.controlling || cover) return;
-    if (event==WakeInput && flow.nearbyTicket &&
-        flow.nearbyTicket==[proximity ticketAt:now()]) event=WakeNearby;
+    if (event==WakeInput && (flow.phase==HidingScreen || flow.phase==ScreenHidden) &&
+        (flow.allowReturn || flow.nearbyTicket)) {
+        BOOL nearby=flow.allowReturn ? [proximity nearbyForWakeAt:now()]
+                                    : flow.nearbyTicket==[proximity ticketAt:now()];
+        if (nearby) event=WakeNearby;
+    }
     if (![self advance:event]) return;
     if (event==WakeNearby) [helper endProtection];
     if (!flow.requiresAuth) { [self restore]; return; }
@@ -277,6 +284,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     }
     if (helper && ![helper heartbeatAt:time]) {
         flow.nearbyTicket=0;
+        flow.allowReturn=NO;
         [self requestWake];
         return NO;
     }
@@ -292,10 +300,13 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     return awakeSession.hideChoice==HideWalkingAway && proximity.selection.length;
 }
 - (void)updateProximity {
-    // After Being Away also covers manual hides with Stay Awake off.
+    // Both policies cover manual hides with Stay Awake off.
     BOOL visible=flow.phase==Awake;
     BOOL watch=visible && [self watchingDeparture];
-    BOOL conditional=proximity.whenAway && (visible || flow.nearbyTicket);
+    // While Away keeps listening through an absence, including a hide
+    // triggered by Walking Away. A return never wakes the display by itself.
+    BOOL hidden=flow.phase==HidingScreen || flow.phase==ScreenHidden || flow.phase==Reblanking;
+    BOOL conditional=visible?proximity.awayPolicy!=AwayDisabled:flow.nearbyTicket || (hidden && flow.allowReturn);
     ProximityMode mode=watch?ProximityDeparture:conditional?ProximityContinuity:ProximityStopped;
     [proximity monitor:flow.pauses?ProximityStopped:mode];
 }
@@ -367,6 +378,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)helperFailedToHide:(DisplayHelperConnection *)connection {
     if (connection!=helper) return;
     flow.nearbyTicket=0;
+    flow.allowReturn=NO;
     if (flow.requiresAuth && !cover && !flow.pauses) [self requestWake];
     else [self restore];
 }

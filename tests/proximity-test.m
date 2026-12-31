@@ -12,6 +12,23 @@
 static void nearSamples(ProximitySignal *signal,double time) {
     for (int i=2;i>=0;i--) [signal observeRSSI:-55 at:time-i*.2];
 }
+static void testQuickReturn(void) {
+    ProximitySignal *s=[ProximitySignal new];
+    assert(![s nearbyForWakeAt:0]);
+    for (int i=0;i<12;i++) [s observeRSSI:-88 at:i];
+    [s observeRSSI:-66 at:12];
+    assert(![s nearbyForWakeAt:12]);
+    [s observeRSSI:-65 at:13];
+    assert([s nearbyForWakeAt:13] && ![s ticketAt:13]);
+    [s observeRSSI:-85 at:14];
+    assert(![s nearbyForWakeAt:14]);
+    [s observeRSSI:-55 at:30];
+    assert([s nearbyForWakeAt:30] && ![s ticketAt:30]);
+    assert(![s nearbyForWakeAt:35]);
+    [s observeRSSI:-55 at:36];
+    [s invalidate];
+    assert(![s nearbyForWakeAt:36]);
+}
 static void testDepartureThreshold(void) {
     ProximitySignal *s=[ProximitySignal new];
     s.watchingDeparture=YES;
@@ -129,14 +146,14 @@ static void testPermission(void) {
         [probe validateSelection];
         assert(!probe.creations);
         if (probe.authorization==CBManagerAuthorizationAllowedAlways) {
-            assert(probe.selection && probe.whenAway);
+            assert(probe.selection && probe.awayPolicy);
             [probe monitor:ProximityDeparture];
             assert(probe.creations==1);
             probe.authorization=CBManagerAuthorizationDenied;
             [probe requestDevices];
-            assert(!probe.selection && !probe.whenAway && probe.creations==1);
+            assert(!probe.selection && !probe.awayPolicy && probe.creations==1);
         } else {
-            assert(!probe.selection && !probe.whenAway);
+            assert(!probe.selection && !probe.awayPolicy);
             assert(![prefs objectForKey:walkingFamilyKey] && ![prefs boolForKey:walkingSetupKey]);
             assert([prefs boolForKey:authenticateOnRestoreKey]);
             [probe monitor:ProximityDeparture];
@@ -302,7 +319,7 @@ static void testModels(void) {
         PermissionProbe *probe=[PermissionProbe new];
         probe.authorization=CBManagerAuthorizationAllowedAlways;
         [probe validateSelection];
-        assert(!probe.selection && !probe.whenAway && !probe.creations);
+        assert(!probe.selection && !probe.awayPolicy && !probe.creations);
     }
     NSArray *models=@[@"Watch7,1",@"iPhone18,2",@"Unknown",@"AppleTV14,1",@"iPad13,2",@"MacBookPro18,2",@"iPod9,1",@"Stranger"];
     NSMutableArray<ModelPeer *> *peers=[NSMutableArray array];
@@ -330,7 +347,7 @@ static void testModels(void) {
             value:[models[i] dataUsingEncoding:NSUTF8StringEncoding] permissions:CBAttributePermissionsReadable];
         [peers[i].delegate peripheral:(id)peers[i] didUpdateValueForCharacteristic:field error:nil];
     }
-    assert(completions==1 && invalidations==1 && !probe.selection && !probe.whenAway);
+    assert(completions==1 && invalidations==1 && !probe.selection && !probe.awayPolicy);
     assert(probe.devices.count==3 && probe.radio.releases==7);
     for (NSUInteger i=0;i<3;i++) assert(probe.devices[peers[i].identifier.UUIDString]);
     [probe choose:tv];
@@ -347,7 +364,6 @@ static void testModels(void) {
 @end
 @implementation SimulatedDevice
 - (NSString *)selection { return @"selected"; }
-- (BOOL)whenAway { return YES; }
 - (void)monitor:(ProximityMode)mode {
     self.signal.watchingDeparture=mode==ProximityDeparture;
     if (mode==ProximityStopped) [self.signal invalidate];
@@ -414,12 +430,24 @@ static void testModels(void) {
     [self selectDelay:0];
     [probe requestDevices];
     assert(!radio.isScanning && radio.stops==2 && radio.scans==2 && probe.selection);
-    [probe choose:nil];
     [awakeSession stop];
+    // With no ticket at hide time, only While Away keeps listening.
+    [prefs setInteger:WhileAway forKey:authenticateWhenAwayKey];
+    [self proximityPreferencesChanged];
+    assert(radio.isScanning && ![probe ticketAt:now()]);
+    assert([self advance:StartProtectedHide] && [self advance:PanelReady]);
+    assert([self inputPollAt:now()+6] && radio.isScanning);
+    assert([self advance:SystemHandoff]);
+    [probe choose:nil];
+    [self proximityPreferencesChanged];
+    assert(!radio.isScanning);
 }
 - (void)run {
     [self checkScanPolicy];
+    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+    [prefs setBool:YES forKey:authenticateWhenAwayKey];
     proximity=[SimulatedDevice new];
+    assert(proximity.awayPolicy==AfterBeingAway);
     __weak ProximityTest *owner=self;
     proximity.activityCheckChanged=^{ [owner proximityActivityChanged]; };
     SimulatedInput *activity=[[SimulatedInput alloc] initWithDelegate:self];
@@ -487,6 +515,40 @@ static void testModels(void) {
         assert(flow.phase==(scenario?Authenticating:Awake));
         helper=nil;
     }
+
+    [prefs setInteger:WhileAway forKey:authenticateWhenAwayKey];
+    for (int scenario=0;scenario<6;scenario++) {
+        flow=(SessionState){0};
+        [proximity.signal invalidate];
+        // No signal, weak, returned, first arrival, reconnect, and lost again.
+        if (scenario==1 || scenario==2) [proximity.signal observeRSSI:-85 at:now()];
+        assert([self advance:StartProtectedHide]);
+        assert(flow.requiresAuth && flow.allowReturn && !flow.nearbyTicket);
+        assert([self advance:PanelReady]);
+        assert([self inputPollAt:now()]);
+        if (scenario>=2) [proximity.signal observeRSSI:-60 at:now()];
+        assert(![proximity ticketAt:now()]);
+        if (scenario==4) assert([self advance:PanelChanged]);
+        if (scenario==5) [proximity.signal invalidate];
+        SimulatedHelper *child=[[SimulatedHelper alloc] initWithDelegate:self];
+        helper=child;
+        int before=covers;
+        [self requestWake];
+        BOOL nearby=scenario==2 || scenario==3;
+        assert(flow.phase==Waking && child.disarmed==nearby);
+        assert(flow.requiresAuth==!nearby && covers==before+!nearby);
+        assert([self advance:RestoreFinished]);
+        assert(flow.phase==(nearby?Awake:Authenticating));
+        helper=nil;
+    }
+    // A return cannot dismiss an active prompt. A new wake after
+    // reblanking can use the newly confirmed presence.
+    assert([self advance:RequestBlack] && [self advance:PanelReady]);
+    nearSamples(proximity.signal,now());
+    helper=[[SimulatedHelper alloc] initWithDelegate:self];
+    [self requestWake];
+    assert(!flow.requiresAuth && [self advance:RestoreFinished] && !flow.allowReturn);
+    helper=nil;
 }
 @end
 int main(void) { @autoreleasepool {
@@ -494,6 +556,7 @@ int main(void) { @autoreleasepool {
     testModels();
     testScanFilter();
     testSignal();
+    testQuickReturn();
     [[ProximityTest new] run];
     puts("Walk-away trigger, stale proximity, return and protected wake passed");
 }}

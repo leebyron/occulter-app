@@ -45,8 +45,9 @@
 "Include ⌘, ⌃, or ⌥ in the shortcut." = "Include ⌘, ⌃, or ⌥ in the shortcut.";
 "Require Authentication" = "Require Authentication";
 "After Being Away" = "After Being Away";
+"While Away" = "While Away";
 "Never" = "Never";
-"After Being Away skips the prompt only if your selected device stayed nearby." = "After Being Away skips the prompt only if your selected device stayed nearby.";
+"After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen." = "After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen.";
 "Launch at Login" = "Launch at Login";
 "Open Login Items" = "Open Login Items";
 "Allow Occulter in System Settings" = "Allow Occulter in System Settings";

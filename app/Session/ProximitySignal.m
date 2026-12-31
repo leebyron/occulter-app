@@ -144,6 +144,12 @@ static const double enterNearby=-65, remainNearby=-75, remainAuthenticatedNearby
     else reading.state=PresenceDistant;
     return reading;
 }
+- (BOOL)nearbyForWakeAt:(double)time {
+    // The first reading back at the desk can precede recovery of the
+    // smoothed average. Never seed a continuity ticket from this shortcut.
+    if (lastRSSI && lastRSSI>=enterNearby && time-lastSample<staleAfter) return YES;
+    return [self ticketAt:time]!=0;
+}
 - (NSUInteger)ticketAt:(double)time {
     [self expireAt:time];
     return wakeCount>=requiredSamples?generation+1:0;
