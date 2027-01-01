@@ -47,7 +47,7 @@
 "After Being Away" = "After Being Away";
 "While Away" = "While Away";
 "Never" = "Never";
-"After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen." = "After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen.";
+"After Being Away checks whether your device stayed nearby. While Away dismisses the prompt when your device returns." = "After Being Away checks whether your device stayed nearby. While Away dismisses the prompt when your device returns.";
 "Launch at Login" = "Launch at Login";
 "Open Login Items" = "Open Login Items";
 "Allow Occulter in System Settings" = "Allow Occulter in System Settings";

@@ -16,6 +16,8 @@
 // hold a reply until the caller can safely act on it.
 - (void)beginPromptDeferringResult:(BOOL)defer;
 - (void)deliverDeferredResult;
+/// Complete a live, non-deferred prompt on verified proximity.
+- (void)acceptNearbyReturn;
 - (BOOL)shouldCancelForActivationOfBundle:(NSString *)identifier;
 - (void)menuWillOpen;
 /// Invalidate the request and keep the remaining prompt budget for resumption.

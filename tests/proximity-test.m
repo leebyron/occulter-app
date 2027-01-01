@@ -7,6 +7,7 @@
 #import "Occulter.m"
 #undef main
 #import "proximity-fixture.h"
+#import "authentication-fixture.h"
 #include <assert.h>
 
 static void nearSamples(ProximitySignal *signal,double time) {
@@ -16,9 +17,9 @@ static void testQuickReturn(void) {
     ProximitySignal *s=[ProximitySignal new];
     assert(![s nearbyForWakeAt:0]);
     for (int i=0;i<12;i++) [s observeRSSI:-88 at:i];
-    [s observeRSSI:-66 at:12];
+    [s observeRSSI:-61 at:12];
     assert(![s nearbyForWakeAt:12]);
-    [s observeRSSI:-65 at:13];
+    [s observeRSSI:-60 at:13];
     assert([s nearbyForWakeAt:13] && ![s ticketAt:13]);
     [s observeRSSI:-85 at:14];
     assert(![s nearbyForWakeAt:14]);
@@ -28,6 +29,14 @@ static void testQuickReturn(void) {
     [s observeRSSI:-55 at:36];
     [s invalidate];
     assert(![s nearbyForWakeAt:36]);
+
+    // A weaker signal still qualifies through the existing sustained path.
+    [s observeRSSI:-65 at:40];
+    assert(![s nearbyForWakeAt:40]);
+    [s observeRSSI:-65 at:41];
+    assert(![s nearbyForWakeAt:41]);
+    [s observeRSSI:-65 at:42];
+    assert([s nearbyForWakeAt:42] && [s ticketAt:42]);
 }
 static void testDepartureThreshold(void) {
     ProximitySignal *s=[ProximitySignal new];
@@ -382,6 +391,11 @@ static void testModels(void) {
 @implementation SimulatedInput
 - (double)idleSeconds { return self.elapsed; }
 @end
+@interface PromptCover : PrivacyCover
+@end
+@implementation PromptCover
+- (void)hide { [self discard]; }
+@end
 @interface ProximityTest : AppDelegate
 @end
 @implementation ProximityTest {
@@ -437,7 +451,55 @@ static void testModels(void) {
     assert(radio.isScanning && ![probe ticketAt:now()]);
     assert([self advance:StartProtectedHide] && [self advance:PanelReady]);
     assert([self inputPollAt:now()+6] && radio.isScanning);
+    authentication=[[FakeAuthentication alloc] initWithDelegate:self];
+    void (^reading)(NSInteger)=^(NSInteger rssi) {
+        [probe centralManager:(id)radio didDiscoverPeripheral:(id)watch advertisementData:@{} RSSI:@(rssi)];
+    };
+    // An ordinary wake keeps the scan alive and accepts the first strong
+    // reading, even with a native reply still queued.
+    NSUInteger scans=radio.scans;
+    assert([self advance:WakeInput] && [self advance:RestoreFinished]);
+    cover=[PromptCover new];
+    [self prompt];
+    FakeContext *request=authentication.context;
+    assert(request && radio.isScanning && radio.scans==scans);
+    ModelPeer *other=[ModelPeer new];
+    other.identifier=NSUUID.UUID;
+    [probe centralManager:(id)radio didDiscoverPeripheral:(id)other advertisementData:@{} RSSI:@(-45)];
+    reading(-85);
+    reading(-61);
+    assert(flow.phase==Authenticating && authentication.context==request);
+    reading(-60);
+    assert(flow.phase==Awake && !cover && !flow.awaitingReturn && !probe.selectedDeviceObserved);
+    assert(request.invalidated && !authentication.deadline && !authentication.context);
+    uint64_t revision=flow.revision;
+    answer(request,NO,nil);
+    assert(flow.phase==Awake && flow.revision==revision);
+
+    // A reading in the display handoff gap is rechecked on presentation.
+    [probe.signal invalidate];
+    assert([self advance:StartProtectedHide] && [self advance:PanelReady]);
+    assert([self advance:WakeInput]);
+    reading(-55);
+    assert(flow.phase==Waking && flow.requiresAuth);
+    assert([self advance:RestoreFinished]);
+    cover=[PromptCover new];
+    [self prompt];
+    assert(flow.phase==Awake && !cover && !authentication.context);
+
+    // Cancelling the request first closes the window for automatic reveal.
+    [probe.signal invalidate];
+    assert([self advance:StartProtectedHide] && [self advance:PanelReady]);
+    assert([self advance:WakeInput] && [self advance:RestoreFinished]);
+    cover=[PromptCover new];
+    [self prompt];
+    answer(authentication.context,NO,nil);
+    assert(flow.phase==Reblanking && !flow.awaitingReturn);
+    reading(-50);
+    assert(flow.phase==Reblanking && flow.requiresAuth);
+    cover=nil;
     assert([self advance:SystemHandoff]);
+    hides=0;
     [probe choose:nil];
     [self proximityPreferencesChanged];
     assert(!radio.isScanning);
@@ -513,6 +575,7 @@ static void testModels(void) {
         assert(flow.requiresAuth==(scenario!=0) && covers==scenario);
         assert([self advance:RestoreFinished]);
         assert(flow.phase==(scenario?Authenticating:Awake));
+        assert(!flow.awaitingReturn && !proximity.selectedDeviceObserved);
         helper=nil;
     }
 
@@ -539,10 +602,10 @@ static void testModels(void) {
         assert(flow.requiresAuth==!nearby && covers==before+!nearby);
         assert([self advance:RestoreFinished]);
         assert(flow.phase==(nearby?Awake:Authenticating));
+        assert(flow.awaitingReturn==(!nearby && scenario!=4));
         helper=nil;
     }
-    // A return cannot dismiss an active prompt. A new wake after
-    // reblanking can use the newly confirmed presence.
+    // A new wake after reblanking can use newly confirmed presence.
     assert([self advance:RequestBlack] && [self advance:PanelReady]);
     nearSamples(proximity.signal,now());
     helper=[[SimulatedHelper alloc] initWithDelegate:self];

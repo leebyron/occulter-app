@@ -53,10 +53,10 @@ Open **Settings… → Require Authentication**.
 | --- | --- |
 | **Always** (default) | Every time you show the screen. |
 | **After Being Away** | If Occulter could no longer detect your device nearby while the screen was hidden. Coming back won’t dismiss the prompt. |
-| **While Away** | If Occulter can’t confirm your device is nearby when you try to show the screen. One fresh, strong reading is enough when you return. |
+| **While Away** | If Occulter can’t confirm your device is nearby when you try to show the screen. If your device comes back nearby while the prompt is open, Occulter dismisses it and shows the screen. |
 | **Never** | Occulter skips the prompt even if you walked away. |
 
-**After Being Away** and **While Away** both work when you hide the screen manually. Returning won’t wake the screen or dismiss a prompt that’s already open. Select a **Walking Away Device** in Settings first. Bluetooth estimates distance, so a device left on your desk can prevent a prompt. Choose **Always** if you want to be sure.
+**After Being Away** and **While Away** both work when you hide the screen manually. Returning alone won’t wake a dark screen. With **While Away**, the latest reading can reveal the desktop on wake if it’s −60 dBm or stronger and less than five seconds old. Three consecutive smoothed readings of −65 dBm or stronger also establish proximity. Select a **Walking Away Device** in Settings first. Bluetooth estimates distance, so a device left on your desk can prevent a prompt. Choose **Always** if you want to be sure.
 
 ## Prevent accidental clicks and keystrokes
 

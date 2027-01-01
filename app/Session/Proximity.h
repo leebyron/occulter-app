@@ -36,6 +36,8 @@ typedef NS_ENUM(NSUInteger, DeviceAccess) {
 @property(nonatomic,copy) void (^selectionInvalidated)(void);
 /// Reconcile the input sampler with checkingActivity on each transition.
 @property(nonatomic,copy) void (^activityCheckChanged)(void);
+/// Selected-device readings only, never Settings previews.
+@property(nonatomic,copy) void (^selectedDeviceObserved)(void);
 /// Prompt-free preflight for the Settings row.
 @property(nonatomic,readonly) DeviceAccess deviceAccess;
 /// Check an existing selection without constructing a Bluetooth manager.

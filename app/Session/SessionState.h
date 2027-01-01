@@ -23,6 +23,7 @@ typedef struct {
     BOOL requiresAuth;
     NSUInteger nearbyTicket; // After Being Away requires continuity from hide.
     BOOL allowReturn; // While Away accepts a fresh nearby signal on ordinary wake.
+    BOOL awaitingReturn; // Only an ordinary While Away wake may accept proximity during the prompt.
     BOOL temporaryAwake; // Owned by this hide until reveal, handoff or an explicit choice.
     uint64_t revision;
 } SessionState;
@@ -59,6 +60,7 @@ static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeC
         case WakeInput: case WakeAttachment:
             if (s->pauses || (p!=ScreenHidden && p!=HidingScreen && p!=Reconnecting)) return NO;
             if (event==WakeAttachment && (p!=Reconnecting || !s->requiresAuth)) return NO;
+            s->awaitingReturn=s->allowReturn && p!=Reconnecting;
             next=event==WakeAttachment?AttachmentWake:Waking; break;
         case RestoreFinished:
             // Includes unexpected helper exit and failed launch.
@@ -74,6 +76,7 @@ static inline BOOL advanceState(SessionState *s, SessionEvent event, BOOL awakeC
             next=Awake; s->requiresAuth=NO; break;
         default: return NO;
     }
+    if (next!=Waking && next!=Authenticating) s->awaitingReturn=NO;
     if (next==Awake) { s->temporaryAwake=NO; s->allowReturn=NO; }
     if (next!=HidingScreen && next!=ScreenHidden) s->nearbyTicket=0;
     s->phase=next;

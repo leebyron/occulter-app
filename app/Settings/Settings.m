@@ -569,7 +569,7 @@ static NSInteger familyOrder(NSString *family, NSString *name) {
     divider.boxType=NSBoxSeparator;
     divider.frame=NSMakeRect(18,154,settingsWidth-36,1);
     authenticate.autoenablesItems=NO;
-    authenticate.toolTip=NSLocalizedString(@"After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen.",nil);
+    authenticate.toolTip=NSLocalizedString(@"After Being Away checks whether your device stayed nearby. While Away dismisses the prompt when your device returns.",nil);
     authenticate.target=self;
     authenticate.action=@selector(toggleAuthentication:);
     authenticate.accessibilityLabel=authLabel.stringValue;

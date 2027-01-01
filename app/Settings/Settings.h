@@ -5,7 +5,7 @@
 @class SPUUpdater;
 
 // Increment when settings are added, removed, or change behavior or defaults.
-enum { settingsSchemaVersion = 2 };
+enum { settingsSchemaVersion = 4 };
 
 /// Shared Settings popover. A provisional permission grant blocks new hides.
 @interface OcculterSettings : NSObject

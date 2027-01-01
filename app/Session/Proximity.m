@@ -292,7 +292,10 @@ static BOOL eligibleFamily(NSString *family) {
     if (!selected && !preview) return;
     double time=NSProcessInfo.processInfo.systemUptime;
     [preview observeRSSI:rssi.integerValue at:time];
-    if (selected) [self.signal observeRSSI:rssi.integerValue at:time];
+    if (selected) {
+        [self.signal observeRSSI:rssi.integerValue at:time];
+        if (self.selectedDeviceObserved) self.selectedDeviceObserved();
+    }
 }
 
 // Device Information service, Model Number String. Never infer a device

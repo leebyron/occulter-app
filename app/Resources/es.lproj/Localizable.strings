@@ -47,7 +47,7 @@
 "After Being Away" = "Tras una ausencia";
 "While Away" = "Durante la ausencia";
 "Never" = "Nunca";
-"After Being Away checks whether your device stayed nearby. While Away checks only when you show the screen." = "«Tras una ausencia» comprueba si tu dispositivo se mantuvo cerca. «Durante la ausencia» solo comprueba si está cerca al mostrar la pantalla.";
+"After Being Away checks whether your device stayed nearby. While Away dismisses the prompt when your device returns." = "«Tras una ausencia» comprueba si tu dispositivo se mantuvo cerca. «Durante la ausencia» cierra la solicitud de autenticación cuando tu dispositivo vuelve a estar cerca.";
 "Launch at Login" = "Abrir al iniciar sesión";
 "Open Login Items" = "Ítems de inicio";
 "Allow Occulter in System Settings" = "Autoriza Occulter en Ajustes del Sistema";

@@ -61,6 +61,21 @@
     [auth deliverDeferredResult];
     assert(expirations==1 && successes==1);
 
+    // Proximity must not override an attachment handoff, a pause, or a
+    // deadline that elapsed before the main run loop delivered its timer.
+    [auth beginPromptDeferringResult:YES];
+    [auth acceptNearbyReturn];
+    assert(auth.context && successes==1);
+    [auth pause];
+    [auth acceptNearbyReturn];
+    assert(!auth.context && successes==1);
+    [auth beginPromptDeferringResult:NO];
+    auth.deadline.fireDate=[NSDate dateWithTimeIntervalSinceNow:-1];
+    [auth acceptNearbyReturn];
+    assert(auth.context && successes==1);
+    [auth.deadline fire];
+    assert(expirations==2 && !auth.context);
+
     auth.unavailable=YES;
     [auth beginPromptDeferringResult:YES];
     assert(failures==2);

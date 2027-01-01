@@ -212,6 +212,14 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 - (void)prompt {
     if (flow.phase!=Authenticating || flow.pauses || !cover || helper || cover.busy || cover.trackingMenu) return;
     [authentication beginPromptDeferringResult:NO];
+    // A reading may have arrived while the helper restored the display.
+    [self checkForReturn];
+}
+- (void)checkForReturn {
+    if (!flow.awaitingReturn || flow.phase!=Authenticating || flow.pauses || helper || failed ||
+        recovery.incomplete || !cover || cover.busy || cover.trackingMenu || systemSession.requestingLock) return;
+    if (proximity.awayPolicy==WhileAway && [proximity nearbyForWakeAt:now()])
+        [authentication acceptNearbyReturn];
 }
 - (void)authenticationWillBegin {
     displayLog("requesting native authentication");
@@ -306,7 +314,12 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
     // While Away keeps listening through an absence, including a hide
     // triggered by Walking Away. A return never wakes the display by itself.
     BOOL hidden=flow.phase==HidingScreen || flow.phase==ScreenHidden || flow.phase==Reblanking;
-    BOOL conditional=visible?proximity.awayPolicy!=AwayDisabled:flow.nearbyTicket || (hidden && flow.allowReturn);
+    BOOL conditional=visible ? proximity.awayPolicy!=AwayDisabled
+                             : flow.nearbyTicket || (hidden && flow.allowReturn) || flow.awaitingReturn;
+    if (flow.awaitingReturn && flow.phase==Authenticating && !flow.pauses) {
+        __weak AppDelegate *owner=self;
+        proximity.selectedDeviceObserved=^{ [owner checkForReturn]; };
+    } else proximity.selectedDeviceObserved=nil;
     ProximityMode mode=watch?ProximityDeparture:conditional?ProximityContinuity:ProximityStopped;
     [proximity monitor:flow.pauses?ProximityStopped:mode];
 }

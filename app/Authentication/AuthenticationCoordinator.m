@@ -106,6 +106,12 @@ typedef NS_ENUM(unsigned, PromptResult) {
     }
     [self finish:success?PromptAccepted:PromptRejected];
 }
+- (void)acceptNearbyReturn {
+    // Invalidate the context before revealing so a late native cancellation
+    // cannot reblank the screen. Never extend the deadline for a Bluetooth event.
+    if (!_context || deferringResult || pending || !_deadline.valid || _deadline.fireDate.timeIntervalSinceNow<=0) return;
+    [self finish:PromptAccepted];
+}
 - (void)deliverDeferredResult {
     deferringResult=NO;
     if (pending) [self finish:pending];

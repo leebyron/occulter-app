@@ -3,7 +3,7 @@
 static const double sampleDelay=3, staleAfter=5, silenceDelay=15;
 static const double intervalDuration=2;
 static const NSUInteger requiredSamples=3, requiredIntervals=5;
-static const double enterNearby=-65, remainNearby=-75, remainAuthenticatedNearby=-70;
+static const double instantReturn=-60, enterNearby=-65, remainNearby=-75, remainAuthenticatedNearby=-70;
 
 @implementation ProximitySignal {
     double strength,lastSample,lastNear;
@@ -147,7 +147,7 @@ static const double enterNearby=-65, remainNearby=-75, remainAuthenticatedNearby
 - (BOOL)nearbyForWakeAt:(double)time {
     // The first reading back at the desk can precede recovery of the
     // smoothed average. Never seed a continuity ticket from this shortcut.
-    if (lastRSSI && lastRSSI>=enterNearby && time-lastSample<staleAfter) return YES;
+    if (lastRSSI && lastRSSI>=instantReturn && time-lastSample<staleAfter) return YES;
     return [self ticketAt:time]!=0;
 }
 - (NSUInteger)ticketAt:(double)time {
